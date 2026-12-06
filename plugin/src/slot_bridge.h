@@ -45,11 +45,17 @@
  * sb_solo), and the app's own mutes stay as they are (a scene keeps those). So are the selected lane ("sel", the app's
  * own: scape.c sc.sel) and KEYS ("keys").
  *
+ * MUTE ALL (the plugin's own parameter, TXP_ID_MUTEALL; automatable): the app's own (scape.c sc_mute_all, the FM-1's
+ * F#5): every lane shut at the mix as its own mute shuts it, each lane's own mute kept under it. A performance state,
+ * as on the FM-1: never in a scene (a preset, a user scene), a scene's load keeps it, a fresh instance starts without
+ * it; as the SOLO, the project keeps it ("muteall": a host restores its parameters with the project, absent: off).
+ * The sound browser's preview is heard through it (sb_solo).
+ *
  * KEYS (the plugin's own parameter, TXP_ID_KEYS): PLAY (the default) leaves every note to the app (notes.c nt_midi: on
  * SELECTED CH the selected lane plays it, as sent); FM-1 KEYS makes SELECTED CH's notes F3 .. G5 (53 .. 79) the FM-1's
  * 27 keys in LANDSCAPE mode (web_hal.c fm1_in.notes, read by notes.c nt_poll: the black keys' groups select lanes
- * 1 .. 4, held 600 ms they mute it, F3 .. E4 HOW MANY, F4 .. G5 HOW ACTIVE), and the black keys above G5 (G#5, A#5,
- * C#6 .. A#7: twelve) select lanes 5 .. 16 (sb_keys).
+ * 1 .. 4, held 600 ms they mute it, F#5 MUTE ALL, F3 .. E4 HOW MANY, F4 .. G5 HOW ACTIVE), and the black keys
+ * above G5 (G#5, A#5, C#6 .. A#7: twelve) select lanes 5 .. 16 (sb_keys).
  *
  * The window (plugin/gui_core.c) reads what each lane plays (txp_ui_snap_t, published with the values) and the lanes'
  * activity: after every app block each lane's engine events and peak (lanes.c ln.lev, ln.lpk) go into a ring of
@@ -127,6 +133,7 @@ static struct {
     /* KEYS (sb_keys): the mode, the FM-1 keys held (web_hal.c fm1_in.notes), those let go (cleared after a pass) */
     uint8_t keys, cap_keys;
     int8_t st_keys;                      /* (the mailbox's: -1 none in it) */
+    uint8_t cap_muteall, st_muteall;     /* MUTE ALL as captured, as a state has it (absent: 0) */
     uint32_t kmask, koff;
     /* the selected lane in the state (the mailbox's: -1 none in it) */
     uint8_t cap_sel;
@@ -261,6 +268,7 @@ static void sb_tab_make(void)
     sb_tab_add(PID(P_GLOBAL, PG_BINAMT), 100u, 0, 0, "Output", "", p_lab(PID(P_GLOBAL, PG_BINAMT)));   /* (then OUTPUT's */
     sb_tab_add(PID(P_GLOBAL, PG_BINHEAD), TX_MIX_HEAD_N - 1u, 0, 1, "Output", "", p_lab(PID(P_GLOBAL, PG_BINHEAD)));   /* binaural
                                           * AMOUNT and HEAD SIZE, appended after it) */
+    sb_tab_add(TXP_ID_MUTEALL, 1u, 0, 1, "Lanes", "", "MUTE ALL");   /* (appended last: no id, no index moves) */
 }
 static uint32_t sb_params(txp_param_t *tab, uint32_t max)
 {
@@ -290,6 +298,11 @@ static int sb_text(uint32_t id, int32_t v, char *buf, uint32_t n)
         snprintf(buf, n, "%s", v ? "FM-1 KEYS" : "PLAY");
         return 0;
     }
+    if (id == TXP_ID_MUTEALL) {
+        if (v < 0 || v > 1) return -1;
+        snprintf(buf, n, "%s", v ? "ALL MUTED" : "OFF");
+        return 0;
+    }
     if (P_MODS(s) || (s > P_GLOBAL && !P_IS_LANE(s))) return -1;
     if (P_IS_LANE(s) && !(i == PL_COUNT || i == PL_ACTIVE || i == PL_PAN || i == PL_GPART || i == PL_GCYC)) return -1;
     f = p_fmt(id);
@@ -304,6 +317,7 @@ static int32_t sb_value(const txp_param_t *p)   /* a host parameter's value now 
     int32_t v, h;
     if (p->id == TXP_ID_PRESET) return sbx.last_fact;
     if (p->id == TXP_ID_KEYS) return sbx.keys;
+    if (p->id == TXP_ID_MUTEALL) return sc.mute_all;
     if (P_IS_LANE(P_SCOPE(p->id)) && P_IDX(p->id) != PL_GPART && P_IDX(p->id) != PL_GCYC && sc.snd[P_LANE_OF(P_SCOPE(p->id))] < 0)
         return P_IDX(p->id) == PL_PAN ? 64 : P_IDX(p->id) == PL_LEVEL ? 100 : 0;   /* an empty lane: what it plays, nothing
                                           * (its pan and cards of before are no part of a scene: a state loaded into another
@@ -337,6 +351,10 @@ static void sb_param_set(uint32_t id, int32_t v)   /* a host parameter written, 
     }
     if (id == TXP_ID_KEYS) {             /* (the keys held let go: none stays down in the other mode) */
         if ((v != 0) != sbx.keys) { sbx.koff |= sbx.kmask; sbx.keys = (uint8_t)(v != 0); }
+        return;
+    }
+    if (id == TXP_ID_MUTEALL) {          /* (a performance state: the scene not edited) */
+        if ((v != 0) != sc.mute_all) sc_mute_all(v != 0);
         return;
     }
     if (id >= TXP_ID_OWN0 || !p_valid(id)) return;
@@ -619,6 +637,7 @@ static void sb_capture(void)             /* the state as it plays now, for sb_st
     sbx.cap_cur = scn_cur;
     sbx.cap_solo = sbx.solo;
     sbx.cap_keys = sbx.keys;
+    sbx.cap_muteall = sc.mute_all;
     sbx.cap_sel = sc.sel;
     sbx.cap_umask = 0;
     for (i = 0; i < SCN_NU; i++)         /* (the user scenes: each saved one's record, as the bank holds it) */
@@ -627,10 +646,10 @@ static void sb_capture(void)             /* the state as it plays now, for sb_st
     atomic_store_explicit(&sbx.cap_seq, q + 2u, memory_order_release);
 }
 
-/* ---- the state: {"textura":"2","cur":"N","set":"I=V,...","solo":"M","keys":"K","sel":"S","umask":"U",
+/* ---- the state: {"textura":"2","cur":"N","set":"I=V,...","solo":"M","keys":"K","sel":"S","muteall":"A","umask":"U",
  * "user":"<scn_t, hex, each saved one in order>","scene":"<scn_t, hex>"} (M: the SOLO's lanes, a mask, absent in a
- * state of before: none; K KEYS, S the selected lane, U the user scenes saved, a mask: absent, the defaults and no user
- * scene; the scene record as the user bank
+ * state of before: none; K KEYS, S the selected lane, A MUTE ALL (absent: off), U the user scenes saved, a mask:
+ * absent, the defaults and no user scene; the scene record as the user bank
  * keeps it, scenes.c scn_t: version 2, SC_N lanes and LANES; a later firmware's records load as a scene of before
  * does). A state of before, "textura":"1" (the four-lane plugin's: its scene the FM-1's record, version 1), loads
  * into lanes 1 .. 4, the others empty (scenes.c scn_from_v1) */
@@ -656,7 +675,7 @@ static char *sb_hex_put(char *o, const void *p, uint32_t n)
 static int sb_state_get(char *buf, int n, int fresh)   /* fresh: ask the audio side for a capture first (processing) */
 {
     scn_t s;
-    uint8_t cur, keys, sel;
+    uint8_t cur, keys, sel, mall;
     uint16_t solo, um;
     int16_t set[SB_NSET];
     char *o = buf;
@@ -673,7 +692,7 @@ static int sb_state_get(char *buf, int n, int fresh)   /* fresh: ask the audio s
         uint32_t q1 = atomic_load_explicit(&sbx.cap_seq, memory_order_acquire), q2;
         if (q1 & 1u) continue;
         s = sbx.cap_scn; cur = sbx.cap_cur; solo = sbx.cap_solo; memcpy(set, sbx.cap_set, sizeof set);
-        keys = sbx.cap_keys; sel = sbx.cap_sel; um = sbx.cap_umask;
+        keys = sbx.cap_keys; sel = sbx.cap_sel; um = sbx.cap_umask; mall = sbx.cap_muteall;
         for (i = 0; i < SCN_NU; i++) if (um >> i & 1u) user[i] = sbx.cap_user[i];
         atomic_thread_fence(memory_order_acquire);
         q2 = atomic_load_explicit(&sbx.cap_seq, memory_order_relaxed);
@@ -681,8 +700,8 @@ static int sb_state_get(char *buf, int n, int fresh)   /* fresh: ask the audio s
     }
     o += sprintf(o, "{\"textura\":\"2\",\"cur\":\"%u\",\"nf\":\"%u\",\"set\":\"", (unsigned)cur, (unsigned)SCN_NF);
     for (i = 0; i < SB_NSET; i++) o += sprintf(o, "%s%u=%d", i ? "," : "", (unsigned)PID(P_GLOBAL, SB_SET_IDX[i]), set[i]);
-    o += sprintf(o, "\",\"solo\":\"%u\",\"keys\":\"%u\",\"sel\":\"%u\",\"umask\":\"%u\",\"user\":\"", (unsigned)solo,
-                 (unsigned)keys, (unsigned)sel, (unsigned)um);
+    o += sprintf(o, "\",\"solo\":\"%u\",\"keys\":\"%u\",\"sel\":\"%u\",\"muteall\":\"%u\",\"umask\":\"%u\",\"user\":\"",
+                 (unsigned)solo, (unsigned)keys, (unsigned)sel, (unsigned)mall, (unsigned)um);
     for (i = 0; i < SCN_NU; i++) if (um >> i & 1u) o = sb_hex_put(o, &user[i], sizeof user[i]);
     o += sprintf(o, "\",\"scene\":\"");
     o = sb_hex_put(o, &s, sizeof s);
@@ -746,6 +765,7 @@ static int sb_state_set(const char *j)   /* into the mailbox; sb_state_apply app
         sbx.st_umask = um;
         for (i = 0; i < SCN_NU; i++) if (m >> i & 1u) sbx.st_user[i] = ux[i];
         sbx.st_keys = (int8_t)(sb_json_num(j, "keys", -1) == 1 ? 1 : sb_json_num(j, "keys", -1) == 0 ? 0 : -1);
+        sbx.st_muteall = sb_json_num(j, "muteall", 0) == 1;
         {
             int32_t se = sb_json_num(j, "sel", -1);
             sbx.st_sel = (int8_t)(se >= 0 && se < (int32_t)SC_N ? se : -1);
@@ -818,6 +838,7 @@ static void sb_state_apply(void)
         if (sbx.ap_scn.r[i].id == PID(P_GLOBAL, PG_FINE)) (void)tempo_set10((uint32_t)(sbx.ap_scn.r[i].v + 400));
     scn_apply(&sbx.ap_scn, sbx.st_cur);
     if (sbx.st_sel >= 0) sc_select((uint32_t)sbx.st_sel);
+    if (sbx.st_muteall != sc.mute_all) sc_mute_all(sbx.st_muteall);
     sbx.solo = (uint16_t)(sbx.st_solo > 0 ? sbx.st_solo : 0);   /* (a state without one: no lane soloed) */
     if (sbx.st_cur < SCN_NF) sbx.last_fact = sbx.st_cur;
     sbx.st.state_ok++; sbx.rev++;
@@ -1075,19 +1096,23 @@ static void sb_tempo(void)               /* the host's tempo leads (none given: 
 /* the SOLO: while lanes are soloed, every other lane is shut at the mix (lanes.c ln_gate, as a mute), the soloed ones
  * open unless muted; the app's own mute (scape.c sc_sync) sends its gate only when the mute changes, so after any
  * gate the app sent, this one's goes again. Solo off: every lane's gate back to its own mute, then nothing more is
- * sent (the app alone, as on the FM-1). After each pass of the app (its sends first) */
+ * sent (the app alone, as on the FM-1). The sound browser's preview is heard through a solo and through MUTE ALL (its
+ * own mute it lifts itself: sb_pv_play). After each pass of the app (its sends first) */
 static void sb_solo(void)
 {
     uint32_t k, live = (uint32_t)sbx.solo & ((1u << sc_nlane) - 1u);
+    int pv = sbp.on && sc.mute_all, on;
     if (live && sbp.on) live |= 1u << sbp.k;   /* (the sound browser's preview: heard) */
-    if (!live && !sbx.solo_was) return;
+    on = live || pv;
+    if (!on && !sbx.solo_was) return;
     for (k = 0; k < SC_N; k++) {
-        uint8_t open = (uint8_t)(!sc.mute[k] && (!live || (live >> k & 1u)));
-        if (sbx.solo_was && live && open == sbx.gopen[k] && sc.a_gate[k] == sbx.agseen[k]) continue;
+        int heard = !sc_muted(k) || (pv && k == sbp.k && !sc.mute[k]);
+        uint8_t open = (uint8_t)(heard && (!live || (live >> k & 1u)));
+        if (sbx.solo_was && on && open == sbx.gopen[k] && sc.a_gate[k] == sbx.agseen[k]) continue;
         if (ln_gate(k, open) < 0) return;  /* (the queue full: the next pass) */
         sbx.gopen[k] = open; sbx.agseen[k] = sc.a_gate[k];
     }
-    sbx.solo_was = live != 0;
+    sbx.solo_was = on != 0;
 }
 static uint8_t sb_pk8(int32_t pk)        /* a Q23 peak: 0 silent, 1 .. 255 = -72 .. 0 dBFS */
 {

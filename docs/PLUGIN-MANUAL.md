@@ -242,6 +242,7 @@ scroll: turn the mouse wheel over them. A row shows, left to right:
 | **CH** | The MIDI channel the lane listens on, OFF or 1 to 16. A click steps it ([MIDI](#6-midi)). |
 | **VOL** | The lane's **LEVEL**, 0 to 127. Drag it, turn the wheel over it, or double-click for 100. |
 | **M** | Mute. The lane goes silent but keeps playing, so it comes back at once. A preset keeps it, as on the FM-1. |
+| **M** (the header) | **Mute all**, as the FM-1's last black key (F#5). Click it and every lane goes silent at once; click again and all come back. The lanes keep playing and the effects' tails ring out. A lane you muted with its own M stays muted when the rest come back. While on, the header button is white and the EVENTS column's header says **ALL MUTED**. A preset load keeps it; presets never save it, the dice never change it; the project keeps it. It is the host parameter `MUTE ALL`, so your DAW can automate it. |
 | **S** | Solo. While any lane is soloed, only the soloed lanes play. Alt-, Cmd- or Ctrl-click solos one lane alone (click it again that way to clear). The project keeps it. |
 
 A click anywhere on a row selects its lane, the engine's name too. The controls in it (HOW MANY, HOW ACTIVE, PAN, CH,
@@ -605,7 +606,7 @@ Close SETTINGS with **CLOSE**, Esc or the SETTINGS button.
   as they always did.
 - **FM-1 KEYS**: notes **F3 to G5** are the FM-1's 27 keys in its LANDSCAPE mode. The **black keys** pick lanes 1 to
   4 by their groups (F#3 G#3 A#3: lane 1; C#4 D#4: lane 2; F#4 G#4 A#4: lane 3; C#5 D#5: lane 4); held for 0.6 s
-  they mute or unmute it. The black keys above G5 pick lanes 5 to 16 (G#5 lane 5, A#5 lane 6, C#6 lane 7 ...). The
+  they mute or unmute it. **F#5** (the last black key) mutes all lanes, or brings them back. The black keys above G5 pick lanes 5 to 16 (G#5 lane 5, A#5 lane 6, C#6 lane 7 ...). The
   **white keys F3 to E4** set the selected lane's HOW MANY (OFF, 1, 2, 4, 10, 19, 32), **F4 to G5** its HOW ACTIVE.
   Other notes on that channel still play the selected lane.
 
@@ -672,13 +673,14 @@ generic view of the plugin) for automation, and MIDI CCs and NRPNs reach them to
 | --- | --- |
 | **Scenes** | **PRESET**, F001 to F110 (loads a whole scene; not automatable) |
 | **MIDI** | **MIDI KEYS**: PLAY or FM-1 KEYS (not automatable) |
+| **Lanes** | **MUTE ALL**: OFF or ALL MUTED (the rows' M header) |
 | **Lane 1** ... **Lane 16** | `L1 ENGINE`, `L1 HOW MANY`, `L1 HOW ACTIVE`, `L1 LEVEL`, `L1 PAN`, `L1 CARD 1` to `L1 CARD 8`, `L1 GROOVE PART`, `L1 GROOVE CYCLE` |
 | **Grain delay**, **Reverb**, **Compressor**, **Drive**, **Filter**, **M/S** | The effects, as on their FM-1 pages ([the effects](MANUAL.md#7-the-effects)) |
 | **Groove**, **Keys**, **MIDI** | The groove, the scale, the MIDI channels, EFFECTS ON LOAD, LANES |
 | **LFO**, envelopes, followers, matrix | LFO 1 to 8, ENV 1 and 2, FOLLOW 1 and 2, MOD 1 to 16, MOD CC |
 | **Output** | **OUTPUT**: SPEAKERS or HEADPHONES; **BINAURAL AMOUNT** 0 to 100 %; **HEAD SIZE** ([BINAURAL](#binaural)) |
 
-486 parameters in all. Their ids never change between versions, so automation stays put.
+487 parameters in all. Their ids never change between versions, so automation stays put.
 
 - **A lane's cards** (CARD 1 to 8) mean what the lane's engine says: a rain engine's cards are not a bird's. The FM-1
   manual lists every engine's cards ([the engines](MANUAL.md#5-the-sounds)). A card's value is 0 to 127 over the card's
@@ -747,7 +749,7 @@ Your DAW saves the plugin with the project, and its own preset function saves it
 - the preset loaded last, the scale, the MIDI channels, EFFECTS ON LOAD, PRESETS CHANGE TEMPO, OUTPUT, BINAURAL
   AMOUNT and HEAD SIZE;
 - your user presets, U01 to U16 ([SAVE](#save));
-- KEYS ON SELECTED CH, the selected lane;
+- KEYS ON SELECTED CH, the selected lane, MUTE ALL;
 - the window's own: the solo, the size, MAP, SPACE or M/S, the sources' colours and RANDOM's ticks.
 
 Opening the project brings it all back, its effects included.
@@ -788,10 +790,11 @@ opens: lanes 1 to 4 as saved, LANES 4.
 | **Lanes** | 4 | 1 to 16 (LANES) |
 | **Thinning** | The CPU governor may thin a busy lane | Never (HQ build) |
 | **OUTPUT** (binaural) | SPEAKERS at first (the OUTPUT page) | HEADPHONES at first (the EFFECTS band's right end, SETTINGS) |
-| **Playing** | Keys: lanes, HOW MANY, HOW ACTIVE, mute; PLAY mode | MIDI notes on each lane's channel play it as in PLAY mode; FM-1 KEYS on SELECTED CH plays the keys' way; the window's HOW MANY and HOW ACTIVE blocks |
+| **Playing** | Keys: lanes, HOW MANY, HOW ACTIVE, mute, mute all (F#5); PLAY mode | MIDI notes on each lane's channel play it as in PLAY mode; FM-1 KEYS on SELECTED CH plays the keys' way; the window's HOW MANY and HOW ACTIVE blocks |
 | **Starting** | REC starts and stops the lanes | PLAY ALL / STOP ALL (REC); a factory preset's lanes start when it loads, a landscape's start stopped; HOW MANY or HOW ACTIVE starts a lane |
 | **Editing** | Pages and knobs | The window: every parameter, in the rows, the drawer, the strip and SETTINGS |
 | **Solo** | No | **S** on each row |
+| **Mute all** | F#5; starts off at power-on | The rows' M header (and F#5 with FM-1 KEYS); the project keeps it |
 | **Lane channels** | LANE 1 to 4 CHANNEL | LANE 1 to 16 CHANNEL, FX CHANNEL |
 | **Tempo** | Its own, tap, MIDI clock in and out | The DAW's tempo leads; no MIDI clock |
 | **Saving** | U01 to U16 in flash, settings kept by themselves | SAVE: U01 to U16 in the project; the DAW's project or presets |

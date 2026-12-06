@@ -38,6 +38,9 @@
 #define TXP_ID_KEYS (TXP_ID_OWN0 + 1u)   /* KEYS: what SELECTED CH's notes F3 .. G5 do: 0 PLAY (they play the selected
                                           * lane, as sent: the default), 1 FM-1 KEYS (the FM-1's keys in LANDSCAPE mode)
                                           * (slot_bridge.h sb_keys) */
+#define TXP_ID_MUTEALL (TXP_ID_OWN0 + 2u) /* MUTE ALL: 0 off, 1 every lane muted, each lane's own mute kept (the app's
+                                          * own: scape.c sc_mute_all, the FM-1's F#5); automatable; in the project's
+                                          * state, never in a scene */
 #define TXP_LAT_MS 10u                   /* the ms test mode's pre-roll (bridge.c) */
 
 enum { TXP_EV_MIDI = 1, TXP_EV_PARAM, TXP_EV_RESET, TXP_EV_RELEASE,

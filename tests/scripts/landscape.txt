@@ -1,4 +1,4 @@
-# the LANDSCAPE key mode: black key groups (3, 2, 3, 2) = lanes 1..4 shown on LANDSCAPE, F#5 nothing; F3..E4 = HOW MANY,
+# the LANDSCAPE key mode: black key groups (3, 2, 3, 2) = lanes 1..4 shown on LANDSCAPE, F#5 MUTE ALL; F3..E4 = HOW MANY,
 # F4..G5 = HOW ACTIVE
 # landscape; ALGORITHM = a landscape picked, EDIT loads it; OCT = lane; K1..K4 = the volumes of lanes 1..4; key LEDs (14 + key)
 1700 btn 13
@@ -188,4 +188,5 @@
 7978 keys 0x4000000
 7988 keys 0
 8398 expect state landscape Fire
+8398 expect state muteall 1
 8498 end

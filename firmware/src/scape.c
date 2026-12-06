@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The landscape model: which landscape plays, which of its sounds sits on each of the four lanes, and each lane's
- * HOW MANY (the source's COUNT) and HOW ACTIVE (the lane generator's ACTIVITY), its volume, its pan and its mute. It is the
+ * HOW MANY (the source's COUNT) and HOW ACTIVE (the lane generator's ACTIVITY), its volume, its pan and its mute (and
+ * MUTE ALL over them, the last black key's: sc_mute_all). It is the
  * audition player's lane mode (audition/app.js: soundLoad, soundKey, laneCount, laneStep, laneStart, quickTick,
  * setFamily, startLandscape) in C, on the tables tools/gen_landscapes.py writes from app.js (landscapes.h).
  *
@@ -60,6 +61,9 @@ static struct {
     uint8_t preset[SC_N], type[SC_N];           /* (the source) */
     uint8_t cnt[SC_N], step[SC_N], run[SC_N], notes[SC_N], pan[SC_N];
     uint8_t mute[SC_N];                         /* muted: the lane plays on, its output gated (lanes.c ln_gate) */
+    uint8_t mute_all;                           /* MUTE ALL (F#5, notes.c): every lane gated as its own mute gates it,
+                                                 * each lane's own mute kept; a performance state: no scene, no dice,
+                                                 * a load keeps it, the power-on clears it */
     uint8_t reswap[SC_N];                       /* the source's sound changed (PRESET / TYPE): a fresh instance, the
                                                  * old one rings out (lanes.c), never re-made in place (a cut) */
     uint32_t nsel[SC_N], sel_t[SC_N];           /* the lane's engine switches so far (the tests: a lane left alone);
@@ -71,7 +75,7 @@ static struct {
     int32_t a_trim[SC_N];                       /* (the sound's own level, Q12: landscapes.h) */
     int32_t kc[SC_N];                           /* the sound's key curve now (sc_kc: dB x 16), on its way to sc_kc_want */
     int16_t kc_snd[SC_N];                       /* (the sound it was for: another sound takes its own at once) */
-    uint8_t a_gen[SC_N], a_mute[SC_N], a_held[SC_N], a_gate[SC_N];   /* (a_gate: muted as last sent) */
+    uint8_t a_gen[SC_N], a_mute[SC_N], a_held[SC_N], a_gate[SC_N];   /* (a_gate: muted as last sent, sc_muted) */
     /* the glide (sc_glide): LEVEL, PAN, the sound's trim, HOW MANY (COUNT), HOW ACTIVE (ACTIVITY) on their way from
      * what was sent (-1: nothing yet, so no glide) to what is wanted, SC_GLIDE_MS end to end */
     int32_t gl_from[SC_N][5];
@@ -208,13 +212,17 @@ static int sc_swaps(uint32_t k, const ls_sound_t *s, const tx_engine_t *e)
     return (p >= 0 && p != sc.a_preset[k]) || s->type != sc.a_type[k];
 }
 
+/* lane k silent: its own mute, or MUTE ALL */
+static uint8_t sc_muted(uint32_t k) { return (uint8_t)(sc.mute[k] || sc.mute_all); }
+
 /* ---- what a lane's engine is sent: only what differs from the last time */
 static void sc_sync(uint32_t k)
 {
     int src, gen, held;
     uint32_t i;
     int32_t w;
-    if (sc.mute[k] != sc.a_gate[k] && ln_gate(k, !sc.mute[k]) >= 0) sc.a_gate[k] = sc.mute[k];   /* (the mix's, any engine) */
+    uint8_t m = sc_muted(k);
+    if (m != sc.a_gate[k] && ln_gate(k, !m) >= 0) sc.a_gate[k] = m;   /* (the mix's, any engine) */
     if (sc.eng[k] != sc.a_eng[k] || sc.reswap[k]) {   /* another engine (or sound): the old one's notes go first */
         if (!ln_can_select(k, sc.eng[k])) {     /* the last switch still rings: the old engine plays on till its turn, */
             ln_hurry();                         /* that ring fades now (never cut); next pass */
@@ -408,6 +416,14 @@ static void sc_volume(uint32_t k, uint32_t v)
 /* a black key held: the lane muted / unmuted. Only its output: it goes on playing, so it comes back at once (a short
  * ramp, tx_mix_gate); a scene keeps it, a new landscape clears it */
 static void sc_mute(uint32_t k, int on) { if (k < SC_N) { sc.mute[k] = (uint8_t)(on != 0); sc_sync(k); } }
+/* MUTE ALL (F#5 tapped): every lane's output gated as its own mute gates it (the same ramp; the effects' tails ring
+ * on), each lane's own mute kept under it, so all off again brings back what played and leaves the muted ones muted */
+static void sc_mute_all(int on)
+{
+    uint32_t k;
+    sc.mute_all = (uint8_t)(on != 0);
+    for (k = 0; k < SC_N; k++) sc_sync(k);
+}
 static void sc_pan(uint32_t k, uint32_t v) { if (k < SC_N) { sc.pan[k] = (uint8_t)(v > 127u ? 127u : v); sc_sync(k); } }
 static void sc_family(uint32_t f)               /* setFamily: every lane stopped, the landscape's first sounds loaded */
 {
@@ -473,6 +489,7 @@ static void sc_init(void)
         sc.a_preset[k] = sc.a_type[k] = sc.a_count[k] = sc.a_act[k] = sc.a_level[k] = sc.a_pan[k] = -1;
         sc.a_trim[k] = -1; sc.kc_snd[k] = -2;
     }
+    sc.mute_all = 0;                            /* (the power-on: all heard) */
     sc_family(0);
 }
 static int gr_due(uint32_t k);                  /* groove.c: a press due, its gap in the groove's time */
@@ -482,7 +499,7 @@ static void sc_poll(void)
     if (sc.fam_pend == SC_FAM_LOAD && fm1_ms - sc.fam_t >= SC_FAM_MS) sc_family_go();
     if (sc.fam_pend == SC_FAM_PICKED && fm1_ms - sc.fam_t >= SC_PICK_MS) { sc.fam_want = sc.fam; sc.fam_pend = 0; }
     for (k = 0; k < SC_N; k++) {
-        if (sc.a_eng[k] != sc.eng[k] || sc.reswap[k] || sc.a_gate[k] != sc.mute[k]) sc_sync(k);   /* a switch (a mute) that had to wait */
+        if (sc.a_eng[k] != sc.eng[k] || sc.reswap[k] || sc.a_gate[k] != sc_muted(k)) sc_sync(k);   /* a switch (a mute) that had to wait */
         if (sc.q_rel[k] && (int32_t)(fm1_ms - sc.q_rel[k]) >= 0) { ln_key(k, SC_HOLD_NOTE, 0, 0); sc.q_rel[k] = 0; }
         if (sc.run[k] && sc.q_next[k] && sc_oneshot(k) && sc.a_eng[k] == sc.eng[k] && gr_due(k)) {
             ln_key(k, SC_HOLD_NOTE, SC_HOLD_VEL, 1);   /* quickPress */

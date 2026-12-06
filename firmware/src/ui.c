@@ -53,7 +53,9 @@
  *              lane a new engine)
  *   black keys LANDSCAPE mode, by their groups: lanes 1..4, shown on LANDSCAPE (it stays, any other page goes to it;
  *              EDIT then opens the lane's SOUND); held 600 ms (notes.c NT_HOLD_MS): that lane muted / unmuted too (it
- *              plays on, only its output gated: back at once, a short ramp; its card dimmed, MUTED; a scene keeps it)
+ *              plays on, only its output gated: back at once, a short ramp; its card dimmed, MUTED; a scene keeps it).
+ *              The last one, F#5, tapped: MUTE ALL on / off (ui_mute_all: every lane as muted, each lane's own mute
+ *              kept; "ALL MUTED" in the title of LANDSCAPE, the cards dimmed; no scene, no dice keeps it)
  *   REC        LANDSCAPE mode: all lanes and the transport stop (remembered) / start again (bar 1 there); pressed
  *              again within 1.5 s: taps, the tempo from the third (ui_rec)
  *   SEQ        SOUNDS: the sound browser for the selected lane, over the rows (any page stays under it), as the
@@ -682,6 +684,8 @@ static void draw_title(void)
     if (ui_g == G_LAND) {                       /* (no page count; the battery, the tempo, PLAY at the right, the
                                                  * header holding the preset's name; FX: YOURS between, room kept) */
         int32_t xr = ui_status_at(1);
+        if (sc.mute_all && x + 10 + aa_text_w(&AF_S, "ALL MUTED") < xr) x = aa_text(x + 10, S_TOP(10), &AF_S, "ALL MUTED", UI_ACC, FC_BG);   /* (MUTE ALL:
+                                                 * first, FX: YOURS after it where it fits) */
         if (ui_fx_yours() && x + 10 + aa_text_w(&AF_S, "FX: YOURS") < xr) aa_text(x + 10, S_TOP(10), &AF_S, "FX: YOURS", FC_VAL, FC_BG);
         cv_blit(0, TI_Y);
         return;
@@ -705,7 +709,7 @@ static void draw_title(void)
 #define ST_DOT 8
 #define ST_BLK 4                                /* a meter block's pitch (3 px wide) */
 #define ST_KX ((int32_t)RW_W - 6)               /* Kn's right edge */
-static int ui_blink_on(uint32_t k) { uint32_t p = sc_blink_ms(k); return sc.run[k] && !sc.mute[k] && ui_now() % p < p / 2u; }   /* (muted: still) */
+static int ui_blink_on(uint32_t k) { uint32_t p = sc_blink_ms(k); return sc.run[k] && !sc_muted(k) && ui_now() % p < p / 2u; }   /* (muted: still) */
 static void ui_blink_dot(uint32_t k, int on, int canvas)
 {
     uint16_t c = on ? mt.edge : sc.run[k] ? mt.fill : CD_SEGOFF;
@@ -734,7 +738,8 @@ static int32_t ui_dot_ov(int32_t x, int32_t yc, uint16_t c) { cv_rect(x + 2, yc 
 static void draw_strip(uint32_t k)
 {
     char nm[32], t[8], l[12], kk[3] = {'K', (char)('1' + k), 0};
-    int sel = k == sc.sel, run = sc.run[k], mut = sc.mute[k], lit = run && !mut;   /* (muted: drawn as stopped, MUTED) */
+    int sel = k == sc.sel, run = sc.run[k], mut = sc.mute[k], lit = run && !sc_muted(k);   /* (muted: drawn as stopped,
+                                                 * MUTED; under MUTE ALL alone: ALL MUTED) */
     uint32_t i, c = sc_cnt_of(k), a = ui_lane_act(k), v = sc_vol_of(k);
     const int32_t base = (int32_t)RW_H - 4;     /* the name's and the volume's baseline, under the status line */
     int32_t x, vx, fw;
@@ -768,6 +773,7 @@ static void draw_strip(uint32_t k)
     }
     x = aa_text_ov(6, S_TOP(9), &AF_S, l, sel ? UI_ACC : (fw > 40 ? RGB(170, 170, 176) : mt.tag)) + 8;
     if (mut) aa_text_ov(x, S_TOP(9), &AF_S, run ? "MUTED" : "MUTED, OFF", UI_ACC);
+    else if (sc.mute_all && run) aa_text_ov(x, S_TOP(9), &AF_S, "ALL MUTED", UI_ACC);
     else if (!run) aa_text_ov(x, S_TOP(9), &AF_S, "OFF", fw > x + 30 ? RGB(206, 206, 210) : FC_LAB);
     else {                                      /* MANY (6 blocks) and ACTIVE (9), labelled, on the status line */
         uint16_t lc = fw > x + 40 ? RGB(206, 206, 210) : FC_LAB;
@@ -1494,7 +1500,7 @@ static uint32_t ui_sig_of(uint32_t e)
         h = sig_mix(h, scn_busy() ? scn_ap_idx : scn_cur); h = sig_mix(h, scn_edited);
     }
     else if (e == E_TITLE) {
-        h = sig_mix(h, ui_nsub(ui_g)); h = sig_mix(h, ui_fx_yours());
+        h = sig_mix(h, ui_nsub(ui_g)); h = sig_mix(h, ui_fx_yours()); h = sig_mix(h, sc.mute_all);
         if (ui_g == G_LAND) { h = sig_mix(h, tempo_bpm10()); h = sig_mix(h, batt_shown()); h = sig_mix(h, nt.mode); h = sig_mix(h, (uint32_t)nt.oct); }
     }
     else if (e == E_FOOTER) {
@@ -1514,7 +1520,7 @@ static uint32_t ui_sig_of(uint32_t e)
         h = sig_mix(h, ui_hot_card == k && ui_hot_t && fm1_ms - ui_hot_t < HOT_MS);
         if (ui_g == G_LAND || ui_g == G_LANES || UI_GLANES) {
             h = sig_mix(h, sc.lf[k]); h = sig_mix(h, (uint32_t)sc.snd[k]); h = sig_mix(h, sc.run[k]);
-            h = sig_mix(h, sc_vol_of(k)); h = sig_mix(h, sc.pan[k]); h = sig_mix(h, sc.mute[k]);
+            h = sig_mix(h, sc_vol_of(k)); h = sig_mix(h, sc.pan[k]); h = sig_mix(h, sc.mute[k] | sc.mute_all << 1);
             h = sig_mix(h, sc_cnt_of(k)); h = sig_mix(h, ui_lane_act(k));
             if (ui_g == G_LANES) { int32_t lv; uint32_t id = ui_row_id(k); h = sig_mix(h, id != NOID && mod_live(id, &lv) ? (uint32_t)lv / 4u + 1u : 0u); }
             if (ui_g == G_LAND) h = sig_mix(h, k == sc.sel);
@@ -1856,6 +1862,12 @@ static void ui_lane_mute(uint32_t k)            /* a black key held: lane k mute
     p_strcpy(t, "LANE ", 23); { char n[2] = {(char)('1' + k), 0}; p_cat(t, n, 23); }
     p_cat(t, sc.mute[k] ? " MUTED" : " ON", 23);
     ui_say(t);
+}
+static void ui_mute_all(void)                   /* F#5 tapped: MUTE ALL on / off ("ALL MUTED", "ALL ON"); a performance
+                                                 * state, the scene not edited */
+{
+    sc_mute_all(!sc.mute_all);
+    ui_say(sc.mute_all ? "ALL MUTED" : "ALL ON");
 }
 static void ui_lane_step(int32_t d)             /* OCT: the previous / next lane; a lane's page stays with it, any other
                                                  * goes to LANDSCAPE */

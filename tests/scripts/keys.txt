@@ -1,5 +1,5 @@
 # every key in LANDSCAPE mode, one each 400 ms (past ALGORITHM's 300 ms): the black keys' groups (3, 2, 3, 2) select
-# lanes 1..4, F#5 nothing; the white keys F3..E4 HOW MANY (off, 1 .. 6), F4..G5 HOW ACTIVE 1 .. 9 of the selected lane;
+# lanes 1..4, F#5 MUTE ALL (tapped again: off); the white keys F3..E4 HOW MANY (off, 1 .. 6), F4..G5 HOW ACTIVE 1 .. 9 of the selected lane;
 # no key changes the landscape (the scene)
 1700 btn 13
 1800 expect state landscape Water
@@ -132,12 +132,18 @@
 12000 keys 0x2000000
 12050 keys 0
 12350 expect state sel 4
+12350 expect state muteall 1
+12350 expect state mute0 0
 12350 expect state landscape Water
 # G5 (key 26)
 12400 keys 0x4000000
 12450 keys 0
 12750 expect state act3 9
 12750 expect state landscape Water
+# F#5 again: MUTE ALL off
+12760 keys 0x2000000
+12780 keys 0
+12790 expect state muteall 0
 12800 shot
 12900 expect sound
 12900 expect state dropped 0

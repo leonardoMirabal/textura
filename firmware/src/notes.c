@@ -5,13 +5,16 @@
  *                the black keys      by their groups (3, 2, 3, 2, 1): group n selects lane n, shown on LANDSCAPE (ui.c
  *                                    ui_lane_focus); held NT_HOLD_MS (as PLAY's hold) it also mutes the lane, or
  *                                    unmutes it (scape.c sc_mute: the lane plays on, only its output is gated, so it
- *                                    comes back at once); F#5 (the fifth) nothing. The sounds are picked in the sound
- *                                    browser (SEQ, ui.c), not by a key;
+ *                                    comes back at once); F#5 (the last) tapped: MUTE ALL on / off on the press (scape.c
+ *                                    sc_mute_all: every lane gated as by its own mute, each lane's own mute kept under
+ *                                    it; no hold), its LED lit while on. The sounds are picked in the sound browser
+ *                                    (SEQ, ui.c), not by a key;
  *                F3 .. E4 (7 white)  HOW MANY of the selected lane: off, 1, 2, 4, 10, 19, 32 (each sounds the same more);
  *                F4 .. G5 (9 white)  HOW ACTIVE: rare .. busy (steps 1 .. 14, G5 the 14th).
  *              No key changes the landscape (ALGORITHM does, on its page).
  *              LEDs: a lane's black keys blink while it plays (1.6 s rare .. 0.12 s busy), glow steadily while it
- *              plays muted, and glow when it is selected but stopped; the white keys show the selected lane's two bars.
+ *              plays muted (its own mute or MUTE ALL), and glow when it is selected but stopped; F#5 lit while MUTE ALL
+ *              is on; the white keys show the selected lane's two bars.
  *   PLAY       the keys play the selected lane, pitched (OCT- / OCT+ the octave), through SCALE; the LEDs all lit (a
  *              light to play by; with a SCALE on, its keys only, the others dark), a held key dim.
  * SEL tapped switches the mode; held, the keys and OCT work in the other mode while it is held (ui.c ui_sel): in PLAY,
@@ -34,9 +37,11 @@
 #define NT_VEL 100u                             /* the keys' velocity (keyvel.c later) */
 #define NT_SPAN TX_NKEYS                        /* F3 .. G5 */
 #define NT_HOLD_MS 600u                         /* a black key held this long: its lane muted / unmuted (ui.c TAP_HOLD_MS's) */
-static const uint8_t NT_GROUP[11] = {0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 0xFF};   /* the n-th black key's lane (F#5: none) */
+#define NT_ALL 0xFEu                            /* (NT_GROUP: MUTE ALL) */
+static const uint8_t NT_GROUP[11] = {0, 0, 0, 1, 1, 2, 2, 2, 3, 3, NT_ALL};   /* the n-th black key's lane (F#5: MUTE ALL) */
 static void ui_lane_focus(uint32_t k);          /* (ui.c) */
 static void ui_lane_mute(uint32_t k);
+static void ui_mute_all(void);
 
 enum { NT_LANDSCAPE, NT_PLAY };
 static struct {
@@ -149,6 +154,7 @@ static void nt_landscape_key(uint32_t k)
     n = nt_index(k);
     if (nt_black(k)) {
         if (n < sizeof NT_GROUP && NT_GROUP[n] < SC_N) { ui_lane_focus(NT_GROUP[n]); nt.hold_k = (uint8_t)k; nt.hold_t = fm1_ms; }
+        else if (n < sizeof NT_GROUP && NT_GROUP[n] == NT_ALL) ui_mute_all();   /* (on the press: on a beat) */
         return;
     }
     if (sc.snd[sc.sel] < 0) return;
@@ -194,13 +200,14 @@ static void nt_leds(uint32_t btn)
         for (k = 0; k < sizeof NT_GROUP; k++) {   /* the lanes: their black keys */
             uint32_t l = NT_GROUP[k], key = nt_key_of(1, k), p;
             if (l >= SC_N || key >= NT_SPAN) continue;
-            if (sc.run[l] && sc.mute[l]) glow |= 1u << key;   /* (muted: a steady glow) */
+            if (sc.run[l] && sc_muted(l)) glow |= 1u << key;   /* (muted, or MUTE ALL: a steady glow) */
             else if (sc.run[l]) {
                 p = sc_blink_ms(l);
                 if (fm1_ms % p < p / 2u) lit |= 1u << key;
                 else glow |= 1u << key;
             } else if (l == sc.sel) glow |= 1u << key;
         }
+        if (sc.mute_all) lit |= 1u << nt_key_of(1, sizeof NT_GROUP - 1u);   /* (MUTE ALL: F#5 lit, steady) */
         if (sc.run[sc.sel]) {                   /* the selected lane's bars (HOW MANY off: none lit) */
             uint32_t c = sc.cnt[sc.sel], a = sc_act_of(sc.step[sc.sel]);
             for (k = 1; k <= c && k < LS_NCNT; k++) lit |= 1u << nt_key_of(0, k);

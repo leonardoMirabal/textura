@@ -1,0 +1,97 @@
+# MUTE ALL: in the LANDSCAPE key mode the last black key (F#5, key 25) tapped mutes every lane on the press (no hold),
+# tapped again brings them back. As a lane's mute: the lanes play on, only their outputs are gated (the same ramp);
+# each lane's own mute stays under it (a lane muted before stays muted after), and a lane's black key held while all
+# are muted still toggles that lane's own mute. F#5's LED is lit while on, the lanes' keys glow (never lit). A
+# performance state: a scene never saves it, a load keeps it, the dice never change it
+1700 btn 13
+1800 expect state run0 1
+1800 expect state muteall 0
+1800 expect led 39 0
+# lane 1 selected and dense (E4: 32, G5: busy), so it always sounds
+2000 keys 0x2
+2050 keys 0
+2100 keys 0x800
+2150 keys 0
+2200 keys 0x4000000
+2250 keys 0
+# lane 2 muted on its own (D#4 held)
+2300 keys 0x400
+3000 keys 0
+3050 expect state mute1 1
+3100 expect rms > -50
+# F#5 tapped: MUTE ALL at once on the press (the key still down), every gate shut, the engines still playing
+3200 keys 0x2000000
+3210 expect state muteall 1
+3210 expect state msg ALL_MUTED
+3230 keys 0
+3300 expect state gate0 0
+3300 expect state gate2 0
+3300 expect state alive0 1
+3300 expect state mute0 0
+3300 expect state mute1 1
+3300 expect led 39 1
+3300 expect led 15 0
+3600 expect led 39 1
+3600 expect led 15 0
+3900 expect led 39 1
+3900 expect led 15 0
+3950 shot
+6000 expect rms < -70
+6000 expect state alive0 1
+6000 expect state run0 1
+# lane 1's key held while all are muted: its own mute toggles (on, then off again), MUTE ALL stays
+6100 keys 0x2
+6800 keys 0
+6850 expect state mute0 1
+6850 expect state muteall 1
+6900 keys 0x2
+7600 keys 0
+7650 expect state mute0 0
+7650 expect state muteall 1
+7650 expect state gate0 0
+# F#5 again: all back at once, lane 2 still muted on its own
+7700 keys 0x2000000
+7720 keys 0
+7720 expect state muteall 0
+7720 expect state msg ALL_ON
+7800 expect state gate0 32768
+7800 expect state gate1 0
+7800 expect led 39 0
+8000 expect rms > -50
+# saved to U01 while all are muted: the scene keeps lane 2's own mute only
+8100 keys 0x2000000
+8120 keys 0
+8150 expect state muteall 1
+8200 btn 9
+8300 btn 9
+8900 expect state saving 0
+8950 expect state muteall 1
+# a preset loaded (F001): MUTE ALL stays, every lane shut
+9000 midi 0xC0 0 0
+9600 expect state loading 0
+9600 expect state muteall 1
+9600 expect state mute1 0
+9600 expect led 39 1
+9800 expect state gate0 0
+9800 expect state gate1 0
+12000 expect rms < -70
+# the dice: MUTE ALL stays
+12100 btn 0
+12100 btn 1
+12200 expect state toasthd RANDOM
+12800 expect state muteall 1
+12800 expect state gate0 0
+# all back, then U01 loaded: no MUTE ALL from the scene, lane 2's own mute back
+12900 keys 0x2000000
+12920 keys 0
+12950 expect state muteall 0
+13000 midi 0xC0 100 0
+13600 expect state loading 0
+13600 expect state muteall 0
+13600 expect state mute0 0
+13600 expect state mute1 1
+13600 expect led 39 0
+13700 expect state gate0 32768
+14000 expect rms > -50
+14100 expect state dropped 0
+14200 end

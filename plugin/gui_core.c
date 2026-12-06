@@ -162,6 +162,7 @@ struct txg {
     txp_snap_t sn;
     int nlane, sel, sel_seen, ov, view, fx_tab;
     uint32_t mute, solo;
+    int mall;                            /* MUTE ALL (TXP_ID_MUTEALL): every lane silent, each one's own M kept */
     int level[TXP_LANES], pan[TXP_LANES], dist[TXP_LANES], cnt[TXP_LANES], act[TXP_LANES], col[TXP_LANES];
     uint8_t ev[NBLK][TXP_LANES], pk[NBLK][TXP_LANES];
     uint32_t actn, actn_drawn, sig, sig_drawn;
@@ -523,10 +524,10 @@ static rcol_t rcols(const txg_t *g)
     return r;
 }
 static int used(const txg_t *g, int k) { return k < g->nlane && g->sn.ui.lane[k].used; }
-static int faded(const txg_t *g, int k)   /* muted, or another lane soloed */
+static int faded(const txg_t *g, int k)   /* muted (MUTE ALL too), or another lane soloed */
 {
     uint32_t live = g->solo & ((1u << g->nlane) - 1u);
-    return (g->mute >> k & 1u) || (live && !(live >> k & 1u));
+    return g->mall || (g->mute >> k & 1u) || (live && !(live >> k & 1u));
 }
 static uint32_t eng_col(const txg_t *g, int eng) { int i = eng >= 0 && eng < (int)TXP_ENG_MAX ? txp_ui_col(g->c, eng) : 0; return PAL[i >= 0 && i < TXP_COL_N ? i : 0]; }
 static uint32_t lane_col(const txg_t *g, int k) { return PAL[g->col[k] >= 0 && g->col[k] < TXP_COL_N ? g->col[k] : 0]; }
@@ -1721,14 +1722,26 @@ static void draw_rows(txg_t *g, frui_canvas *c)
         float yb = g->ct + HDR_H * 0.5f + CAP(g, 10.f) * 0.5f;
         LBL(g, c, rc.num, yb, 10.f, C_DIM, "#");
         LBL(g, c, rc.name, yb, 10.f, C_DIM, "ENGINE");
-        LBL(g, c, rc.tl, yb, 10.f, C_DIM, "EVENTS");
-        if (rc.tlw >= TW(g, 10.f, 620.f, 1.4f, 0, "EVENTS") + 2.f * TW(g, 10.f, 620.f, 1.4f, 0, "6 S") + 8.f) LBL(g, c, rc.tl + rc.tlw - TW(g, 10.f, 620.f, 1.4f, 0, "6 S"), yb, 10.f, C_FAINT, "6 S");
+        if (g->mall && rc.tlw < TW(g, 10.f, 620.f, 1.4f, 0, "EVENTS") + TW(g, 10.f, 620.f, 1.4f, 0, "ALL MUTED") + 16.f)
+            LBL(g, c, rc.tl, yb, 10.f, C_INK, "ALL MUTED");   /* (MUTE ALL, no room for both: said in EVENTS' place) */
+        else LBL(g, c, rc.tl, yb, 10.f, C_DIM, "EVENTS");
+        if (g->mall && rc.tlw >= TW(g, 10.f, 620.f, 1.4f, 0, "EVENTS") + TW(g, 10.f, 620.f, 1.4f, 0, "ALL MUTED") + 16.f)
+            LBL(g, c, rc.tl + rc.tlw - TW(g, 10.f, 620.f, 1.4f, 0, "ALL MUTED"), yb, 10.f, C_INK, "ALL MUTED");   /* (MUTE ALL:
+                                          * said where the time scale is) */
+        else if (!g->mall && rc.tlw >= TW(g, 10.f, 620.f, 1.4f, 0, "EVENTS") + 2.f * TW(g, 10.f, 620.f, 1.4f, 0, "6 S") + 8.f) LBL(g, c, rc.tl + rc.tlw - TW(g, 10.f, 620.f, 1.4f, 0, "6 S"), yb, 10.f, C_FAINT, "6 S");
         LBL(g, c, rc.many, yb, 10.f, C_DIM, "HOW MANY");   /* (STOP / PLAY: no header) */
         LBL(g, c, rc.act, yb, 10.f, C_DIM, "HOW ACTIVE");
         LBL(g, c, rc.pan, yb, 10.f, C_DIM, "PAN");
         LBL(g, c, rc.ch, yb, 10.f, C_DIM, "CH");
         LBL(g, c, rc.vol, yb, 10.f, C_DIM, "VOL");
-        LBL(g, c, rc.ms + 7.f, yb, 10.f, C_DIM, "M");
+        {   /* M: MUTE ALL, a button as the rows' M (on: filled), the column's name in it */
+            float by = g->ct + 4.f, bh = HDR_H - 8.f;
+            int hot = g->hover_kind == TXG_W_MUTEALL;
+            if (g->mall) RR(g, c, rc.ms, by, 22.f, bh, 3.f, C_INK);
+            else RRS(g, c, rc.ms, by, 22.f, bh, 3.f, hot ? C_DIM : C_LINE);
+            LBL(g, c, rc.ms + (22.f - LBLW(g, 10.f, "M")) * 0.5f, yb, 10.f, g->mall ? C_PANEL : hot ? C_INK : C_DIM, "M");
+            wid_add(g, TXG_W_MUTEALL, -1, rc.ms, by, 22.f, bh);
+        }
         LBL(g, c, rc.ms + 33.f, yb, 10.f, C_DIM, "S");
         R(g, c, x0, y0 - 1.f, x1 - x0, 1.f, C_LINE);
     }
@@ -4064,6 +4077,7 @@ int txg_tick(txg_t *g)
     }
     g->sel = sel;
     txp_ui_mutes(g->c, &g->mute, &g->solo);
+    g->mall = txp_ui_get(g->c, TXP_ID_MUTEALL) == 1;
     for (k = 0; k < (int)TXP_LANES; k++) {
         const txp_ui_lane_t *l = &g->sn.ui.lane[k];
         g->col[k] = l->used ? txp_ui_col(g->c, l->eng) : 0;
@@ -4163,7 +4177,7 @@ int txg_tick(txg_t *g)
     h = fnv(h, g->sn.ptx, sizeof g->sn.ptx);
     h = fnv(h, &g->nlane, sizeof g->nlane); h = fnv(h, &g->sel, sizeof g->sel); h = fnv(h, &g->ov, sizeof g->ov);
     h = fnv(h, &g->view, sizeof g->view); h = fnv(h, &g->pick, sizeof g->pick); h = fnv(h, g->col, sizeof g->col);
-    h = fnv(h, &g->mute, sizeof g->mute); h = fnv(h, &g->solo, sizeof g->solo);
+    h = fnv(h, &g->mute, sizeof g->mute); h = fnv(h, &g->solo, sizeof g->solo); h = fnv(h, &g->mall, sizeof g->mall);
     h = fnv(h, g->level, sizeof g->level); h = fnv(h, g->pan, sizeof g->pan); h = fnv(h, g->dist, sizeof g->dist);
     h = fnv(h, g->cnt, sizeof g->cnt); h = fnv(h, g->act, sizeof g->act);
     h = fnv(h, &g->hover_kind, sizeof g->hover_kind); h = fnv(h, &g->hover_lane, sizeof g->hover_lane);
@@ -4968,6 +4982,8 @@ static int input_(txg_t *g, const frg_input *e)
             select_lane(g, k);
             txp_ui_lane_run(g->c, (uint32_t)k, !g->sn.ui.lane[k].run);
             break;
+        case TXG_W_MUTEALL: g->mall = !g->mall; txp_ui_set(g->c, TXP_ID_MUTEALL, g->mall); break;   /* (the host told:
+                                          * automation, undo) */
         case TXG_W_MUTE: select_lane(g, k); txp_ui_mute(g->c, (uint32_t)k, !(g->mute >> k & 1u)); g->mute ^= 1u << k; break;
         case TXG_W_SOLO: {
             uint32_t m = g->solo ^ (1u << k);

@@ -230,9 +230,14 @@ change from anywhere else (a preset, the host) forgets them.
 - **KEYS** (a plugin parameter, `MIDI KEYS`, 0x10001, not automatable): **PLAY** (default) leaves SELECTED CH's notes
   to the app (`nt_midi`: the selected lane plays them as sent). **FM-1 KEYS** takes F3 .. G5 on SELECTED CH as the
   FM-1's 27 keys (`fm1_in.notes`, read by `nt_poll` in its LANDSCAPE mode): black groups select lanes 1 .. 4 (held
-  600 ms: mute), white F3 .. E4 set HOW MANY, F4 .. G5 HOW ACTIVE; the black keys above G5 select lanes 5 .. 16. PLAY
+  600 ms: mute), F#5 MUTE ALL, white F3 .. E4 set HOW MANY, F4 .. G5 HOW ACTIVE; the black keys above G5 select lanes
+  5 .. 16. PLAY
   is the default because a DAW's notes are music: tracks and older projects keep playing the selected lane, and the
   FM-1 itself plays USB MIDI notes as sent (its LANDSCAPE keys are its own keys).
+- **MUTE ALL** (a plugin parameter, `MUTE ALL`, 0x10002, automatable): the rows' **M** header, a button as a row's M
+  (white while on; the EVENTS column's header then says ALL MUTED). The app's own (`sc_mute_all`, the FM-1's F#5): every lane
+  shut at the mix as its own mute shuts it, each lane's own M kept under it; a scene never keeps it and a scene's load
+  keeps it; the project's state does (`"muteall"`), as the solo. The sound browser's preview is heard through it.
 - **The selected lane** is the app's own (`sc.sel`): the window shows it and sets it (an event the slot applies), so
   a lane picked by the keys is the window's too, and the state saves it.
 - **Colours**: eleven, none red. A colour belongs to a source (the physical model engines run on), not a lane.
@@ -249,13 +254,15 @@ licence goes into every bundle's `Contents/Resources` (Windows / Linux: next to 
 
 ## Parameters
 
-486 host parameters, by the app's own stable ids, so automation stays put across versions. An id is the
+487 host parameters, by the app's own stable ids, so automation stays put across versions. An id is the
 scope times 256 plus the index (`firmware/src/params.c`): lanes 1 .. 4 are scopes 0 .. 3, the FM-1's own; lanes
 5 .. 16 are scopes 16 .. 27 (ids 0x1000 .. 0x1BFF). The new globals take indices after the FM-1's (LANE 5 .. 16
 CHANNEL 68 .. 79, FX CHANNEL 80, LANES 81). No FM-1 id moved, so NRPN numbers and FM-1 scenes stay valid.
 
 - **PRESET**: F001 .. F110 (not automatable: it loads a whole scene, as a program change does).
 - **MIDI KEYS** (0x10001, the plugin's own): PLAY or FM-1 KEYS ([the window](#the-window)); not automatable.
+- **MUTE ALL** (0x10002, the plugin's own, module Lanes, appended last): OFF or ALL MUTED ([the window](#the-window));
+  automatable.
 - **Lane 1 .. 16**: ENGINE, HOW MANY, HOW ACTIVE, LEVEL, PAN, CARD 1 .. 8, GROOVE PART, GROOVE CYCLE. A card's meaning
   depends on the lane's engine; its host value is 0 .. 127 onto the card's own range, as its CC. A card the user has
   not set shows its default to the host. An empty lane shows neutral values (LEVEL 100, PAN centre, the rest 0).
@@ -295,11 +302,12 @@ written to disk by the plugin: the user scene bank (U01 .. U16, the window's SAV
 The state is version 2: the scene record of this build, 2040 bytes with its lane count and all 16 lanes. A project
 saved by the 4-lane plugin (version 1, the FM-1's scene record) still loads: lanes 1 .. 4 as saved, the others
 empty, LANES 4. The state also keeps the solo (`"solo"`, the lanes soloed as a bit mask), KEYS (`"keys"`), the
-app's selected lane (`"sel"`), the user scenes (`"umask"`, the slots saved as a bit mask, and `"user"`, each saved
+app's selected lane (`"sel"`), MUTE ALL (`"muteall"`), the user scenes (`"umask"`, the slots saved as a bit mask, and `"user"`, each saved
 slot's record in hex, in slot order: the FM-1's own scene records, written back into the session's bank on load),
 the window's size (`"win"` and `"winh"`, 0 when at the default), the place's view (`"view"`, 1 for SPACE, 2 for M/S) and the
 sources' colours (`"col"`, `"source name:colour;..."` for the sources not bone; a source a build has not is
-skipped). These keys are optional: a state without them (an older project) loads with no solo, KEYS PLAY, lane 1, no
+skipped). These keys are optional: a state without them (an older project) loads with no solo, KEYS PLAY, lane 1, MUTE
+ALL off, no
 user scenes, the default window, the MAP and all sources bone. The state stays version 2.
 
 ## Sample rates and latency
@@ -354,7 +362,8 @@ is about 15 MB for the 16); more play silence and say so in the host's log.
   expanded tab, a matrix SOURCE click, MOD CC, KEYS, a SAVE into U01, a row; each effect drawer with all its
   parameters, the rows usable above it, switching and closing; a preview on a stopped lane, its MANY step, CLOSE
   restoring engine, HOW MANY and a card, KEEP keeping the engine with the lane stopped, PLAY ALL's memory intact; a click
-  on a row's name and event line selecting, M selecting, a row's one ENGINE icon button selecting its lane and opening the browser; each lane's STOP / PLAY, in its row and in the drawer, sharing STOP ALL / PLAY ALL's memory, and nothing on an empty lane; the movement: a tile entering its source's mode, a drag setting the amount with the value kept, the wheel, a double-click removing, a control no source moves dimmed and refusing, CLEAR <SOURCE>, DONE, Esc, the tile again, the right-click menu's Move with and Remove movement, a tag entering its mode, MAP arming the mode and a plain click on LEVEL linking it at +25 % (the value kept, still armed), MAP again disarming, MAP dropped on a control, the SOUND zone's dice rolling the selected lane's cards alone (UNDO taking them back, none to click on an empty lane), CLEAR ALL then UNDO, a full matrix refused with a message, a link kept through the state) and checked against the parameters,
+  on a row's name and event line selecting, M selecting, the M header's MUTE ALL on and off (the host told, the lanes'
+  own M kept), a row's one ENGINE icon button selecting its lane and opening the browser; each lane's STOP / PLAY, in its row and in the drawer, sharing STOP ALL / PLAY ALL's memory, and nothing on an empty lane; the movement: a tile entering its source's mode, a drag setting the amount with the value kept, the wheel, a double-click removing, a control no source moves dimmed and refusing, CLEAR <SOURCE>, DONE, Esc, the tile again, the right-click menu's Move with and Remove movement, a tag entering its mode, MAP arming the mode and a plain click on LEVEL linking it at +25 % (the value kept, still armed), MAP again disarming, MAP dropped on a control, the SOUND zone's dice rolling the selected lane's cards alone (UNDO taking them back, none to click on an empty lane), CLEAR ALL then UNDO, a full matrix refused with a message, a link kept through the state) and checked against the parameters,
   the events sent to the host, the lane's engine, the mute and solo masks and the saved state (solo, lane, view,
   colour, keys, the user scene). The window at 1200 x 720, 1950 x 1210, 1440 x 1080, 960 x 600 and 840 x 504 (the smallest): the MAP a half
   circle (one scale both ways) with its labels inside the place; MAP | SPACE | M/S in one row with the place's head

@@ -510,6 +510,7 @@ static int host_state(const char *key, char *v, unsigned n)
     else if (sscanf(key, "run%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%u", sc.run[k]);
     else if (sscanf(key, "vol%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%u", sc_vol_of(k));
     else if (sscanf(key, "pan%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%u", sc.pan[k]);
+    else if (!strcmp(key, "muteall")) snprintf(v, n, "%u", sc.mute_all);   /* MUTE ALL (F#5) */
     else if (sscanf(key, "mute%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%u", sc.mute[k]);
     else if (sscanf(key, "fam%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%s", LS[sc.lf[k]].name);   /* the lane's family */
     else if (sscanf(key, "ring%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%d", tx_ring_holds(&ln_out[k].ring));   /* an old engine rings */

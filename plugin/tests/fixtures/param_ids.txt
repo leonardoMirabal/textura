@@ -484,3 +484,4 @@
 0x42d	1	Output
 0x42e	100	Output
 0x42f	2	Output
+0x10002	1	Lanes

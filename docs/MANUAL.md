@@ -57,7 +57,7 @@ Every feature in a line or two. Each one links to its full description.
 | **Four lanes** | Four sounds at once, any sound on any lane (the same one on two lanes too). Each lane has HOW MANY, HOW ACTIVE, a volume, a pan and a mute. [More](#2-the-idea-landscapes-lanes-and-clouds) |
 | **103 sounds in 10 families** | Rain, brooks, waves, drips, stones, gravel, sand, minerals, ice, glass, fire, sparks, wood, wind, chimes, thunder, insects and twenty birds. Every one computed live, each with its own controls. [More](#5-the-sounds) |
 | **HOW MANY and HOW ACTIVE** | Two rows of white keys: how many sources play (off, 1, 2, 4, 10, 19 or 32) and how often they sound (rare to busy). [More](#your-first-sound) |
-| **Mute** | Hold a lane's black key: the lane goes silent but keeps playing, so it comes back at once. [More](#the-keys) |
+| **Mute** | Hold a lane's black key: the lane goes silent but keeps playing, so it comes back at once. Tap the last black key (F#5) to mute every lane at once. [More](#the-keys) |
 | **The sound browser** | SEQ lists every sound by family. Turn to one and you hear it on the lane before you keep it. [More](#the-sound-browser-sounds) |
 | **Presets, scenes and undo** | 110 factory presets in eleven families, 16 slots of your own, the ten landscapes as starting points. Hold SAVE to undo a load. [More](#6-presets-landscapes-and-scenes) |
 | **The effects chain** | Compressor, drive (five types), filter (a high-pass into a low-pass), grain delay (from a plain echo to an evolving cloud) and reverb (eight spaces, shimmer). [More](#7-the-effects) |
@@ -161,6 +161,7 @@ change them: let the FM-1 rest for two seconds before you switch it off.
 - Try something new: press **OCT−** and **OCT+** together; hold **SAVE** to go back ([RANDOM](#random)).
 - Shape a sound: **EDIT** opens the lane's own controls ([SOUND](#sound), [the sounds](#5-the-sounds)).
 - Silence one lane for a moment: hold its black key ([mute](#the-keys)).
+- Silence everything on a beat: tap the last black key, F#5; tap it again to bring it all back ([mute all](#the-keys)).
 - Make it wet or dry: **FX**, the PERFORM page ([PERFORM](#perform)).
 - Make something move by itself: hold **LFO** and turn a card ([learn](#learn)).
 - Play a sound in tune: **SEL** for PLAY mode, **GLO** for the scale ([section 10](#10-play-mode-and-scales)).
@@ -254,14 +255,15 @@ In LANDSCAPE mode:
 
 | Keys | What they do |
 | --- | --- |
-| **Black keys**, in groups of 3, 2, 3, 2 | Each group selects one lane, 1 to 4, and shows the home page. The last black key (F#5) does nothing. |
+| **Black keys**, in groups of 3, 2, 3, 2 | Each group selects one lane, 1 to 4, and shows the home page. |
 | A black key **held** for 0.6 s | Mutes that lane, or unmutes it. A muted lane keeps playing silently, so it comes back at once. Its card says MUTED. A preset keeps the mute. |
+| The last black key, **F#5**, tapped | **Mute all**: every lane goes silent at once, as the key goes down, so you can cut on a beat. Tap it again and everything comes back. The lanes keep playing, and the delay and reverb tails ring out. A lane you had muted stays muted when the rest come back, and holding a lane's black key still mutes or unmutes that lane. The title says ALL MUTED and the key is lit. A preset load keeps it; presets never save it, RANDOM never changes it, and the FM-1 starts with it off. |
 | **F3 to E4** (the 7 left white keys) | HOW MANY on the selected lane: off, 1, 2, 4, 10, 19, 32 |
 | **F4 to G5** (the 9 right white keys) | HOW ACTIVE on the selected lane: rare to busy (1 to 9 on its card) |
 
 The key lights tell you what plays. A lane's black keys blink with its activity while it plays (slow for rare, fast
-for busy), glow steadily while it plays muted, and glow when it is selected but stopped. The white keys show the
-selected lane's HOW MANY and HOW ACTIVE.
+for busy), glow steadily while it plays muted (or all are muted), and glow when it is selected but stopped. F#5 is lit
+while all are muted. The white keys show the selected lane's HOW MANY and HOW ACTIVE.
 
 In PLAY mode the keys play the selected lane as a pitched keyboard ([section 10](#10-play-mode-and-scales)).
 
@@ -292,7 +294,7 @@ steps; a turn after a rest always starts with single steps. Choices and short ra
 | **ENV** | The ENV / FOLLOW pages | The next ENV page | Hold ENV and turn a card: learn |
 | **ARP** | The MOD MATRIX page | | |
 | **GLO** | GROOVE | GROOVE LANES, TEMPO, SCALE, MIDI CLOCK, MIDI IN, OUTPUT, DISPLAY, then round | |
-| **SEL** | Keys: LANDSCAPE / PLAY mode | | The other mode while held: in PLAY mode, SEL held + a black key picks that lane |
+| **SEL** | Keys: LANDSCAPE / PLAY mode | | The other mode while held: in PLAY mode, SEL held + a black key picks that lane (F#5: mute all) |
 | **SAVE** | The save mode | | 0.7 s: undo the last load, roll or sound kept (again: redo) |
 | **PLAY** | Tap tempo | | 0.6 s: the transport starts / stops |
 | **REC** | All lanes and the transport stop / start | Pressed again within 1.5 s: taps, the tempo from the third press | |
@@ -330,7 +332,8 @@ are kept in the browser.
 The home page shows the four lanes as four cards. Each card shows:
 
 - **LANE n** (the selected lane in the accent colour, with `>` and a frame), then **MANY** (six blocks for HOW MANY)
-  and **ACTIVE** (nine blocks for HOW ACTIVE), or **OFF** for a stopped lane, **MUTED** for a muted one.
+  and **ACTIVE** (nine blocks for HOW ACTIVE), or **OFF** for a stopped lane, **MUTED** for a muted one, **ALL
+  MUTED** while F#5 mutes every lane (the title says **ALL MUTED** too).
 - A small square at the right that blinks with the lane's activity.
 - The sound's name, **VOL** and the lane's volume, and the knob that turns it (K1 to K4).
 - The fill behind the card is the lane's volume (dimmer while the lane is stopped).
@@ -2014,8 +2017,8 @@ well as computers.
 
 ## 13. If something goes wrong
 
-- **No sound:** check MASTER; press REC (the lanes may be stopped); look at the home page for lanes at OFF, MUTED or
-  VOL 0; check the effects (a LOW PASS turned far down, a MIX at WET with the effect off).
+- **No sound:** check MASTER; press REC (the lanes may be stopped); look at the home page for ALL MUTED (tap F#5) and
+  for lanes at OFF, MUTED or VOL 0; check the effects (a LOW PASS turned far down, a MIX at WET with the effect off).
 - **A lane does not answer the keys:** the keys act on the selected lane: tap its black key first. In PLAY mode
   (PLAY in the title line) the keys play notes instead; press SEL.
 - **Everything moves on its own:** an LFO, an envelope or a follower is routed somewhere. Look at the MOD MATRIX
@@ -2041,7 +2044,7 @@ well as computers.
 | **Groove** | 244 pulse types, a role per lane |
 | **Presets** | 110 factory (F001–F110), 16 user (U01–U16), 10 landscapes (L01–L10); undo / redo |
 | **Tempo** | 40–240 BPM; tap tempo on PLAY and REC |
-| **Keys** | 27 keys, F3–G5: LANDSCAPE mode (lanes, HOW MANY, HOW ACTIVE, mute) and PLAY mode (pitched, ±2 octaves, 11 scales, ±24 semitones) |
+| **Keys** | 27 keys, F3–G5: LANDSCAPE mode (lanes, HOW MANY, HOW ACTIVE, mute, mute all) and PLAY mode (pitched, ±2 octaves, 11 scales, ±24 semitones) |
 | **Outputs** | Stereo headphone jack (MASTER); USB audio, stereo 16-bit, 44.1 or 48 kHz |
 | **MIDI in** | USB-MIDI and the TRS jack: notes per lane, CC, NRPN, program change, clock, Song Position |
 | **MIDI out** | USB: the clock, in MASTER |
