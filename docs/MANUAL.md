@@ -86,9 +86,8 @@ You need the FM-1, a USB cable and a computer. Installing Textura **replaces the
 2. Connect the FM-1 with USB.
 3. Install it in one of these ways:
    - **In the browser** (Chrome or Edge): open [the emulator page](https://leonardomirabal.github.io/textura/#install)
-     and use **Install on your FM-1**. It finds the FM-1 and installs the newest release. (The page goes live with
-     Textura's first public release.)
-   - **The Firmware Hub**, the FM-1's firmware catalogue in the browser, once Textura is listed there.
+     and use **Install on your FM-1**. It finds the FM-1 and installs the newest release.
+   - **The Firmware Hub**, the FM-1's firmware catalogue in the browser: search for Textura and install it from there.
    - **FM-1 Loader**: put the `.fwsc` file in the folder it watches, and install it from there.
    - **From a terminal**, in a copy of this repository:
      ```sh
