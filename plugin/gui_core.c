@@ -1742,7 +1742,6 @@ static void draw_rows(txg_t *g, frui_canvas *c)
             LBL(g, c, rc.ms + (22.f - LBLW(g, 10.f, "M")) * 0.5f, yb, 10.f, g->mall ? C_PANEL : hot ? C_INK : C_DIM, "M");
             wid_add(g, TXG_W_MUTEALL, -1, rc.ms, by, 22.f, bh);
         }
-        LBL(g, c, rc.ms + 33.f, yb, 10.f, C_DIM, "S");
         R(g, c, x0, y0 - 1.f, x1 - x0, 1.f, C_LINE);
     }
     wid_add(g, TXG_W_ROWS, -1, x0, y0, x1 - x0, g->dr_y - y0);
