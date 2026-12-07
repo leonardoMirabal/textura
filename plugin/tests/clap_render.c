@@ -224,7 +224,6 @@ enum { W_ROW = 1, W_VOL, W_MUTE, W_SOLO, W_DOT, W_LUP = 9, W_SET = 10, W_VMAP = 
        W_SDICE, W_MUTEALL };
 enum { W_PREV = 6, W_NEXT = 7, W_LDN = 8, W_CLOSE = 11, W_PICKER = 20, W_LIST = 23, W_KEEP = 24 };
 #define ID_KEYS 0x10001u                 /* (bridge.h TXP_ID_KEYS) */
-#define ID_MUTEALL 0x10002u              /* (bridge.h TXP_ID_MUTEALL) */
 static int gui_hit(const clap_plugin_t *p, const txg_gui_shot_t *xs, int kind, int lane)   /* a click on a control */
 {
     float r[4];
@@ -876,23 +875,37 @@ static int gui_test5c_rows(const clap_plugin_t *p, const txg_gui_shot_t *xs)   /
     gui_key(p, xs, FRK_ESCAPE);
     return bad;
 }
-static int gui_test_muteall(const clap_plugin_t *p, const txg_gui_shot_t *xs)   /* the rows' M header: MUTE ALL on
-                                          * (the host told), each lane's own M as it was; again: off */
+static int gui_muteall_lit(const clap_plugin_t *p, const txg_gui_shot_t *xs)   /* the M header filled (MUTE ALL on):
+                                          * its box's left edge inside, clear of the "M", bright; -1 none */
 {
-    int bad = 0;
+    const uint32_t *px;
+    int w, h, x, y;
+    float r[4];
+    double sc;
+    xs->tick(p);
+    if (!xs->find(p, W_MUTEALL, -1, r) || !xs->grab(p, 0, &px, &w, &h)) return -1;
+    sc = (double)w / 1200.0 < (double)h / 720.0 ? (double)w / 1200.0 : (double)h / 720.0;
+    x = (int)((r[0] + 3.f) * sc); y = (int)((r[1] + r[3] * 0.5f) * sc);
+    if (x < 0 || y < 0 || x >= w || y >= h) return -1;
+    return ((px[y * w + x] >> 8) & 0xFFu) > 160u;   /* (the green channel: white ink, not the dark panel) */
+}
+static int gui_test_muteall(const clap_plugin_t *p, const txg_gui_shot_t *xs)   /* the rows' M header: MUTE ALL on
+                                          * (filled), each lane's own M as it was; again: off */
+{
+    int bad = 0, a, b, c;
     uint32_t m0, s0, m1, s1;
     if (!xs->masks(p, &m0, &s0)) return 5;
-    n_out[0] = n_out[1] = n_out[2] = 0;
+    a = gui_muteall_lit(p, xs);
     if (!gui_hit(p, xs, W_MUTEALL, -1)) return 5;
-    gui_wait(); gui_flush(p); xs->tick(p);
+    gui_wait(); gui_flush(p);
+    b = gui_muteall_lit(p, xs);
     xs->masks(p, &m1, &s1);
-    printf("gui MUTE ALL: %g (the lanes' M %#x -> %#x, values to the host %u)\n", gui_value(p, ID_MUTEALL), m0, m1, n_out[1]);
-    if (gui_value(p, ID_MUTEALL) != 1.0 || m1 != m0 || s1 != s0 || !n_out[1]) { fprintf(stderr, "gui: MUTE ALL on\n"); bad = 1; }
     if (!gui_hit(p, xs, W_MUTEALL, -1)) return 5;
-    gui_wait(); gui_flush(p); xs->tick(p);
-    xs->masks(p, &m1, &s1);
-    printf("gui MUTE ALL again: %g (the lanes' M %#x)\n", gui_value(p, ID_MUTEALL), m1);
-    if (gui_value(p, ID_MUTEALL) != 0.0 || m1 != m0) { fprintf(stderr, "gui: MUTE ALL off\n"); bad = 1; }
+    gui_wait(); gui_flush(p);
+    c = gui_muteall_lit(p, xs);
+    printf("gui MUTE ALL: the M header %s, clicked %s, again %s (the lanes' M %#x -> %#x)\n", a == 1 ? "lit" : "dark",
+           b == 1 ? "lit" : "dark", c == 1 ? "lit" : "dark", m0, m1);
+    if (a != 0 || b != 1 || c != 0 || m1 != m0 || s1 != s0) { fprintf(stderr, "gui: MUTE ALL\n"); bad = 1; }
     return bad;
 }
 static int gui_test5f(const clap_plugin_t *p, const txg_gui_shot_t *xs)   /* step 5f: a lane's own STOP / PLAY (row and

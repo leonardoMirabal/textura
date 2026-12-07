@@ -26,10 +26,8 @@ FM-1's app: the 16-lane plugin plays it sample for sample), sixteen-lane content
           of the four-lane plugin (plugin/tests/fixtures/state_v1.json: version 1, the FM-1's scene record) loads into
           lanes 1 .. 4, the others empty, LANES 4, its records and settings as they were; OUTPUT (HEADPHONES at
           first) set to SPEAKERS stays through a preset's load and comes back from the state; a state without it
-          leaves HEADPHONES; its BINAURAL AMOUNT and HEAD SIZE (100, MEDIUM at first) the same; MUTE ALL (off at
-          first) on by F#5 over MIDI (FM-1 KEYS), kept through a preset's load with the output silent, off again by
-          F#5 with the sound back; set as a parameter it comes back from the state (none of the scene's mutes set), a
-          state without it leaves it off
+          leaves HEADPHONES; its BINAURAL AMOUNT and HEAD SIZE (100, MEDIUM at first) the same; MUTE ALL by F#5
+          (FM-1 KEYS) silent through a preset's load, F#5 again heard; never in the state, a "muteall" key ignored
   cpu     the shipped time at 48 kHz, 512-frame buffers: average and worst time per process call for heavy 4-lane
           scenes (every lane at HOW MANY and HOW ACTIVE 127, the grain delay at all its grains, the reverb up), and
           for sixteen heavy lanes (the four heaviest presets' lanes side by side, by a state)
@@ -464,20 +462,10 @@ def check_output(exe, bundle, tmp):
     return good and goodb
 
 
-MUTEALL_ID = 0x10002   # (bridge.h TXP_ID_MUTEALL: MUTE ALL, the FM-1's F#5)
-
-
 def check_muteall(exe, bundle, tmp):
-    """MUTE ALL: off at the start; F#5 over MIDI as the FM-1's key (KEYS = FM-1 KEYS) turns it on, a preset's load
-    keeps it, the output falls silent (the lanes play on: F#5 again brings them back at once); set as a host parameter
-    it goes with the project's state, never into its scene (no lane's own mute set), and comes back from it in another
-    instance; a state without it: off"""
-    def run_get(script, extra, name):
-        out = os.path.join(tmp, "plug-ma-%s.wav" % name)
-        r = plug_render(exe, bundle, script, out, 44100, test=False, extra=list(extra) + ["--get", hex(MUTEALL_ID)])
-        m = re.search(r"param %#x = (\S+)" % MUTEALL_ID, r.stdout)
-        return (float(m.group(1)) if m and r.returncode == 0 else None), out
-
+    """MUTE ALL (the FM-1's F#5, no parameter): F#5 over MIDI with FM-1 KEYS mutes every lane, a preset's load keeps
+    it (the output silent), F#5 again brings them back; the state never saves it, and a state with a "muteall" key
+    still loads, heard"""
     def peak_db(path, a_ms, b_ms):
         try:
             a = read_float_wav(path)
@@ -487,41 +475,38 @@ def check_muteall(exe, bundle, tmp):
         pk = max((abs(x) for x in s), default=0.0)
         return 20.0 * math.log10(pk) if pk > 0 else -200.0
     keys = ["--param", "0x10001=1"]
-    plain, on, back = (os.path.join(tmp, n) for n in ("ma-plain.txt", "ma-on.txt", "ma-back.txt"))
-    with open(plain, "w") as f:
-        f.write("200 midi 0xC0 11 0\n2500 midi 0xC0 12 0\n9000 end\n")
-    with open(on, "w") as f:
-        f.write("200 midi 0xC0 11 0\n1500 midi 0x90 78 100\n1550 midi 0x80 78 0\n2500 midi 0xC0 12 0\n9000 end\n")
-    with open(back, "w") as f:
-        f.write("200 midi 0xC0 11 0\n1500 midi 0x90 78 100\n1550 midi 0x80 78 0\n2500 midi 0xC0 12 0\n"
-                "7000 midi 0x90 78 100\n7050 midi 0x80 78 0\n9000 end\n")
-    st, old = os.path.join(tmp, "plug-ma.json"), os.path.join(tmp, "plug-ma-old.json")
-    v0, w0 = run_get(plain, keys, "plain")
-    v1, w1 = run_get(on, keys, "on")
-    v2, w2 = run_get(back, keys, "back")
-    p0, p1, p2 = peak_db(w0, 7500, 9000), peak_db(w1, 7500, 9000), peak_db(w2, 7500, 9000)
-    end = os.path.join(tmp, "end3000.txt")
-    with open(end, "w") as f:
-        f.write("3000 end\n")
-    v3, _ = run_get(end, ["--param", "%#x=1" % MUTEALL_ID, "--state-out", st], "set")
-    v4, _ = run_get(end, ["--state-in", st], "state")
-    mute_bits = None
+    head = "200 midi 0xC0 11 0\n1500 midi 0x90 78 100\n1550 midi 0x80 78 0\n2500 midi 0xC0 12 0\n"
+    scripts = {"plain": "200 midi 0xC0 11 0\n2500 midi 0xC0 12 0\n9000 end\n", "on": head + "9000 end\n",
+               "back": head + "7000 midi 0x90 78 100\n7050 midi 0x80 78 0\n9000 end\n", "end": "3000 end\n"}
+    paths = {}
+    for n, t in scripts.items():
+        paths[n] = os.path.join(tmp, "ma-%s.txt" % n)
+        with open(paths[n], "w") as f:
+            f.write(t)
+    st, new = os.path.join(tmp, "plug-ma.json"), os.path.join(tmp, "plug-ma-new.json")
+    rc = []
+    for n, extra in (("plain", keys), ("on", keys + ["--state-out", st]), ("back", keys)):
+        rc.append(plug_render(exe, bundle, paths[n], os.path.join(tmp, "plug-ma-%s.wav" % n), 44100, test=False,
+                              extra=extra).returncode)
+    p0, p1, p2 = (peak_db(os.path.join(tmp, "plug-ma-%s.wav" % n), 7500, 9000) for n in ("plain", "on", "back"))
+    saved, p3 = None, None
     try:
-        js = json.load(open(st))
-        b = bytes.fromhex(js["scene"])
-        mute_bits = int.from_bytes(b[V2["mute"]:V2["mute"] + 4], "little")
-        js.pop("muteall", None)
-        json.dump(js, open(old, "w"), separators=(",", ":"))
-        v5, _ = run_get(end, ["--state-in", old], "old")
+        txt = open(st).read()
+        saved = '"muteall"' in txt
+        js = json.loads(txt)
+        js["muteall"] = "1"
+        json.dump(js, open(new, "w"), separators=(",", ":"))
+        out = os.path.join(tmp, "plug-ma-new.wav")
+        rc.append(plug_render(exe, bundle, paths["end"], out, 44100, test=False, extra=["--state-in", new]).returncode)
+        p3 = peak_db(out, 2000, 3000)
     except (OSError, ValueError, KeyError):
-        v5 = None
-    good = (v0 == 0.0 and v1 == 1.0 and v2 == 0.0 and v3 == 1.0 and v4 == 1.0 and v5 == 0.0 and mute_bits == 0 and
-            None not in (p0, p1, p2) and p1 < p0 - 30.0 and p2 > p0 - 6.0)
+        rc.append(-1)
+    good = (rc == [0, 0, 0, 0] and saved is False and None not in (p0, p1, p2, p3) and p1 < p0 - 30.0 and
+            p2 > p0 - 6.0 and p3 > -40.0)
     fmt = lambda v: "-" if v is None else "%.1f" % v
-    print("%s  MUTE ALL: %s at the start; F#5 (FM-1 KEYS) then a preset's load: %s, peak %s dB (unmuted %s); F#5 again: "
-          "%s, peak %s dB; set: %s, from the state %s (its scene's mutes %s), from a state without it %s" % (
-              "ok  " if good else "FAIL", v0, v1, fmt(p1), fmt(p0), v2, fmt(p2), v3, v4,
-              "-" if mute_bits is None else "%#x" % mute_bits, v5))
+    print("%s  MUTE ALL: F#5 (FM-1 KEYS) then a preset's load: peak %s dB (unmuted %s); F#5 again: %s dB; the state "
+          "%s it; a state with \"muteall\" loads, heard (%s dB)" % ("ok  " if good else "FAIL", fmt(p1), fmt(p0), fmt(p2),
+                                                                   "-" if saved is None else ("SAVES" if saved else "never saves"), fmt(p3)))
     return good
 
 

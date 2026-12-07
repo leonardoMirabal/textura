@@ -116,8 +116,7 @@ static bool p_info(const clap_plugin_t *plugin, uint32_t index, clap_param_info_
     memset(info, 0, sizeof *info);
     info->id = d->id;
     info->flags = CLAP_PARAM_IS_STEPPED | (d->is_enum ? CLAP_PARAM_IS_ENUM : 0) |
-                  (d->id >= TXP_ID_OWN0 && d->id != TXP_ID_MUTEALL ? 0 : CLAP_PARAM_IS_AUTOMATABLE);   /* (PRESET and KEYS
-                                          * are choices, not curves; MUTE ALL a switch to automate) */
+                  (d->id >= TXP_ID_OWN0 ? 0 : CLAP_PARAM_IS_AUTOMATABLE);   /* (PRESET and KEYS are choices, not curves) */
     snprintf(info->name, sizeof info->name, "%s", d->name);
     snprintf(info->module, sizeof info->module, "%s", d->module);
     info->min_value = 0.0;
@@ -755,6 +754,7 @@ void txp_ui_lane_run(txp_core *c, uint32_t lane, int on)
     ui_dirty(c);
 }
 void txp_ui_rec(txp_core *c) { uq_put(c, UQ_EV + TXP_EV_REC, 0, 0); ui_dirty(c); }
+void txp_ui_mute_all(txp_core *c) { uq_put(c, UQ_EV + TXP_EV_MUTEALL, 0, 0); ui_dirty(c); }
 void txp_ui_undo(txp_core *c) { uq_put(c, UQ_EV + TXP_EV_UNDO, 0, 0); ui_dirty(c); }
 int txp_ui_dice(const txp_core *c) { return c->dice; }
 void txp_ui_dice_set(txp_core *c, int what) { if (c->dice != (what & 15)) { c->dice = what & 15; ui_dirty(c); } }

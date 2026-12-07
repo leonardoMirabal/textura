@@ -162,7 +162,7 @@ struct txg {
     txp_snap_t sn;
     int nlane, sel, sel_seen, ov, view, fx_tab;
     uint32_t mute, solo;
-    int mall;                            /* MUTE ALL (TXP_ID_MUTEALL): every lane silent, each one's own M kept */
+    int mall;                            /* MUTE ALL (the M header, the FM-1's F#5): every lane silent, own M kept */
     int level[TXP_LANES], pan[TXP_LANES], dist[TXP_LANES], cnt[TXP_LANES], act[TXP_LANES], col[TXP_LANES];
     uint8_t ev[NBLK][TXP_LANES], pk[NBLK][TXP_LANES];
     uint32_t actn, actn_drawn, sig, sig_drawn;
@@ -4077,7 +4077,7 @@ int txg_tick(txg_t *g)
     }
     g->sel = sel;
     txp_ui_mutes(g->c, &g->mute, &g->solo);
-    g->mall = txp_ui_get(g->c, TXP_ID_MUTEALL) == 1;
+    g->mall = g->sn.ui.mute_all;
     for (k = 0; k < (int)TXP_LANES; k++) {
         const txp_ui_lane_t *l = &g->sn.ui.lane[k];
         g->col[k] = l->used ? txp_ui_col(g->c, l->eng) : 0;
@@ -4982,8 +4982,7 @@ static int input_(txg_t *g, const frg_input *e)
             select_lane(g, k);
             txp_ui_lane_run(g->c, (uint32_t)k, !g->sn.ui.lane[k].run);
             break;
-        case TXG_W_MUTEALL: g->mall = !g->mall; txp_ui_set(g->c, TXP_ID_MUTEALL, g->mall); break;   /* (the host told:
-                                          * automation, undo) */
+        case TXG_W_MUTEALL: g->mall = !g->mall; txp_ui_mute_all(g->c); break;
         case TXG_W_MUTE: select_lane(g, k); txp_ui_mute(g->c, (uint32_t)k, !(g->mute >> k & 1u)); g->mute ^= 1u << k; break;
         case TXG_W_SOLO: {
             uint32_t m = g->solo ^ (1u << k);

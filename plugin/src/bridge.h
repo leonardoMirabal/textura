@@ -38,9 +38,6 @@
 #define TXP_ID_KEYS (TXP_ID_OWN0 + 1u)   /* KEYS: what SELECTED CH's notes F3 .. G5 do: 0 PLAY (they play the selected
                                           * lane, as sent: the default), 1 FM-1 KEYS (the FM-1's keys in LANDSCAPE mode)
                                           * (slot_bridge.h sb_keys) */
-#define TXP_ID_MUTEALL (TXP_ID_OWN0 + 2u) /* MUTE ALL: 0 off, 1 every lane muted, each lane's own mute kept (the app's
-                                          * own: scape.c sc_mute_all, the FM-1's F#5); automatable; in the project's
-                                          * state, never in a scene */
 #define TXP_LAT_MS 10u                   /* the ms test mode's pre-roll (bridge.c) */
 
 enum { TXP_EV_MIDI = 1, TXP_EV_PARAM, TXP_EV_RESET, TXP_EV_RELEASE,
@@ -66,8 +63,9 @@ enum { TXP_EV_MIDI = 1, TXP_EV_PARAM, TXP_EV_RESET, TXP_EV_RELEASE,
                                           * and HOW ACTIVE); the lane as it was before the preview otherwise */
        TXP_EV_DICE,                      /* the window's dice (firmware/src/dice.c): a random engine on lane a (v the
                                           * seed), or a TXP_DICE_ALL | the groups ticked (dice.c DICE_*): RANDOM's roll */
-       TXP_EV_SDICE };                   /* the SOUND zone's dice (dice.c dice_lane_snd): lane a's cards rolled, its
+       TXP_EV_SDICE,                     /* the SOUND zone's dice (dice.c dice_lane_snd): lane a's cards rolled, its
                                           * engine and the rest kept (v the seed); UNDO takes it back */
+       TXP_EV_MUTEALL };                 /* the window's M header: MUTE ALL on / off (scape.c sc_mute_all, as F#5) */
 #define TXP_DICE_ALL 0x100
 #define TXP_SND_KEEP 0x1000
 #define TXP_PV_PLAY 0x1000000
@@ -135,6 +133,7 @@ typedef struct {
     char uname[TXP_USER_N][13];          /* their names */
     uint8_t sel;                         /* the app's selected lane (scape.c sc.sel) */
     uint8_t any_run;                     /* a lane plays (REC: all stopped) */
+    uint8_t mute_all;                    /* MUTE ALL is on (scape.c sc.mute_all, the FM-1's F#5) */
     uint8_t saving;                      /* a user scene being saved */
     uint8_t undo;                        /* an undo is there (a load, or a sound kept) */
     int16_t comp_gr10;                   /* the compressor's gain reduction now, dB x 10 (0: none, or off): its most

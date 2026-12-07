@@ -75,6 +75,7 @@ void txp_ui_sel_set(txp_core *c, int k);
 void txp_ui_lane_run(txp_core *c, uint32_t lane, int on);   /* one lane stopped / played again (its own HOW MANY and
                                                        * HOW ACTIVE remembered, as STOP ALL / PLAY ALL do) */
 void txp_ui_rec(txp_core *c);                         /* every lane stopped / started again (the FM-1's REC) */
+void txp_ui_mute_all(txp_core *c);                    /* MUTE ALL on / off (the FM-1's F#5) */
 void txp_ui_undo(txp_core *c);                        /* the last load or sound kept undone; again: redone */
 int txp_ui_dice(const txp_core *c);                   /* RANDOM's groups ticked (firmware/src/dice.c DICE_*; saved
                                                        * with the project) */
