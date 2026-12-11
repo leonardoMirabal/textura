@@ -233,7 +233,8 @@ Textura is free. If you enjoy it, you can [buy me a coffee](https://ko-fi.com/le
 
 ## License and disclaimer
 
-GPL-3.0 ([LICENSE](LICENSE)).
+GPL-3.0 ([LICENSE](LICENSE)). The license covers the code, not the name or the logo: a changed version you share
+needs its own name ([TRADEMARKS.md](TRADEMARKS.md)).
 
 Textura is an independent open-source project, not affiliated with or endorsed by M-VAVE. It comes with no warranty:
 install it at your own risk.
