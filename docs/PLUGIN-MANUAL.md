@@ -277,7 +277,7 @@ with a light top edge, a red rail along its left edge (red: the selected lane), 
 - **At the left**: the tag **SOUND · LANE n · FAMILY** and, at its right, the **dice**: one click gives the lane's
   cards random values ([RANDOM](#random-the-dice)); its engine, PAN, LEVEL, HOW MANY, HOW ACTIVE, the other lanes and
   the effects stay, and **UNDO** takes it back. On an empty lane it is dim; the drawer says **EMPTY** and offers
-  **CHOOSE ENGINE** (the engine browser) with a dice beside it that gives the lane a random engine, as the row's dice
+  **SOUND** (the engine browser) with a dice beside it that gives the lane a random engine, as the row's dice
   does. Then the engine in large letters (a long name a size smaller, never
   cut), the engine's colour (click it for the picker), a
   line with MANY, ACTIVE, VOL and the lane's MIDI channel, STOPPED or MUTED, **CHANGE ENGINE** (the engine browser) and **STOP LANE** / **PLAY LANE**: the row's STOP / PLAY button again.
@@ -492,7 +492,7 @@ Three kinds of dice roll new sounds, as the FM-1's OCT- and OCT+ pressed togethe
 
 - **A row's dice** (after the swap icon) gives that lane a random engine, from any family and never the one it had.
   Its cards start at the new engine's own values. The lane keeps its LEVEL, PAN, HOW MANY, HOW ACTIVE and MIDI CH.
-  On an empty lane (its row's dice, or the one beside CHOOSE ENGINE in the drawer) the lane gets a sound and starts
+  On an empty lane (its row's dice, or the one beside the drawer's **SOUND** key) the lane gets a sound and starts
   playing, sparse, near the centre of the map; nothing else changes.
 - **The SOUND zone's dice** (right of the drawer's SOUND tag) gives the selected lane's cards random values over their
   ranges, gliding there. Nothing else changes: the engine, LEVEL, PAN, HOW MANY, HOW ACTIVE, MIDI CH, the other lanes,

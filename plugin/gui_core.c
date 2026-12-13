@@ -391,8 +391,8 @@ static void sdice_button(txg_t *g, frui_canvas *c, int k, float x, float y, int 
     dice_icon(g, c, x + SDICE_W * 0.5f, y + SDICE_W * 0.5f, 14.f, on ? C_INK : C_FAINT);
     if (on) wid_add(g, TXG_W_SDICE, k, x, y, SDICE_W, SDICE_W);
 }
-/* the SOUND zone's dice on an empty lane, beside CHOOSE ENGINE and as tall: the row's dice's roll (a random engine on
- * the lane, UNDO takes it back); CHOOSE ENGINE's box and line */
+/* the SOUND zone's dice on an empty lane, beside its SOUND key (the engine browser) and as tall: the row's dice's roll (a
+ * random engine on the lane, UNDO takes it back); that key's box and line */
 static void edice_button(txg_t *g, frui_canvas *c, int k, float x, float y, float s)
 {
     int hot = g->hover_kind == TXG_W_EDICE && g->hover_lane == k;
@@ -1933,9 +1933,9 @@ static void draw_drawer(txg_t *g, frui_canvas *c)
     ZFIT(snd_tag(g, c, x, y0 + 21.f, t, troom) <= troom);
     sdice_button(g, c, k, sdx, y0 + 21.f - CAP(g, 10.5f) * 0.5f - SDICE_W * 0.5f, used(g, k));
     if (!used(g, k)) {
-        static const char *const NO = "No engine on this lane: CHOOSE ENGINE picks one, the dice beside it rolls one.";
+        static const char *const NO = "No sound on this lane: SOUND picks one, the dice beside it rolls one.";
         TX(g, c, x, y0 + 48.f, 22.f, 700.f, 1.1f, 0, C_FAINT, "EMPTY");
-        chg_button(g, c, TXG_W_SND, k, x, y0 + 116.f, colw - 30.f, 26.f, "CHOOSE ENGINE");   /* (and its dice: their right
+        chg_button(g, c, TXG_W_SND, k, x, y0 + 116.f, colw - 30.f, 26.f, "SOUND");   /* (and its dice: their right
                                           * edge on the column's, as STOP LANE's) */
         edice_button(g, c, k, x + colw - 26.f, y0 + 116.f, 26.f);
         TX(g, c, cx0, y0 + 40.f, 12.5f, 450.f, 0.f, 0, C_DIM, NO);

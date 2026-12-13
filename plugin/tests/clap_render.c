@@ -1284,7 +1284,7 @@ static int gui_test_dice(const clap_plugin_t *p, const txg_gui_shot_t *xs)
         printf("gui dice: UNDO: %d of lane %d's cards off\n", back, sel + 1);
         if (back) { fprintf(stderr, "gui dice: UNDO did not take the SOUND zone's roll back\n"); bad = 1; }
         if (nl < 16 && gui_hit(p, xs, W_LUP, -1)) {   /* a lane added, empty, selected: its SOUND dice (the cards') not
-                                          * there; the dice beside CHOOSE ENGINE, then the row's, give it an engine,
+                                          * there; the dice beside the drawer's SOUND key, then the row's, give it an engine,
                                           * playing, that lane alone (the other lanes, their cards, the effects, the
                                           * movement kept); UNDO empties it again */
             static double e0[1 + 16 * 6], e1[1 + 16 * 6], w0[DICE_NID], w1[DICE_NID], d0[16 * 8];
@@ -1294,9 +1294,9 @@ static int gui_test_dice(const clap_plugin_t *p, const txg_gui_shot_t *xs)
                 gui_wait(); gui_flush(p); xs->tick(p);
                 printf("gui dice: an empty lane %d selected: its SOUND dice %s\n", el + 1, xs->find(p, W_SDICE, el, r) ? "CLICKABLE" : "dim");
                 if (xs->find(p, W_SDICE, el, r)) { fprintf(stderr, "gui dice: an empty lane's SOUND dice is clickable\n"); bad = 1; }
-                for (int pass = 0; pass < 2; pass++) {   /* (0: the dice beside CHOOSE ENGINE, 1: the row's) */
+                for (int pass = 0; pass < 2; pass++) {   /* (0: the dice beside the drawer's SOUND key, 1: the row's) */
                     const int kind = pass ? W_DICE : W_EDICE;
-                    const char *nm = pass ? "the row's" : "CHOOSE ENGINE's";
+                    const char *nm = pass ? "the row's" : "SOUND's";
                     int eo = 0, has;
                     if (!xs->find(p, kind, el, r)) { fprintf(stderr, "gui dice: empty lane %d: no %s dice\n", el + 1, nm); bad = 1; continue; }
                     dice_kept(p, xs, el + 1, e0); dice_read(p, w0);
