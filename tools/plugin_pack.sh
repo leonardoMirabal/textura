@@ -33,6 +33,14 @@ notary() {   # xcrun notarytool ARGS, in TX_NOTARY_KEYCHAIN when it is set
     if [ -n "${TX_NOTARY_KEYCHAIN:-}" ]; then xcrun notarytool "$@" --keychain "$TX_NOTARY_KEYCHAIN"
     else xcrun notarytool "$@"; fi
 }
+again() {   # TRIES WAIT COMMAND...: a step that talks to Apple (the timestamp server, the notary service, the ticket
+    # CDN) tried again on a failure, WAIT, 2 WAIT, 3 WAIT ... s apart; what it made is checked after, as always
+    _at=$1; _aw=$2; shift 2; _ak=1   # (own names: sh has no locals, and macos() has a $t)
+    until "$@"; do
+        [ "$_ak" -lt "$_at" ] || { echo "plugin_pack: failed $_ak times: $*" >&2; return 1; }
+        echo "plugin_pack: try $_ak failed: $* (again in $((_aw * _ak)) s)" >&2; sleep $((_aw * _ak)); _ak=$((_ak + 1))
+    done
+}
 
 notices() {   # DIR macos|windows|linux: LICENSE.txt, OFL-InterTight.txt, SOURCE.txt, THIRD-PARTY-NOTICES.txt
     mkdir -p "$1"
@@ -134,7 +142,7 @@ sign_setup() {   # SIGN_ID, INSTALLER_ID, PROFILE: set to sign and notarize, or 
         if ! has "$SIGN_ID"; then why="no Developer ID Application identity${SIGN_ID:+ \"$SIGN_ID\"} in the keychain"
         elif ! has "$INSTALLER_ID"; then
             why="no Developer ID Installer identity${INSTALLER_ID:+ \"$INSTALLER_ID\"} in the keychain"
-        elif ! notary history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
+        elif ! again 3 10 notary history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
             why="no usable notarytool profile \"$PROFILE\" (xcrun notarytool store-credentials)"
         fi
     fi
@@ -154,17 +162,31 @@ sign_bundle() {   # BUNDLE: any inner Mach-O first (deepest first), then the bun
     main=$b/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$b/Contents/Info.plist")
     find "$b/Contents" -type f ! -path "$main" | awk -F/ '{ print NF " " $0 }' | sort -rn | cut -d' ' -f2- |
     while IFS= read -r f; do
-        if file -b "$f" | grep -q "Mach-O"; then codesign "$@" "$f"; fi
+        if file -b "$f" | grep -q "Mach-O"; then again 3 15 codesign "$@" "$f"; fi
     done
-    codesign "$@" "$b"
+    again 3 15 codesign "$@" "$b"
     codesign --verify --deep --strict "$b"
 }
 
-notarize() {   # FILE: submitted to Apple and waited for; dies (with Apple's log) unless it is Accepted
-    out=$(notary submit "$1" --keychain-profile "$PROFILE" --wait 2>&1) || true
-    printf '%s\n' "$out"
-    nid=$(printf '%s\n' "$out" | sed -n 's/^ *id: //p' | tail -n 1)
-    printf '%s\n' "$out" | grep -q "status: Accepted" && return 0
+notarize() {   # FILE: submitted to Apple and waited for; dies (with Apple's log) unless it is Accepted. A failed
+    # upload is submitted again, a wait that dropped is picked up again by the submission's id (up to 4 rounds); an
+    # Invalid or Rejected verdict ends it at once
+    nid=""; k=0
+    while :; do
+        k=$((k + 1))
+        if [ -z "$nid" ]; then
+            out=$(notary submit "$1" --keychain-profile "$PROFILE" --wait --timeout 40m 2>&1) || true
+            printf '%s\n' "$out" | grep -q "Successfully uploaded" &&
+                nid=$(printf '%s\n' "$out" | sed -n 's/^ *id: //p' | tail -n 1)
+        else
+            out=$(notary wait "$nid" --keychain-profile "$PROFILE" --timeout 40m 2>&1) || true
+        fi
+        printf '%s\n' "$out"
+        printf '%s\n' "$out" | grep -q "status: Accepted" && return 0
+        printf '%s\n' "$out" | grep -qE "status: (Invalid|Rejected)" && break
+        [ "$k" -lt 4 ] || break
+        echo "plugin_pack: $(basename "$1"): no verdict yet (round $k${nid:+, id $nid}), again in 30 s" >&2; sleep 30
+    done
     if [ -n "$nid" ]; then notary log "$nid" --keychain-profile "$PROFILE" >&2 || true; fi
     die "Apple did not accept $(basename "$1")"
 }
@@ -252,14 +274,14 @@ macos() {
 EOF
     set -- --distribution "$P/dist.xml" --resources "$P/res" --package-path "$P"
     if [ -n "$INSTALLER_ID" ]; then set -- "$@" --sign "$INSTALLER_ID" --timestamp; fi
-    productbuild "$@" "$O/$N.pkg" >/dev/null
+    again 3 15 productbuild "$@" "$O/$N.pkg" >/dev/null
 
     if [ -n "$SIGN_ID" ]; then   # notarized and stapled: the .pkg, then the zip's bundles (the zip made again)
         notarize "$O/$N.pkg"
-        xcrun stapler staple "$O/$N.pkg"
+        again 6 20 xcrun stapler staple "$O/$N.pkg"   # (the ticket can take a while to reach Apple's CDN)
         notarize "$O/$N.zip"
         for x in CLAP/Textura.clap VST3/Textura.vst3 Components/Textura.component; do
-            xcrun stapler staple "$S/Textura/$x"
+            again 6 20 xcrun stapler staple "$S/Textura/$x"
         done
         rm -f "${O:?}/$N.zip"
         (cd "$S" && ditto -c -k --norsrc --noextattr --noacl --keepParent Textura "$O/$N.zip")
@@ -267,14 +289,14 @@ EOF
         # hardened runtime, timestamped and stapled
         pkgutil --check-signature "$O/$N.pkg"
         spctl -a -vv -t install "$O/$N.pkg"
-        xcrun stapler validate "$O/$N.pkg"
+        again 3 20 xcrun stapler validate "$O/$N.pkg"
         C=$S/check; mkdir -p "$C"; ditto -x -k "$O/$N.zip" "$C"
         for x in CLAP/Textura.clap VST3/Textura.vst3 Components/Textura.component; do
             codesign --verify --deep --strict --verbose=1 "$C/Textura/$x"
             i=$(codesign -dv --verbose=2 "$C/Textura/$x" 2>&1)
             printf '%s\n' "$i" | grep -q "flags=.*(runtime)" || die "$x: no hardened runtime"
             printf '%s\n' "$i" | grep -q "^Timestamp=" || die "$x: no secure timestamp"
-            xcrun stapler validate "$C/Textura/$x"
+            again 3 20 xcrun stapler validate "$C/Textura/$x"
             spctl -a -vv -t open --context context:primary-signature "$C/Textura/$x"
         done
     fi

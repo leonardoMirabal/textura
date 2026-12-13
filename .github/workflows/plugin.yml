@@ -18,7 +18,11 @@ name: plugin
 #             (clap-validator on x86_64, the VST3 SDK's validator on both), pack; linux-validate then loads the x86_64
 #             zip on a current Ubuntu (clap-validator; pluginval non-blocking: JUCE's headless needs vary by image)
 # Every job's packages are its artifact (plugin-manual, plugin-macos, plugin-windows, plugin-linux-<arch>). Nothing
-# here creates a tag or a release.
+# here creates a tag or a release. Against flaky runs: every download is pinned (a commit, a sha256, an image digest)
+# and retried (tools/plugin_deps.sh, tools/get_fonts.sh, the Docker images' apt and pip, brew, pip), so is every call
+# to Apple's services when signing (tools/plugin_pack.sh); the caches are keyed on plugin/deps.lock and the script
+# that fills them; no check waits a fixed time (auval waits for the Audio Unit to be registered); every job has a
+# time limit. runner-retry.yml reruns the jobs GitHub never started.
 on:
   pull_request:
     paths: ['plugin/**', 'engines/**', 'firmware/src/**', 'firmware/gen/**', 'web/web_hal.c', 'tests/host.c',
@@ -30,6 +34,15 @@ on:
             'tests/scripts/**', 'tools/plugin_*', 'tools/get_fonts.sh', 'assets/fonts/**', 'docs/PLUGIN-MANUAL.md',
             'docs/plugin/img/**', 'Makefile', 'LICENSE', '.github/workflows/plugin.yml']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'the version text (textura-v or v stripped); empty: 0.0.0-dev'
+        type: string
+        default: ''
+      sign:
+        description: 'macOS: Developer ID signing, notarization and stapling (the MACOS_* secrets); no release is touched'
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       version:
@@ -56,12 +69,21 @@ jobs:
   manual:
     # macOS: the PDF made as it is locally (pandoc, Google Chrome, the window's font)
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}           # (empty: the event's own commit; plugin-attach.yml: the tag)
       - name: pandoc
-        run: brew install pandoc
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          for n in 1 2 3; do
+            brew install pandoc && exit 0
+            [ $n = 3 ] || { echo "retry $n: brew install pandoc (in $((30 * n)) s)"; sleep $((30 * n)); }
+          done
+          exit 1
       - name: the font (tools/get_fonts.sh, sha256-checked)
         run: sh tools/get_fonts.sh .local/fonts
       - name: Textura-Plugin-Manual.pdf (tools/plugin_manual_pdf.sh)
@@ -76,6 +98,7 @@ jobs:
     needs: manual
     # macos-latest (the macOS 15 arm64 image), not the macos-15 label: Frodhes' runs waited on that queue for good
     runs-on: macos-latest
+    timeout-minutes: 75                # (a signed run waits for Apple's notary service twice)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,17 +110,19 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .local/plugin-deps
-          key: plugin-deps-${{ hashFiles('plugin/deps.lock') }}-macos
+          key: plugin-deps-${{ hashFiles('plugin/deps.lock', 'tools/plugin_deps.sh') }}-macos
       - name: the pinned dependencies and test tools (plugin/deps.lock)
         run: sh tools/plugin_deps.sh
       # (tools/plugin_gate.py's rates check needs numpy and scipy: the runner's Homebrew python has neither)
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-      - run: pip install numpy==2.5.4 scipy==1.18.1
+      - run: pip install --retries 10 --timeout 60 numpy==2.5.4 scipy==1.18.1
       - name: version
+        env:
+          V: ${{ inputs.version }}
         run: |
-          V="${{ inputs.version }}"; V="${V#textura-v}"; V="${V#v}"
+          V="${V#textura-v}"; V="${V#v}"
           echo "PLUGIN_VER=${V:-0.0.0-dev}" >> "$GITHUB_ENV"
       - name: build (universal)
         run: make plugin
@@ -137,8 +162,13 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" "$K" >/dev/null
           # shellcheck disable=SC2046   # (the search list's paths, one word each: the runner's have no spaces)
           security list-keychains -d user -s "$K" $(security list-keychains -d user | tr -d '"')
-          xcrun notarytool store-credentials textura-notary --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" \
-            --password "$NOTARY_PASSWORD" --keychain "$K"
+          # (the credentials are checked with Apple: tried up to 3 times)
+          for n in 1 2 3; do
+            xcrun notarytool store-credentials textura-notary --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" \
+              --password "$NOTARY_PASSWORD" --keychain "$K" && break
+            [ $n = 3 ] && { echo "::error::notarytool store-credentials failed 3 times"; exit 1; }
+            sleep $((20 * n))
+          done
           { echo "TX_SIGN=1"; echo "TX_SIGN_ID=$SIGN_ID"; echo "TX_INSTALLER_ID=$INSTALLER_ID"
             echo "TX_NOTARY_PROFILE=textura-notary"; echo "TX_NOTARY_KEYCHAIN=$K"; echo "TX_KEYCHAIN=$K"; } >> "$GITHUB_ENV"
       - name: packages (textura-plugin-macos-universal.pkg and .zip)
@@ -156,10 +186,18 @@ jobs:
       - name: pluginval (VST3, strictness 10, with the editor tests)
         run: |
           .local/plugin-deps/pluginval/pluginval.app/Contents/MacOS/pluginval --strictness-level 10 \
-            --validate-in-process --validate ~/Library/Audio/Plug-Ins/VST3/Textura.vst3
+            --timeout-ms 300000 --validate-in-process --validate ~/Library/Audio/Plug-Ins/VST3/Textura.vst3
       - name: auval (Audio Unit, strict)
+        # (killing the registrar makes macOS rescan the plug-in folders; the rescan runs on its own, so the check
+        # waits until auval -s aumu lists the component, not a fixed time, then validates once)
         run: |
           killall -9 AudioComponentRegistrar || true
+          n=0
+          until auval -s aumu > "$RUNNER_TEMP/aumu.txt" 2>&1; grep -q '^aumu  *Txt1  *Txtr' "$RUNNER_TEMP/aumu.txt"; do
+            n=$((n + 1))
+            [ $n -le 60 ] || { echo "auval: aumu Txt1 Txtr never registered"; cat "$RUNNER_TEMP/aumu.txt"; exit 1; }
+            sleep 2
+          done
           auval -strict -v aumu Txt1 Txtr
       - name: the zip holds the same bundles as the .pkg
         # (CodeResources aside: a signed build staples the notary's ticket into the zip's bundles only, the .pkg
@@ -183,6 +221,7 @@ jobs:
   windows:
     needs: manual
     runs-on: windows-2022
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -199,14 +238,16 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .local/plugin-deps
-          key: plugin-deps-${{ hashFiles('plugin/deps.lock') }}-windows
+          key: plugin-deps-${{ hashFiles('plugin/deps.lock', 'tools/plugin_deps.sh') }}-windows
       - name: the pinned dependencies and the test tools (plugin/deps.lock)
         run: sh tools/plugin_deps.sh
       - name: the window's font (tools/get_fonts.sh, sha256-checked)
         run: sh tools/get_fonts.sh .local/fonts
       - name: version
+        env:
+          V: ${{ inputs.version }}
         run: |
-          V="${{ inputs.version }}"; V="${V#textura-v}"; V="${V#v}"
+          V="${V#textura-v}"; V="${V#v}"
           echo "PLUGIN_VER=${V:-0.0.0-dev}" >> "$GITHUB_ENV"
       - name: build (x64, clang-cl + lld-link, the static CRT; plugin/cmake/win-x64-clangcl.cmake)
         shell: cmd                     # (vcvars64 gives clang-cl the Windows SDK and the MSVC CRT: INCLUDE, LIB)
@@ -245,7 +286,8 @@ jobs:
         run: .local/plugin-deps/clap-validator/clap-validator.exe validate "$RUNNER_TEMP/w/Textura/CLAP/Textura.clap"
       - name: pluginval (VST3, strictness 10)
         run: |
-          .local/plugin-deps/pluginval/pluginval.exe --strictness-level 10 --skip-gui-tests --validate-in-process \
+          .local/plugin-deps/pluginval/pluginval.exe --strictness-level 10 --skip-gui-tests --timeout-ms 300000 \
+            --validate-in-process \
             --validate "$RUNNER_TEMP/w/Textura/VST3/Textura.vst3"
       - uses: actions/upload-artifact@v4
         with:
@@ -265,6 +307,7 @@ jobs:
           - arch: aarch64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     env:
       TXP_LINUX_ARCH: ${{ matrix.arch }}
     steps:
@@ -279,12 +322,14 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .local/plugin-deps
-          key: plugin-deps-${{ hashFiles('plugin/deps.lock') }}-linux-${{ matrix.arch }}
+          key: plugin-deps-${{ hashFiles('plugin/deps.lock', 'tools/plugin_deps.sh') }}-linux-${{ matrix.arch }}
       - name: the pinned dependencies (plugin/deps.lock)
         run: sh tools/plugin_deps.sh --libs
       - name: build in Ubuntu 20.04 (glibc 2.31; tools/plugin_linux.sh, as locally)
+        env:
+          V: ${{ inputs.version }}
         run: |
-          V="${{ inputs.version }}"; V="${V#textura-v}"; V="${V#v}"
+          V="${V#textura-v}"; V="${V#v}"
           PLUGIN_VER="${V:-0.0.0-dev}" bash tools/plugin_linux.sh build
       - name: check (libc, libm, libdl, libpthread, librt, libX11 only; glibc <= 2.31), the exports, the stack
         run: bash tools/plugin_linux.sh check
@@ -303,6 +348,7 @@ jobs:
   linux-validate:
     needs: linux
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -326,5 +372,5 @@ jobs:
           sudo apt-get install -y -qq xvfb libasound2t64 libfreetype6 libcurl4t64 >/dev/null || true
           P=$(find .local/plugin-deps/pluginval -name pluginval -type f | head -n 1)
           chmod +x "$P"
-          xvfb-run -a "$P" --strictness-level 10 --skip-gui-tests --validate-in-process \
+          xvfb-run -a "$P" --strictness-level 10 --skip-gui-tests --timeout-ms 300000 --validate-in-process \
             --validate "$RUNNER_TEMP/l/Textura/Textura.vst3"

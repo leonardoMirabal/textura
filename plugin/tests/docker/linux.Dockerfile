@@ -9,7 +9,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 ARG APT_MIRROR=
 RUN if [ -n "$APT_MIRROR" ]; then for f in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do \
         [ -f "$f" ] && sed -i -E "s#https?://(archive|security)\.ubuntu\.com/ubuntu/?#$APT_MIRROR#g" "$f"; done; true; fi
-RUN apt-get update && apt-get install -y --no-install-recommends clang-12 lld-12 llvm-12 ninja-build python3 \
+# (Acquire::Retries, pip's --retries: a dropped connection to a mirror is retried, not a failed build)
+RUN apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends clang-12 lld-12 llvm-12 ninja-build python3 \
         python3-pip python3-numpy python3-scipy git libx11-dev xvfb xauth ca-certificates file \
     && rm -rf /var/lib/apt/lists/* \
-    && pip3 install --no-cache-dir cmake==3.28.3
+    && pip3 install --no-cache-dir --retries 10 cmake==3.28.3

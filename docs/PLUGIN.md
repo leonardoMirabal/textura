@@ -128,8 +128,16 @@ Each job's packages are its artifact (`plugin-manual`, `plugin-macos`, `plugin-w
 `plugin-linux-aarch64`), under the names the releases use: `textura-plugin-macos-universal.pkg` and `.zip`,
 `textura-plugin-windows-x64.zip`, `textura-plugin-linux-<x86_64|aarch64>.zip`, `Textura-Plugin-Manual.pdf`.
 
-**Signing in CI.** Only a run that asks for it signs (`sign: true`, which `plugin-attach.yml` passes), and only with
-every one of these repository secrets set (Settings > Secrets and variables > Actions):
+No job may be flaky. Every download is pinned (a commit, a sha256, an image digest) and retried: the dependencies
+(`tools/plugin_deps.sh`), the fonts, the Docker images' apt and pip, brew and pip on the runner, and when signing every
+call to Apple (the timestamp server, the notary service, stapling; `tools/plugin_pack.sh`). The dependency caches are
+keyed on `plugin/deps.lock` and `tools/plugin_deps.sh`. No check waits a fixed time: `auval` runs once macOS lists the
+Audio Unit. Every job has a time limit, and `runner-retry.yml` reruns the jobs GitHub never started (no step run);
+a job that ran and failed is never rerun.
+
+**Signing in CI.** Only a run that asks for it signs (`sign: true`, which `plugin-attach.yml` passes; by hand,
+`gh workflow run plugin.yml -f sign=true` signs, notarizes and staples the artifacts and touches no release), and only
+with every one of these repository secrets set (Settings > Secrets and variables > Actions):
 
 | Secret | What it holds |
 | --- | --- |

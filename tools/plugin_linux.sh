@@ -38,15 +38,22 @@ DEPS="${TXP_DEPS_DIR:-$ROOT/.local/plugin-deps}"
 DEPS="$(cd "$DEPS" && pwd -P)"
 FONTS="$(cd "$ROOT/.local/fonts" && pwd -P)"
 
+build_image() {   # TAG DOCKERFILE: up to 3 tries (the base image's pull and the apt / pip downloads are network)
+    local n
+    for n in 1 2 3; do
+        nice -n 15 docker build -q --platform "$PLAT" --build-arg "APT_MIRROR=${TXP_APT_MIRROR:-}" -t "$1" -f "$2" \
+            "$ROOT/plugin/tests/docker" && return 0
+        [ "$n" = 3 ] || { echo "retry $n: docker build $1 (in $((20 * n)) s)"; sleep $((20 * n)); }
+    done
+    echo "plugin_linux: docker build $1 failed 3 times" >&2; return 1
+}
 image() {
     docker image inspect "$IMG" >/dev/null 2>&1 && return 0
-    nice -n 15 docker build -q --platform "$PLAT" --build-arg "APT_MIRROR=${TXP_APT_MIRROR:-}" -t "$IMG" -f "$ROOT/plugin/tests/docker/linux.Dockerfile" \
-        "$ROOT/plugin/tests/docker"
+    build_image "$IMG" "$ROOT/plugin/tests/docker/linux.Dockerfile"
 }
 vimage() {
     docker image inspect "$VIMG" >/dev/null 2>&1 && return 0
-    nice -n 15 docker build -q --platform "$PLAT" --build-arg "APT_MIRROR=${TXP_APT_MIRROR:-}" -t "$VIMG" -f "$ROOT/plugin/tests/docker/validator.Dockerfile" \
-        "$ROOT/plugin/tests/docker"
+    build_image "$VIMG" "$ROOT/plugin/tests/docker/validator.Dockerfile"
 }
 mounts() {   # the tree at its own path; the dependencies and the font at their real paths (a symlinked .local works)
     echo "-v $ROOT:$ROOT -v $DEPS:$DEPS:ro"
