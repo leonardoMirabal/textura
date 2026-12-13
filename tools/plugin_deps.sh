@@ -58,7 +58,8 @@ arc_dep() {   # kind name url sha256 (a zip, unpacked as it is; a .tar.gz inside
     curl -sSLf -o "$DEPS/_dl/$2/a.$1" "$3"
     got=$(sha256 "$DEPS/_dl/$2/a.$1")
     [ "$got" = "$4" ] || { echo "FAIL $2: sha256 $got, pinned $4"; exit 1; }
-    (cd "$d" && unzip -q "$DEPS/_dl/$2/a.zip")
+    if command -v unzip >/dev/null 2>&1; then (cd "$d" && unzip -q "$DEPS/_dl/$2/a.zip")
+    else (cd "$d" && cmake -E tar xf "$DEPS/_dl/$2/a.zip"); fi   # (the Windows runner's Git bash has no unzip)
     for t in "$d"/*.tar.gz; do if [ -f "$t" ]; then (cd "$d" && tar -xzf "$t" && rm -f "$t"); fi; done
     if [ "$HOST_OS" = macos ]; then xattr -dr com.apple.quarantine "$d" 2>/dev/null || true; fi
     echo "$4" > "$d/.sha256"
