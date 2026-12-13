@@ -20,6 +20,7 @@
 #   TX_SIGN_ID="Developer ID Application: NAME (TEAMID)"   the bundles (default: the first such identity found)
 #   TX_INSTALLER_ID="Developer ID Installer: NAME (TEAMID)" the .pkg (default: the first such identity found)
 #   TX_NOTARY_PROFILE=NAME      xcrun notarytool store-credentials' keychain profile (default textura-notary)
+#   TX_NOTARY_KEYCHAIN=FILE     the keychain that holds the profile (default: the search list; CI's temporary one)
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEPS=${TXP_DEPS_DIR:-"$ROOT/.local/plugin-deps"}
@@ -28,6 +29,10 @@ MANUAL=${TXP_MANUAL:-"$ROOT/build/plugin/pkg/Textura-Plugin-Manual.pdf"}   # (to
 ID=io.github.leonardomirabal.textura   # the .pkg's identifiers (the bundles' own: plugin/CMakeLists.txt)
 
 die() { echo "plugin_pack: $*" >&2; exit 1; }
+notary() {   # xcrun notarytool ARGS, in TX_NOTARY_KEYCHAIN when it is set
+    if [ -n "${TX_NOTARY_KEYCHAIN:-}" ]; then xcrun notarytool "$@" --keychain "$TX_NOTARY_KEYCHAIN"
+    else xcrun notarytool "$@"; fi
+}
 
 notices() {   # DIR macos|windows|linux: LICENSE.txt, OFL-InterTight.txt, SOURCE.txt, THIRD-PARTY-NOTICES.txt
     mkdir -p "$1"
@@ -129,7 +134,7 @@ sign_setup() {   # SIGN_ID, INSTALLER_ID, PROFILE: set to sign and notarize, or 
         if ! has "$SIGN_ID"; then why="no Developer ID Application identity${SIGN_ID:+ \"$SIGN_ID\"} in the keychain"
         elif ! has "$INSTALLER_ID"; then
             why="no Developer ID Installer identity${INSTALLER_ID:+ \"$INSTALLER_ID\"} in the keychain"
-        elif ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
+        elif ! notary history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
             why="no usable notarytool profile \"$PROFILE\" (xcrun notarytool store-credentials)"
         fi
     fi
@@ -156,11 +161,11 @@ sign_bundle() {   # BUNDLE: any inner Mach-O first (deepest first), then the bun
 }
 
 notarize() {   # FILE: submitted to Apple and waited for; dies (with Apple's log) unless it is Accepted
-    out=$(xcrun notarytool submit "$1" --keychain-profile "$PROFILE" --wait 2>&1) || true
+    out=$(notary submit "$1" --keychain-profile "$PROFILE" --wait 2>&1) || true
     printf '%s\n' "$out"
     nid=$(printf '%s\n' "$out" | sed -n 's/^ *id: //p' | tail -n 1)
     printf '%s\n' "$out" | grep -q "status: Accepted" && return 0
-    if [ -n "$nid" ]; then xcrun notarytool log "$nid" --keychain-profile "$PROFILE" >&2 || true; fi
+    if [ -n "$nid" ]; then notary log "$nid" --keychain-profile "$PROFILE" >&2 || true; fi
     die "Apple did not accept $(basename "$1")"
 }
 
@@ -334,5 +339,5 @@ case ${1:-} in
 macos) shift; macos "$@" ;;
 windows) shift; windows "$@" ;;
 linux) shift; linux "$@" ;;
-*) sed -n '3,22p' "$0"; exit 2 ;;
+*) sed -n '3,23p' "$0"; exit 2 ;;
 esac

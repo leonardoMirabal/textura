@@ -1,7 +1,8 @@
 # Textura as a desktop plugin
 
 The FM-1 firmware as a CLAP, VST3 and Audio Unit (v2) instrument for macOS, and a CLAP and VST3 instrument for
-Windows (x64) and Linux (x86_64, aarch64), all built on a Mac (Windows cross-built, Linux in Docker). The plugin is the app itself, `firmware/src/textura.c`
+Windows (x64) and Linux (x86_64, aarch64), built on a Mac (Windows cross-built, Linux in Docker) and on GitHub
+([CI](#ci): each system on its own runner, macOS signed for a release). The plugin is the app itself, `firmware/src/textura.c`
 compiled over the browser emulator's platform (`web/web_hal.c`), so it plays what the FM-1 plays: the same engines,
 parameters, presets and scenes. A desktop has no CPU limit like the FM-1's, so the plugin is the HQ build: the CPU
 governor never thins a lane and the grain delay plays every grain (`LN_HQ` in `firmware/src/lanes.c`).
@@ -96,16 +97,66 @@ from System Settings > Privacy & Security > Open Anyway; the zip's bundles need 
 | `TX_SIGN_ID` | the bundles' identity, `Developer ID Application: <Name> (<TEAMID>)` (default: the first one in the keychain) |
 | `TX_INSTALLER_ID` | the `.pkg`'s identity, `Developer ID Installer: <Name> (<TEAMID>)` (default: the first one in the keychain) |
 | `TX_NOTARY_PROFILE` | the `notarytool` keychain profile (default `textura-notary`) |
+| `TX_NOTARY_KEYCHAIN` | the keychain file that holds that profile (default: the keychain search list; the CI's temporary keychain) |
 
 A release makes the signed packages with `TX_SIGN=1 make plugin-pack`, after the build folder is configured with
 the release's version (`cmake -S plugin -B build/plugin -DTXP_VERSION=X.Y.Z`, or `make plugin PLUGIN_VER=X.Y.Z` in a
-fresh build folder); the keychain holds every credential, nothing is kept in the repository. The CI
-does not build the plugin, so there is no signing step there. Check a package by hand with `pkgutil
+fresh build folder); the keychain holds every credential, nothing is kept in the repository. The CI signs with
+the same script from the repository's secrets ([CI](#ci)). Check a package by hand with `pkgutil
 --check-signature textura-plugin-macos-universal.pkg`, `spctl -a -vv -t install textura-plugin-macos-universal.pkg`,
 `codesign -dv --verbose=4 Textura.component` and `xcrun stapler validate`.
 
 Windows binaries are not code-signed (Windows may mark the files as downloaded: Properties > Unblock). Linux needs no
 signing.
+
+### CI
+
+`.github/workflows/plugin.yml` (as Frodhes') builds, tests, packages and validates the plugin on GitHub: on every
+pull request and push to main that touches the plugin or what it compiles (`plugin/`, `engines/`, `firmware/src/`,
+`web/web_hal.c`, the plugin's tools, the manual), by hand (Actions > plugin > Run workflow), and for a release through
+`plugin-attach.yml`. Its jobs:
+
+| Job | Runner | What it does |
+| --- | --- | --- |
+| `manual` | macOS | `Textura-Plugin-Manual.pdf` (`tools/plugin_manual_pdf.sh`: pandoc, Chrome); every zip below carries it |
+| `macos` | macOS (arm64) | `make plugin` (universal), `make test-plugin GATE_ARGS=--quick`, `tools/plugin_pack.sh macos`; the `.pkg` installed into the runner's home with `installer`, then clap-validator, the VST3 SDK's validator, pluginval (strictness 10, editor tests included) and `auval -strict`; the zip's bundles compared with the installed ones |
+| `windows` | Windows Server 2022 | the same CMake tree natively (clang-cl + lld-link from the installed LLVM, the Visual Studio environment, the static CRT), `tools/plugin_win.sh check`, the zip, the coroutine 21 times, a render with the state read back (`txp_clap_render --state-check`), clap-validator, pluginval (strictness 10, no editor tests) |
+| `linux` | Ubuntu x86_64 and Ubuntu arm64 | `tools/plugin_linux.sh` build, check, test (`GATE_ARGS=--quick`), validate (clap-validator on x86_64, the VST3 SDK's validator on both), pack: the same Docker images as locally |
+| `linux-validate` | Ubuntu | the x86_64 zip on a current Ubuntu: clap-validator, then pluginval (not blocking) |
+
+Each job's packages are its artifact (`plugin-manual`, `plugin-macos`, `plugin-windows`, `plugin-linux-x86_64`,
+`plugin-linux-aarch64`), under the names the releases use: `textura-plugin-macos-universal.pkg` and `.zip`,
+`textura-plugin-windows-x64.zip`, `textura-plugin-linux-<x86_64|aarch64>.zip`, `Textura-Plugin-Manual.pdf`.
+
+**Signing in CI.** Only a run that asks for it signs (`sign: true`, which `plugin-attach.yml` passes), and only with
+every one of these repository secrets set (Settings > Secrets and variables > Actions):
+
+| Secret | What it holds |
+| --- | --- |
+| `MACOS_DEVID_P12_BASE64` | the Developer ID Application and Installer certificates with their private keys, exported together as one `.p12`, base64-encoded |
+| `MACOS_DEVID_P12_PASSWORD` | that `.p12`'s password |
+| `MACOS_SIGN_ID` | `Developer ID Application: <Name> (<TEAMID>)` |
+| `MACOS_INSTALLER_ID` | `Developer ID Installer: <Name> (<TEAMID>)` |
+| `MACOS_NOTARY_APPLE_ID` | the Apple ID the notary service is used with |
+| `MACOS_NOTARY_TEAM_ID` | the team id |
+| `MACOS_NOTARY_APP_PASSWORD` | an app-specific password of that Apple ID |
+
+The job imports the `.p12` into a temporary keychain, stores the notary credentials in it as the profile
+`textura-notary`, and runs `tools/plugin_pack.sh macos` with `TX_SIGN=1`, `TX_SIGN_ID`, `TX_INSTALLER_ID`,
+`TX_NOTARY_PROFILE` and `TX_NOTARY_KEYCHAIN` (the keychain holding the profile): the same code path as a local
+signed build, with every check it makes. The keychain is deleted at the end of the job. Without the secrets, or
+when signing is not asked, the job says so in a notice or a warning and builds the ad-hoc-signed packages; it never
+fails for that.
+
+**A release.** `release.yml` makes the release from its `textura-vX.Y.Z` tag as before (the FM-1 app). Then, by
+hand, `plugin-attach.yml` builds the plugin from that tag (its version, signed) and attaches the five packages and
+the manual to that release, replacing any of the same name:
+
+    gh workflow run plugin-attach.yml -f tag=textura-vX.Y.Z
+
+It needs the release to exist and stops otherwise. It never creates a tag or a release and changes nothing of the
+release but its assets (a draft stays a draft). The packages built on the Mac (`make plugin-pack`, `plugin-win`,
+`plugin-linux`) remain the way to make them without GitHub.
 
 ## Try it in a DAW
 
@@ -471,6 +522,7 @@ and the modulation meet in.
 | `plugin/src/coro/` | the coroutine the app's main loop runs in (arm64 and x86_64 assembly; Windows: Fibers) |
 | `plugin/compat/` | `emscripten.h` for `web_hal.c`, and the Windows shims |
 | `tools/plugin_win.sh`, `tools/plugin_linux.sh`, `tools/plugin_pack.sh` | the Windows and Linux builds, checks, tests and zips, and the macOS installer and zip, signed and notarized (from Frodhes); `plugin/tests/docker/`: the Linux build, wine and clap-validator images |
+| `.github/workflows/plugin.yml`, `plugin-attach.yml` | the CI build, tests, packages and validators on macOS, Windows and Linux, signed for a release; the packages attached to a release by hand (from Frodhes) |
 
 The engines (`engines/`) are linked once and shared by the 16 copies: they keep no state outside the instances the
 app hands them.

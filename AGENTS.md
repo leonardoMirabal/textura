@@ -110,6 +110,9 @@ still to be designed (**todo**).
   `true` does the tag also build and check the emulator (`web-dist`), keep the release a draft, put the package beside
   the page for its installer (`tools/web_firmware.sh`), deploy to gh-pages (`tools/deploy_pages.sh`), wait for it to
   be live (`tools/pages_wait.sh`) and then publish. `ci.yml` never deploys.
+  `plugin.yml` builds, tests, packages and validates the desktop plugin (macOS universal, Windows x64, Linux x86_64
+  and aarch64) on pull requests and pushes that touch it; `plugin-attach.yml`, run by hand with a release tag, builds
+  it signed (the `MACOS_*` secrets) and attaches the packages to that existing release (docs/PLUGIN.md "CI").
   `runner-retry.yml` reruns jobs GitHub never started (`tools/runner_retry.py`). `fw-c1map` is not in CI: it needs
   macOS and the FM-1 image together.
 

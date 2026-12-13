@@ -1,0 +1,47 @@
+name: plugin-attach
+# As Frodhes' plugin-attach.yml, for Textura. Builds the desktop plugin from a release tag (plugin.yml at that tag's
+# commit, the tag's version, signed when the MACOS_* secrets exist) and attaches the packages to that tag's release,
+# which must already exist (release.yml makes it from the tag; this never creates a tag or a release, and never
+# publishes or changes one beyond its assets): textura-plugin-macos-universal.pkg and .zip,
+# textura-plugin-windows-x64.zip, textura-plugin-linux-x86_64.zip, textura-plugin-linux-aarch64.zip and
+# Textura-Plugin-Manual.pdf, under these fixed names, replacing any already there. Run by hand only:
+#   gh workflow run plugin-attach.yml -f tag=textura-vX.Y.Z
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'the release tag (textura-vX.Y.Z)'
+        required: true
+        type: string
+permissions:
+  contents: write                    # gh release upload
+jobs:
+  plugin:
+    uses: ./.github/workflows/plugin.yml
+    with:
+      version: ${{ inputs.tag }}
+      sign: true
+      ref: ${{ inputs.tag }}
+    secrets: inherit
+  attach:
+    needs: plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: plugin-*
+          merge-multiple: true
+          path: build/plugin-ci
+      - name: the packages and the manual attached to the tag's release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          case "$TAG" in textura-v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "plugin-attach: '$TAG' is not a release tag"; exit 1 ;; esac
+          gh release view "$TAG" >/dev/null || { echo "plugin-attach: no release for $TAG (release.yml makes it)"; exit 1; }
+          cd build/plugin-ci
+          set -- textura-plugin-macos-universal.pkg textura-plugin-macos-universal.zip textura-plugin-windows-x64.zip \
+            textura-plugin-linux-x86_64.zip textura-plugin-linux-aarch64.zip Textura-Plugin-Manual.pdf
+          for f in "$@"; do [ -s "$f" ] || { echo "plugin-attach: $f missing"; exit 1; }; done
+          gh release upload "$TAG" "$@" --clobber

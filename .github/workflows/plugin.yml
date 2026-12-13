@@ -1,0 +1,330 @@
+name: plugin
+# As Frodhes' plugin.yml, for Textura. The desktop plugin (plugin/, docs/PLUGIN.md): CLAP + VST3 on macOS, Windows and
+# Linux, the Audio Unit on macOS, built, tested, packaged under the fixed names the releases carry and validated.
+# Separate from ci.yml (the firmware's host tests) and from release.yml (the FM-1 app): plugin-attach.yml calls this
+# file (workflow_call, with a release tag's version, signed) and attaches the packages to that release, run by hand.
+#   manual    docs/PLUGIN-MANUAL.md as Textura-Plugin-Manual.pdf (tools/plugin_manual_pdf.sh: pandoc + Chrome); every
+#             package job puts it into its zips (tools/plugin_pack.sh), as the local packages carry it
+#   macos     universal (arm64 + x86_64, macOS 11): make plugin, make test-plugin GATE_ARGS=--quick (the coroutine,
+#             tools/plugin_gate.py), tools/plugin_pack.sh macos (the .pkg and the .zip: ad-hoc signed; Developer ID,
+#             notarization and stapling only when the caller asks and the MACOS_* secrets exist), the .pkg installed
+#             with installer(8) into the runner's home, then clap-validator, the VST3 SDK's validator, pluginval
+#             (strictness 10) and auval -strict on it
+#   windows   x64 with clang-cl + lld-link and the static CRT (the same toolchain file as the cross build from macOS,
+#             tools/plugin_win.sh), tools/plugin_win.sh check, the zip, the coroutine (fibers), a render with the state
+#             read back by the headless host, clap-validator, pluginval
+#   linux     x86_64 and aarch64 through tools/plugin_linux.sh (Docker, Ubuntu 20.04, glibc 2.31: the bundles load on
+#             20.04 and everything newer), exactly as locally: build, check, test (GATE_ARGS=--quick), validate
+#             (clap-validator on x86_64, the VST3 SDK's validator on both), pack; linux-validate then loads the x86_64
+#             zip on a current Ubuntu (clap-validator; pluginval non-blocking: JUCE's headless needs vary by image)
+# Every job's packages are its artifact (plugin-manual, plugin-macos, plugin-windows, plugin-linux-<arch>). Nothing
+# here creates a tag or a release.
+on:
+  pull_request:
+    paths: ['plugin/**', 'engines/**', 'firmware/src/**', 'firmware/gen/**', 'web/web_hal.c', 'tests/host.c',
+            'tests/scripts/**', 'tools/plugin_*', 'tools/get_fonts.sh', 'assets/fonts/**', 'docs/PLUGIN-MANUAL.md',
+            'docs/plugin/img/**', 'Makefile', 'LICENSE', '.github/workflows/plugin.yml']
+  push:
+    branches: [main]
+    paths: ['plugin/**', 'engines/**', 'firmware/src/**', 'firmware/gen/**', 'web/web_hal.c', 'tests/host.c',
+            'tests/scripts/**', 'tools/plugin_*', 'tools/get_fonts.sh', 'assets/fonts/**', 'docs/PLUGIN-MANUAL.md',
+            'docs/plugin/img/**', 'Makefile', 'LICENSE', '.github/workflows/plugin.yml']
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: 'the version text (the tag, textura-v or v stripped); empty: 0.0.0-dev'
+        type: string
+        default: ''
+      sign:
+        description: 'macOS: Developer ID signing + notarization when the secrets exist (plugin-attach.yml only)'
+        type: boolean
+        default: false
+      ref:
+        description: 'the commit or tag to build (empty: the calling run''s own)'
+        type: string
+        default: ''
+concurrency:
+  group: plugin-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+env:
+  PLUGIN_NICE: ''                    # (a runner is not the user's laptop: no nice in make plugin)
+  PLUGIN_J: '3'
+jobs:
+  manual:
+    # macOS: the PDF made as it is locally (pandoc, Google Chrome, the window's font)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}           # (empty: the event's own commit; plugin-attach.yml: the tag)
+      - name: pandoc
+        run: brew install pandoc
+      - name: the font (tools/get_fonts.sh, sha256-checked)
+        run: sh tools/get_fonts.sh .local/fonts
+      - name: Textura-Plugin-Manual.pdf (tools/plugin_manual_pdf.sh)
+        run: sh tools/plugin_manual_pdf.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-manual
+          path: build/plugin/pkg/Textura-Plugin-Manual.pdf
+          if-no-files-found: error
+
+  macos:
+    needs: manual
+    # macos-latest (the macOS 15 arm64 image), not the macos-15 label: Frodhes' runs waited on that queue for good
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}           # (empty: the event's own commit; plugin-attach.yml: the tag)
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-manual
+          path: build/plugin/pkg
+      - uses: actions/cache@v4
+        with:
+          path: .local/plugin-deps
+          key: plugin-deps-${{ hashFiles('plugin/deps.lock') }}-macos
+      - name: the pinned dependencies and test tools (plugin/deps.lock)
+        run: sh tools/plugin_deps.sh
+      # (tools/plugin_gate.py's rates check needs numpy and scipy: the runner's Homebrew python has neither)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: pip install numpy==2.5.4 scipy==1.18.1
+      - name: version
+        run: |
+          V="${{ inputs.version }}"; V="${V#textura-v}"; V="${V#v}"
+          echo "PLUGIN_VER=${V:-0.0.0-dev}" >> "$GITHUB_ENV"
+      - name: build (universal)
+        run: make plugin
+      - name: tests (the coroutine, tools/plugin_gate.py --quick)
+        run: make test-plugin GATE_ARGS=--quick
+      # ---- Developer ID signing (docs/PLUGIN.md "Signing (macOS)"): only when the caller asks (plugin-attach.yml),
+      # only with every secret present. Without them the bundles are signed ad hoc and the .pkg is unsigned (the
+      # documented default), and the job says so; it never fails for that. tools/plugin_pack.sh signs as it does
+      # locally: TX_SIGN=1 there makes a missing piece an error once the secrets are there.
+      - name: Developer ID (when asked and the secrets exist)
+        env:
+          SIGN: ${{ inputs.sign }}
+          P12: ${{ secrets.MACOS_DEVID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_DEVID_P12_PASSWORD }}
+          SIGN_ID: ${{ secrets.MACOS_SIGN_ID }}
+          INSTALLER_ID: ${{ secrets.MACOS_INSTALLER_ID }}
+          NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.MACOS_NOTARY_APP_PASSWORD }}
+        run: |
+          if [ "$SIGN" != true ]; then
+            echo "::notice::not a signed build (sign not asked): the macOS packages stay ad-hoc signed, the .pkg unsigned"
+            echo "TX_SIGN=0" >> "$GITHUB_ENV"; exit 0
+          fi
+          if [ -z "$P12" ] || [ -z "$P12_PASSWORD" ] || [ -z "$SIGN_ID" ] || [ -z "$INSTALLER_ID" ] || \
+             [ -z "$NOTARY_APPLE_ID" ] || [ -z "$NOTARY_TEAM_ID" ] || [ -z "$NOTARY_PASSWORD" ]; then
+            echo "::warning::no Developer ID secrets (MACOS_*): the macOS packages stay ad-hoc signed, the .pkg unsigned"
+            echo "TX_SIGN=0" >> "$GITHUB_ENV"; exit 0
+          fi
+          K="$RUNNER_TEMP/sign.keychain-db"; KP=$(openssl rand -hex 16)
+          security create-keychain -p "$KP" "$K"
+          security set-keychain-settings -lut 3600 "$K"
+          security unlock-keychain -p "$KP" "$K"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/devid.p12"
+          security import "$RUNNER_TEMP/devid.p12" -k "$K" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
+          rm -f "$RUNNER_TEMP/devid.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" "$K" >/dev/null
+          # shellcheck disable=SC2046   # (the search list's paths, one word each: the runner's have no spaces)
+          security list-keychains -d user -s "$K" $(security list-keychains -d user | tr -d '"')
+          xcrun notarytool store-credentials textura-notary --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" \
+            --password "$NOTARY_PASSWORD" --keychain "$K"
+          { echo "TX_SIGN=1"; echo "TX_SIGN_ID=$SIGN_ID"; echo "TX_INSTALLER_ID=$INSTALLER_ID"
+            echo "TX_NOTARY_PROFILE=textura-notary"; echo "TX_NOTARY_KEYCHAIN=$K"; echo "TX_KEYCHAIN=$K"; } >> "$GITHUB_ENV"
+      - name: packages (textura-plugin-macos-universal.pkg and .zip)
+        run: sh tools/plugin_pack.sh macos
+      - name: the .pkg installed as a user installs it (installer(8), the runner's home, no administrator)
+        run: |
+          installer -pkg build/plugin/pkg/textura-plugin-macos-universal.pkg -target CurrentUserHomeDirectory
+          P=~/Library/Audio/Plug-Ins
+          ls -d "$P/CLAP/Textura.clap" "$P/VST3/Textura.vst3" "$P/Components/Textura.component"
+          pkgutil --check-signature build/plugin/pkg/textura-plugin-macos-universal.pkg || true
+      - name: clap-validator (CLAP)
+        run: .local/plugin-deps/clap-validator/binaries/clap-validator validate ~/Library/Audio/Plug-Ins/CLAP/Textura.clap
+      - name: the VST3 SDK's validator (VST3)
+        run: sh tools/plugin_vst3_validator.sh ~/Library/Audio/Plug-Ins/VST3/Textura.vst3
+      - name: pluginval (VST3, strictness 10, with the editor tests)
+        run: |
+          .local/plugin-deps/pluginval/pluginval.app/Contents/MacOS/pluginval --strictness-level 10 \
+            --validate-in-process --validate ~/Library/Audio/Plug-Ins/VST3/Textura.vst3
+      - name: auval (Audio Unit, strict)
+        run: |
+          killall -9 AudioComponentRegistrar || true
+          auval -strict -v aumu Txt1 Txtr
+      - name: the zip holds the same bundles as the .pkg
+        # (CodeResources aside: a signed build staples the notary's ticket into the zip's bundles only, the .pkg
+        # carries its own)
+        run: |
+          ditto -x -k build/plugin/pkg/textura-plugin-macos-universal.zip "$RUNNER_TEMP/zip"
+          for x in CLAP/Textura.clap VST3/Textura.vst3 Components/Textura.component; do
+            diff -r -x CodeResources "$RUNNER_TEMP/zip/Textura/$x" ~/Library/Audio/Plug-Ins/$x
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-macos
+          path: |
+            build/plugin/pkg/textura-plugin-macos-universal.pkg
+            build/plugin/pkg/textura-plugin-macos-universal.zip
+          if-no-files-found: error
+      - name: the temporary keychain removed
+        if: ${{ always() && env.TX_KEYCHAIN != '' }}
+        run: security delete-keychain "$TX_KEYCHAIN" || true
+
+  windows:
+    needs: manual
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: LF line endings (the shell scripts and deps.lock are read by sh)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}           # (empty: the event's own commit; plugin-attach.yml: the tag)
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-manual
+          path: build/plugin/pkg
+      - uses: actions/cache@v4
+        with:
+          path: .local/plugin-deps
+          key: plugin-deps-${{ hashFiles('plugin/deps.lock') }}-windows
+      - name: the pinned dependencies and the test tools (plugin/deps.lock)
+        run: sh tools/plugin_deps.sh
+      - name: the window's font (tools/get_fonts.sh, sha256-checked)
+        run: sh tools/get_fonts.sh .local/fonts
+      - name: version
+        run: |
+          V="${{ inputs.version }}"; V="${V#textura-v}"; V="${V#v}"
+          echo "PLUGIN_VER=${V:-0.0.0-dev}" >> "$GITHUB_ENV"
+      - name: build (x64, clang-cl + lld-link, the static CRT; plugin/cmake/win-x64-clangcl.cmake)
+        shell: cmd                     # (vcvars64 gives clang-cl the Windows SDK and the MSVC CRT: INCLUDE, LIB)
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake -S plugin -B build/plugin/win-x86_64 -G Ninja -DCMAKE_TOOLCHAIN_FILE=%CD%/plugin/cmake/win-x64-clangcl.cmake -DTXP_VERSION=%PLUGIN_VER% || exit /b 1
+          cmake --build build/plugin/win-x86_64 -j3 || exit /b 1
+      - name: check (x86_64 PE, the entry points, Windows' own DLLs only; tools/plugin_win.sh check)
+        run: TXP_LLVM_BIN="$(cygpath -u "$PROGRAMFILES")/LLVM/bin" bash tools/plugin_win.sh check
+      - name: package (textura-plugin-windows-x64.zip)
+        run: sh tools/plugin_pack.sh windows
+      - name: unpack the zip (what a user copies)
+        run: cmake -E make_directory "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w" && cmake -E tar xf "$GITHUB_WORKSPACE/build/plugin/pkg/textura-plugin-windows-x64.zip"
+      - name: the coroutine (fibers), a render with the state read back (the headless host, the zip's CLAP)
+        # cmd with the build step's environment (vcvars64 + LLVM on PATH): cmd reports a loader failure's NTSTATUS,
+        # where Git bash gives exit 127 and no message. Each test's DLL imports are listed first.
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set "PATH=%ProgramFiles%\LLVM\bin;%PATH%"
+          for %%e in (txp_test_coro txp_clap_render) do (
+            echo %%e.exe imports:
+            llvm-objdump -p build\plugin\win-x86_64\%%e.exe | findstr /c:"DLL Name"
+          )
+          build\plugin\win-x86_64\txp_test_coro.exe
+          if %errorlevel% neq 0 (echo txp_test_coro.exe: exit %errorlevel% & exit /b 1)
+          rem 20 more runs (a heap fault at exit showed only on native Windows, not under wine: Frodhes)
+          for /l %%n in (1,1,20) do (
+            build\plugin\win-x86_64\txp_test_coro.exe || (echo txp_test_coro.exe: run %%n failed & exit /b 1)
+          )
+          build\plugin\win-x86_64\txp_clap_render.exe "%RUNNER_TEMP%\w\Textura\CLAP\Textura.clap" plugin\tests\scripts\hq.txt "%RUNNER_TEMP%\hq.wav" --state-check
+          if %errorlevel% neq 0 (echo txp_clap_render.exe: exit %errorlevel% & exit /b 1)
+      - name: clap-validator (CLAP)
+        run: .local/plugin-deps/clap-validator/clap-validator.exe validate "$RUNNER_TEMP/w/Textura/CLAP/Textura.clap"
+      - name: pluginval (VST3, strictness 10)
+        run: |
+          .local/plugin-deps/pluginval/pluginval.exe --strictness-level 10 --skip-gui-tests --validate-in-process \
+            --validate "$RUNNER_TEMP/w/Textura/VST3/Textura.vst3"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-windows
+          path: build/plugin/pkg/textura-plugin-windows-x64.zip
+          if-no-files-found: error
+
+  linux:
+    needs: manual
+    name: linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      TXP_LINUX_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}           # (empty: the event's own commit; plugin-attach.yml: the tag)
+      # (first, so build/plugin/pkg belongs to the runner's user: the containers below run as root)
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-manual
+          path: build/plugin/pkg
+      - uses: actions/cache@v4
+        with:
+          path: .local/plugin-deps
+          key: plugin-deps-${{ hashFiles('plugin/deps.lock') }}-linux-${{ matrix.arch }}
+      - name: the pinned dependencies (plugin/deps.lock)
+        run: sh tools/plugin_deps.sh --libs
+      - name: build in Ubuntu 20.04 (glibc 2.31; tools/plugin_linux.sh, as locally)
+        run: |
+          V="${{ inputs.version }}"; V="${V#textura-v}"; V="${V#v}"
+          PLUGIN_VER="${V:-0.0.0-dev}" bash tools/plugin_linux.sh build
+      - name: check (libc, libm, libdl, libpthread, librt, libX11 only; glibc <= 2.31), the exports, the stack
+        run: bash tools/plugin_linux.sh check
+      - name: the coroutine, tools/plugin_gate.py --quick (Xvfb)
+        run: GATE_ARGS=--quick bash tools/plugin_linux.sh test
+      - name: clap-validator (x86_64), the VST3 SDK's validator
+        run: bash tools/plugin_linux.sh validate
+      - name: package (textura-plugin-linux-${{ matrix.arch }}.zip)
+        run: bash tools/plugin_linux.sh pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-linux-${{ matrix.arch }}
+          path: build/plugin/pkg/textura-plugin-linux-${{ matrix.arch }}.zip
+          if-no-files-found: error
+
+  linux-validate:
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}           # (empty: the event's own commit; plugin-attach.yml: the tag)
+      - name: the test tools (plugin/deps.lock, Linux builds)
+        run: sh tools/plugin_deps.sh --tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-linux-x86_64
+          path: build/plugin/pkg
+      - name: unpack the zip
+        run: mkdir -p "$RUNNER_TEMP/l" && unzip -q build/plugin/pkg/textura-plugin-linux-x86_64.zip -d "$RUNNER_TEMP/l"
+      - name: clap-validator (CLAP, a current Ubuntu)
+        run: |
+          V=$(find .local/plugin-deps/clap-validator -name clap-validator -type f | head -n 1)
+          chmod +x "$V" && "$V" validate "$RUNNER_TEMP/l/Textura/Textura.clap"
+      - name: pluginval (VST3, strictness 10; non-blocking)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libasound2t64 libfreetype6 libcurl4t64 >/dev/null || true
+          P=$(find .local/plugin-deps/pluginval -name pluginval -type f | head -n 1)
+          chmod +x "$P"
+          xvfb-run -a "$P" --strictness-level 10 --skip-gui-tests --validate-in-process \
+            --validate "$RUNNER_TEMP/l/Textura/Textura.vst3"

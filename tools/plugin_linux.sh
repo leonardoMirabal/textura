@@ -108,13 +108,17 @@ compare_shots() {   # the gate's window pictures against macOS's (build/plugin/s
 
 validate() {
     image
-    [ -x "$DEPS/clap-validator-linux/clap-validator" ] || [ -x "$DEPS/clap-validator-linux/binaries/clap-validator" ] ||
+    # (tools/plugin_deps.sh names another system's build <name>-linux, this system's plain <name>: a Linux host, CI)
+    local cvd="$DEPS/clap-validator-linux"
+    [ "$(uname -s)" = Linux ] && cvd="$DEPS/clap-validator"
+    [ -x "$cvd/clap-validator" ] || [ -x "$cvd/binaries/clap-validator" ] ||
         TXP_DEPS_OS=linux sh "$ROOT/tools/plugin_deps.sh" --tools
     local cv
-    cv=$(find "$DEPS/clap-validator-linux" -name clap-validator -type f | head -1)
+    cv=$(find "$cvd" -name clap-validator -type f | head -1)
     [ "$ARCH" = x86_64 ] || { echo "skip  clap-validator: its Linux build is x86_64 only"; cv=""; }
     local rc=0
     if [ -n "$cv" ]; then
+        chmod +x "$cv"
         vimage
         # shellcheck disable=SC2046
         nice -n 15 docker run --rm --platform "$PLAT" $(mounts) -w "$ROOT" "$VIMG" \

@@ -486,8 +486,9 @@ plugin:                    ## build/plugin/bundles/Textura.{clap,vst3,component}
 
 test-plugin: plugin        ## the coroutine; the plugin renders the host build's audio (44.1 kHz: sample for sample),
                            ## other rates through the oversampler, the state read back, the CPU per host buffer, the window
+                           ## (GATE_ARGS=--quick: the CI's shorter run)
 	$(PLUGIN_BUILD)/txp_test_coro
-	python3 -I tools/plugin_gate.py --build $(PLUGIN_BUILD)
+	python3 -I tools/plugin_gate.py --build $(PLUGIN_BUILD) $(GATE_ARGS)
 
 # Windows x64 (cross-built here: clang-cl + xwin, tools/plugin_win.sh setup once) and Linux (Docker; LINUX_ARCH=
 # x86_64 or aarch64): CLAP + VST3 in build/plugin/<os>-<arch>/bundles, the zips in build/plugin/pkg
