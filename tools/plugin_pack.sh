@@ -1,24 +1,35 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# The desktop plugin's packages for Windows and Linux (docs/PLUGIN.md "Packages"; as Frodhes' tools/plugin_pack.sh):
-# zips ready to hand out. The bundles first: tools/plugin_win.sh build, tools/plugin_linux.sh build (their pack step
-# calls this script).
+# The desktop plugin's packages (docs/PLUGIN.md "Packages"; as Frodhes' tools/plugin_pack.sh): ready to hand out.
+# The bundles first: make plugin (macOS), tools/plugin_win.sh build, tools/plugin_linux.sh build (their pack step
+# calls this script; make plugin-pack calls it for macOS).
+#   tools/plugin_pack.sh macos   [BUILD] [OUT]    OUT/textura-plugin-macos-universal.pkg and .zip
 #   tools/plugin_pack.sh windows [BUILD] [OUT]    OUT/textura-plugin-windows-x64.zip
 #   tools/plugin_pack.sh linux   [BUILD] [OUT]    OUT/textura-plugin-linux-<x86_64|aarch64>.zip (the bundle's arch)
-# BUILD defaults to build/plugin/win-x86_64, build/plugin/linux-x86_64; OUT to build/plugin/pkg.
+# BUILD defaults to build/plugin, build/plugin/win-x86_64, build/plugin/linux-x86_64; OUT to build/plugin/pkg.
 # Every package carries the GPL (LICENSE.txt), the font's licence (OFL-InterTight.txt), the source offer
 # (SOURCE.txt), THIRD-PARTY-NOTICES.txt (the licence texts of what the binaries contain, from the pinned checkouts)
-# and INSTALL.txt (where the files go); the VST3 bundle carries the licences in Contents/Resources too. The user
-# manual (Textura-Plugin-Manual.pdf) goes in when it has been made first (make plugin-manual; TXP_MANUAL=FILE).
+# and INSTALL.txt (where the files go); the VST3 bundle (on macOS every bundle) carries the licences in
+# Contents/Resources too. The user manual (Textura-Plugin-Manual.pdf) goes in when it has been made first (make
+# plugin-manual; TXP_MANUAL=FILE).
+#
+# macOS signing (docs/PLUGIN.md "Signing (macOS)"). With a Developer ID in the keychain and a notarytool profile the
+# bundles are signed (hardened runtime, secure timestamp), the .pkg is signed, both are notarized and stapled.
+# Without them every bundle is signed ad hoc and the .pkg is unsigned, and the script says so.
+#   TX_SIGN=0|1                 0: never sign; 1: sign or fail; unset: sign when everything below is there
+#   TX_SIGN_ID="Developer ID Application: NAME (TEAMID)"   the bundles (default: the first such identity found)
+#   TX_INSTALLER_ID="Developer ID Installer: NAME (TEAMID)" the .pkg (default: the first such identity found)
+#   TX_NOTARY_PROFILE=NAME      xcrun notarytool store-credentials' keychain profile (default textura-notary)
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEPS=${TXP_DEPS_DIR:-"$ROOT/.local/plugin-deps"}
 OFL="$ROOT/assets/fonts/OFL-InterTight.txt"
 MANUAL=${TXP_MANUAL:-"$ROOT/build/plugin/pkg/Textura-Plugin-Manual.pdf"}   # (tools/plugin_manual_pdf.sh)
+ID=io.github.leonardomirabal.textura   # the .pkg's identifiers (the bundles' own: plugin/CMakeLists.txt)
 
 die() { echo "plugin_pack: $*" >&2; exit 1; }
 
-notices() {   # DIR windows|linux: LICENSE.txt, OFL-InterTight.txt, SOURCE.txt, THIRD-PARTY-NOTICES.txt
+notices() {   # DIR macos|windows|linux: LICENSE.txt, OFL-InterTight.txt, SOURCE.txt, THIRD-PARTY-NOTICES.txt
     mkdir -p "$1"
     cp "$ROOT/LICENSE" "$1/LICENSE.txt"
     cp "$OFL" "$1/OFL-InterTight.txt"
@@ -37,17 +48,28 @@ EOF
         echo "own licence, reproduced below from the exact versions built (plugin/deps.lock)."
         echo
         echo "  CLAP (the plugin API headers)                 MIT         https://github.com/free-audio/clap"
+        if [ "$2" = macos ]; then
+        echo "  clap-wrapper (the VST3 and Audio Unit layers)  MIT         https://github.com/free-audio/clap-wrapper"
+        else
         echo "  clap-wrapper (the VST3 layer)                  MIT         https://github.com/free-audio/clap-wrapper"
+        fi
         echo "    with its copy of {fmt}                       MIT         https://github.com/fmtlib/fmt"
         echo "    and the PreSonus gain-reduction header       public domain"
         echo "  VST3 SDK                                       MIT         https://github.com/steinbergmedia/vst3sdk"
+        [ "$2" = macos ] &&
+        echo "  AudioUnitSDK (the Audio Unit only)             Apache-2.0  https://github.com/apple/AudioUnitSDK"
         [ "$2" = windows ] &&
         echo "  The Microsoft C/C++ runtime, linked statically  Microsoft's redistribution terms (no notice needed)"
         [ "$2" = linux ] &&
         echo "  libstdc++ and libgcc (GCC runtime)             GPL-3.0 WITH GCC-exception-3.1"
         echo "  Inter Tight (the window's font)                SIL OFL 1.1 (OFL-InterTight.txt, and below)"
         echo
+        if [ "$2" = macos ]; then
+        echo "VST is a trademark of Steinberg Media Technologies GmbH. Audio Units is a trademark of Apple Inc."
+        echo "Textura is not made or endorsed by either company."
+        else
         echo "VST is a trademark of Steinberg Media Technologies GmbH. Textura is not made or endorsed by it."
+        fi
         sect() { echo; echo "------------------------------------------------------------------------------"; echo "$1";
                  echo "------------------------------------------------------------------------------"; echo; cat "$2"; }
         sect "CLAP" "$DEPS/clap/LICENSE"
@@ -83,6 +105,7 @@ without including the above copyright and permission notices.
 FMT
         sect "VST3 SDK" "$DEPS/vst3sdk/LICENSE.txt"
         sect "Inter Tight (the window's font)" "$OFL"
+        if [ "$2" = macos ]; then sect "AudioUnitSDK" "$DEPS/audiounitsdk/LICENSE.txt"; fi
     } > "$n"
     grep -q "MIT License" "$n" || die "notices: a licence text is missing"
 }
@@ -91,6 +114,168 @@ zipdir() {   # PARENT NAME ZIP: a zip of PARENT/NAME, with fixed times (the same
     find "$1/$2" -exec touch -t 202601010000 {} +
     rm -f "$3"
     (cd "$1" && cmake -E tar cf "$3" --format=zip "$2")
+}
+
+sign_setup() {   # SIGN_ID, INSTALLER_ID, PROFILE: set to sign and notarize, or SIGN_ID empty (ad hoc), said either way
+    SIGN_ID=${TX_SIGN_ID:-}; INSTALLER_ID=${TX_INSTALLER_ID:-}; PROFILE=${TX_NOTARY_PROFILE:-textura-notary}
+    why=""
+    if [ "${TX_SIGN:-}" = 0 ]; then why="TX_SIGN=0"
+    else
+        ids=$(security find-identity -v 2>/dev/null || true)
+        pick() { printf '%s\n' "$ids" | sed -n "s/^.*\"\($1: .*\)\"\$/\1/p" | head -n 1; }
+        has() { [ -n "$1" ] && printf '%s\n' "$ids" | grep -qF "\"$1\""; }
+        [ -n "$SIGN_ID" ] || SIGN_ID=$(pick "Developer ID Application")
+        [ -n "$INSTALLER_ID" ] || INSTALLER_ID=$(pick "Developer ID Installer")
+        if ! has "$SIGN_ID"; then why="no Developer ID Application identity${SIGN_ID:+ \"$SIGN_ID\"} in the keychain"
+        elif ! has "$INSTALLER_ID"; then
+            why="no Developer ID Installer identity${INSTALLER_ID:+ \"$INSTALLER_ID\"} in the keychain"
+        elif ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
+            why="no usable notarytool profile \"$PROFILE\" (xcrun notarytool store-credentials)"
+        fi
+    fi
+    if [ -n "$why" ]; then
+        [ "${TX_SIGN:-}" = 1 ] && die "TX_SIGN=1, but $why"
+        echo "plugin_pack: NOT SIGNING ($why): the bundles are signed ad hoc, the .pkg is unsigned"
+        SIGN_ID=""; INSTALLER_ID=""
+    else
+        echo "plugin_pack: signing with \"$SIGN_ID\" and \"$INSTALLER_ID\", notarizing with \"$PROFILE\""
+    fi
+}
+
+sign_bundle() {   # BUNDLE: any inner Mach-O first (deepest first), then the bundle; Developer ID or ad hoc
+    b=$1
+    if [ -n "$SIGN_ID" ]; then set -- --force --options runtime --timestamp --sign "$SIGN_ID"
+    else set -- --force --sign -; fi
+    main=$b/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$b/Contents/Info.plist")
+    find "$b/Contents" -type f ! -path "$main" | awk -F/ '{ print NF " " $0 }' | sort -rn | cut -d' ' -f2- |
+    while IFS= read -r f; do
+        if file -b "$f" | grep -q "Mach-O"; then codesign "$@" "$f"; fi
+    done
+    codesign "$@" "$b"
+    codesign --verify --deep --strict "$b"
+}
+
+notarize() {   # FILE: submitted to Apple and waited for; dies (with Apple's log) unless it is Accepted
+    out=$(xcrun notarytool submit "$1" --keychain-profile "$PROFILE" --wait 2>&1) || true
+    printf '%s\n' "$out"
+    nid=$(printf '%s\n' "$out" | sed -n 's/^ *id: //p' | tail -n 1)
+    printf '%s\n' "$out" | grep -q "status: Accepted" && return 0
+    if [ -n "$nid" ]; then xcrun notarytool log "$nid" --keychain-profile "$PROFILE" >&2 || true; fi
+    die "Apple did not accept $(basename "$1")"
+}
+
+macos() {
+    B=${1:-$ROOT/build/plugin}/bundles; O=${2:-$ROOT/build/plugin/pkg}
+    for e in clap vst3 component; do [ -d "$B/Textura.$e" ] || die "no Textura.$e in $B (make plugin)"; done
+    mkdir -p "$O"; O=$(cd "$O" && pwd)
+    N=textura-plugin-macos-universal
+    V=$(sed -n 's/^TXP_VERSION:STRING=//p' "$B/../CMakeCache.txt"); V=${V:-0.0.0}
+    sign_setup
+    rm -f "${O:?}/$N.pkg" "${O:?}/$N.zip"
+    S=$O/_mac; rm -rf "${S:?}"; mkdir -p "$S/Textura"
+    notices "$S/Textura" macos
+    for x in CLAP:clap VST3:vst3 Components:component; do
+        d=${x%%:*}; e=${x#*:}; t=$S/Textura/$d/Textura.$e
+        mkdir -p "$S/Textura/$d"
+        ditto "$B/Textura.$e" "$t"
+        mkdir -p "$t/Contents/Resources"
+        cp "$S/Textura/LICENSE.txt" "$S/Textura/OFL-InterTight.txt" "$S/Textura/THIRD-PARTY-NOTICES.txt" \
+            "$t/Contents/Resources/"
+        lipo -archs "$t/Contents/MacOS/Textura" | grep -q "x86_64 arm64" || die "Textura.$e is not universal"
+        sign_bundle "$t"
+    done
+    {
+        echo "Textura plugin for macOS 11 or newer (Apple silicon and Intel)"
+        echo
+        echo "The installer ($N.pkg) puts the three formats into your own Library, no administrator"
+        echo "password:"
+        echo "  ~/Library/Audio/Plug-Ins/CLAP/Textura.clap"
+        echo "  ~/Library/Audio/Plug-Ins/VST3/Textura.vst3"
+        echo "  ~/Library/Audio/Plug-Ins/Components/Textura.component     (Audio Unit hosts)"
+        echo
+        if [ -z "$SIGN_ID" ]; then
+            echo "The installer is not signed: open it once from System Settings > Privacy & Security > Open Anyway."
+            echo
+        fi
+        echo "By hand from this zip: copy each bundle into the folder of the same name above, then"
+        if [ -z "$SIGN_ID" ]; then
+            echo "  xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/*/Textura.*   (the files are not signed)"
+        fi
+        echo "  killall -9 AudioComponentRegistrar      (makes the Audio Unit visible at once)"
+        echo "and rescan in your DAW. To remove the plugin, delete the three bundles."
+    } > "$S/Textura/INSTALL.txt"
+    (cd "$S" && ditto -c -k --norsrc --noextattr --noacl --keepParent Textura "$O/$N.zip")
+
+    # the installer (as Frodhes'): one component package a format (not relocatable: Installer must not "update" a
+    # copy of the bundle it finds elsewhere), a distribution that installs into the user's home only
+    P=$S/pkg; mkdir -p "$P/res" "$P/au-scripts"
+    printf '#!/bin/sh\nkillall -9 AudioComponentRegistrar >/dev/null 2>&1\nexit 0\n' > "$P/au-scripts/postinstall"
+    chmod +x "$P/au-scripts/postinstall"
+    for x in CLAP:clap VST3:vst3 Components:component; do
+        d=${x%%:*}; e=${x#*:}
+        mkdir -p "$P/root-$e"; ditto "$S/Textura/$d/Textura.$e" "$P/root-$e/Textura.$e"
+        pkgbuild --analyze --root "$P/root-$e" "$P/$e.plist" >/dev/null
+        plutil -replace 0.BundleIsRelocatable -bool NO "$P/$e.plist"
+        set -- --root "$P/root-$e" --component-plist "$P/$e.plist" --identifier "$ID.$e" --version "$V" \
+            --install-location "/Library/Audio/Plug-Ins/$d"
+        if [ "$e" = component ]; then set -- "$@" --scripts "$P/au-scripts"; fi
+        pkgbuild "$@" "$P/$e.pkg" >/dev/null
+    done
+    cp "$S/Textura/LICENSE.txt" "$P/res/LICENSE.txt"
+    cp "$S/Textura/INSTALL.txt" "$P/res/README.txt"
+    cat > "$P/dist.xml" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Textura</title>
+    <license file="LICENSE.txt"/>
+    <readme file="README.txt"/>
+    <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+    <options customize="allow" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <os-version min="11.0"/>
+    <choices-outline>
+        <line choice="clap"/>
+        <line choice="vst3"/>
+        <line choice="component"/>
+    </choices-outline>
+    <choice id="clap" title="CLAP" description="Textura.clap into ~/Library/Audio/Plug-Ins/CLAP"><pkg-ref id="$ID.clap"/></choice>
+    <choice id="vst3" title="VST3" description="Textura.vst3 into ~/Library/Audio/Plug-Ins/VST3"><pkg-ref id="$ID.vst3"/></choice>
+    <choice id="component" title="Audio Unit" description="Textura.component into ~/Library/Audio/Plug-Ins/Components"><pkg-ref id="$ID.component"/></choice>
+    <pkg-ref id="$ID.clap" version="$V" onConclusion="none">clap.pkg</pkg-ref>
+    <pkg-ref id="$ID.vst3" version="$V" onConclusion="none">vst3.pkg</pkg-ref>
+    <pkg-ref id="$ID.component" version="$V" onConclusion="none">component.pkg</pkg-ref>
+</installer-gui-script>
+EOF
+    set -- --distribution "$P/dist.xml" --resources "$P/res" --package-path "$P"
+    if [ -n "$INSTALLER_ID" ]; then set -- "$@" --sign "$INSTALLER_ID" --timestamp; fi
+    productbuild "$@" "$O/$N.pkg" >/dev/null
+
+    if [ -n "$SIGN_ID" ]; then   # notarized and stapled: the .pkg, then the zip's bundles (the zip made again)
+        notarize "$O/$N.pkg"
+        xcrun stapler staple "$O/$N.pkg"
+        notarize "$O/$N.zip"
+        for x in CLAP/Textura.clap VST3/Textura.vst3 Components/Textura.component; do
+            xcrun stapler staple "$S/Textura/$x"
+        done
+        rm -f "${O:?}/$N.zip"
+        (cd "$S" && ditto -c -k --norsrc --noextattr --noacl --keepParent Textura "$O/$N.zip")
+        # checked as a user gets them: Gatekeeper on the .pkg and on every bundle of the zip, each signed with the
+        # hardened runtime, timestamped and stapled
+        pkgutil --check-signature "$O/$N.pkg"
+        spctl -a -vv -t install "$O/$N.pkg"
+        xcrun stapler validate "$O/$N.pkg"
+        C=$S/check; mkdir -p "$C"; ditto -x -k "$O/$N.zip" "$C"
+        for x in CLAP/Textura.clap VST3/Textura.vst3 Components/Textura.component; do
+            codesign --verify --deep --strict --verbose=1 "$C/Textura/$x"
+            i=$(codesign -dv --verbose=2 "$C/Textura/$x" 2>&1)
+            printf '%s\n' "$i" | grep -q "flags=.*(runtime)" || die "$x: no hardened runtime"
+            printf '%s\n' "$i" | grep -q "^Timestamp=" || die "$x: no secure timestamp"
+            xcrun stapler validate "$C/Textura/$x"
+            spctl -a -vv -t open --context context:primary-signature "$C/Textura/$x"
+        done
+    fi
+    rm -rf "${S:?}"
+    ls -l "$O/$N.pkg" "$O/$N.zip"
+    if [ -z "$SIGN_ID" ]; then echo "plugin_pack: the macOS packages are NOT signed or notarized"; fi
 }
 
 windows() {
@@ -146,7 +331,8 @@ EOF
 }
 
 case ${1:-} in
+macos) shift; macos "$@" ;;
 windows) shift; windows "$@" ;;
 linux) shift; linux "$@" ;;
-*) sed -n '3,11p' "$0"; exit 2 ;;
+*) sed -n '3,22p' "$0"; exit 2 ;;
 esac

@@ -60,6 +60,53 @@ fail, `TXP_APT_MIRROR=http://mirrors.edge.kernel.org/ubuntu/` builds the images 
 and `textura-plugin-linux-<arch>.zip`. Each holds the bundles, `INSTALL.txt` (where the files go), the GPL, the
 font's licence, the source offer and the third-party notices.
 
+    make plugin-pack          # macOS: build/plugin/pkg/textura-plugin-macos-universal.pkg and .zip
+
+On macOS it writes an installer, `textura-plugin-macos-universal.pkg`, and `textura-plugin-macos-universal.zip` with
+the same bundles and files (`Textura/CLAP`, `VST3`, `Components`). The installer has one package a format, each one
+optional, and installs into the user's own `~/Library/Audio/Plug-Ins` only: no administrator password; after the
+Audio Unit it runs `killall -9 AudioComponentRegistrar`. Every macOS bundle also carries the licences in
+`Contents/Resources`. Both are signed and notarized when the Developer ID is set up ([Signing](#signing-macos)).
+
+### Signing (macOS)
+
+`tools/plugin_pack.sh macos` signs by itself when this Mac has the Apple Developer ID set up:
+
+- a **Developer ID Application** identity in the keychain (the bundles) and a **Developer ID Installer** identity
+  (the `.pkg`), from the Apple Developer Program account;
+- a `notarytool` keychain profile named `textura-notary`, stored once with an app-specific password of the Apple ID
+  (appleid.apple.com > Sign-In and Security):
+  `xcrun notarytool store-credentials textura-notary --apple-id <id> --team-id <TEAMID> --password <app password>`.
+
+Each bundle is then signed with the hardened runtime and a secure timestamp (any inner binary first, then the
+bundle), the `.pkg` is signed by productbuild, the `.pkg` and the zip go to Apple's notary service and wait for its
+answer (the script stops, with Apple's log, unless it is Accepted), the tickets are stapled to the `.pkg` and to every
+bundle, and the zip is made again with the stapled bundles. Last it checks them as a user gets them: `pkgutil
+--check-signature` and `spctl -a -vv -t install` on the `.pkg`, and on every bundle of the zip `codesign --verify
+--deep --strict`, the hardened runtime and the timestamp, `xcrun stapler validate` and Gatekeeper's verdict.
+
+Without the identities or the profile the packages come out as before, and the script says so: the bundles signed
+ad hoc, the `.pkg` unsigned. macOS then treats them as coming from an unidentified developer (the installer opens
+from System Settings > Privacy & Security > Open Anyway; the zip's bundles need `xattr -dr com.apple.quarantine`), and
+`INSTALL.txt` says so. The environment chooses:
+
+| Variable | Meaning |
+| --- | --- |
+| `TX_SIGN` | `0`: never sign; `1`: sign, or stop when something is missing (for a release); unset: sign when everything is there |
+| `TX_SIGN_ID` | the bundles' identity, `Developer ID Application: <Name> (<TEAMID>)` (default: the first one in the keychain) |
+| `TX_INSTALLER_ID` | the `.pkg`'s identity, `Developer ID Installer: <Name> (<TEAMID>)` (default: the first one in the keychain) |
+| `TX_NOTARY_PROFILE` | the `notarytool` keychain profile (default `textura-notary`) |
+
+A release makes the signed packages with `TX_SIGN=1 make plugin-pack`, after the build folder is configured with
+the release's version (`cmake -S plugin -B build/plugin -DTXP_VERSION=X.Y.Z`, or `make plugin PLUGIN_VER=X.Y.Z` in a
+fresh build folder); the keychain holds every credential, nothing is kept in the repository. The CI
+does not build the plugin, so there is no signing step there. Check a package by hand with `pkgutil
+--check-signature textura-plugin-macos-universal.pkg`, `spctl -a -vv -t install textura-plugin-macos-universal.pkg`,
+`codesign -dv --verbose=4 Textura.component` and `xcrun stapler validate`.
+
+Windows binaries are not code-signed (Windows may mark the files as downloaded: Properties > Unblock). Linux needs no
+signing.
+
 ## Try it in a DAW
 
 Copy the bundle your host uses into your plug-in folder, clear the download flag, and rescan:
@@ -423,7 +470,7 @@ and the modulation meet in.
 | `plugin/gui_mac.m`, `gui_win.c`, `gui_x11.c` | the platform views behind `plugin/gui_platform.h` (from Frodhes); `plugin/ui/`: frui's canvas and font (from Frodhes) |
 | `plugin/src/coro/` | the coroutine the app's main loop runs in (arm64 and x86_64 assembly; Windows: Fibers) |
 | `plugin/compat/` | `emscripten.h` for `web_hal.c`, and the Windows shims |
-| `tools/plugin_win.sh`, `tools/plugin_linux.sh`, `tools/plugin_pack.sh` | the Windows and Linux builds, checks, tests and zips (from Frodhes); `plugin/tests/docker/`: the Linux build, wine and clap-validator images |
+| `tools/plugin_win.sh`, `tools/plugin_linux.sh`, `tools/plugin_pack.sh` | the Windows and Linux builds, checks, tests and zips, and the macOS installer and zip, signed and notarized (from Frodhes); `plugin/tests/docker/`: the Linux build, wine and clap-validator images |
 
 The engines (`engines/`) are linked once and shared by the 16 copies: they keep no state outside the instances the
 app hands them.

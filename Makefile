@@ -491,7 +491,7 @@ test-plugin: plugin        ## the coroutine; the plugin renders the host build's
 
 # Windows x64 (cross-built here: clang-cl + xwin, tools/plugin_win.sh setup once) and Linux (Docker; LINUX_ARCH=
 # x86_64 or aarch64): CLAP + VST3 in build/plugin/<os>-<arch>/bundles, the zips in build/plugin/pkg
-.PHONY: plugin-win plugin-linux plugin-all test-plugin-win test-plugin-linux plugin-shots
+.PHONY: plugin-pack plugin-win plugin-linux plugin-all test-plugin-win test-plugin-linux plugin-shots
 LINUX_ARCH ?= x86_64
 plugin-win:                ## build/plugin/win-x86_64 (CLAP + VST3), checked, zipped: build/plugin/pkg/textura-plugin-windows-x64.zip
 	bash tools/plugin_win.sh build
@@ -502,6 +502,10 @@ plugin-linux:              ## build/plugin/linux-$(LINUX_ARCH) in Docker, checke
 	TXP_LINUX_ARCH=$(LINUX_ARCH) bash tools/plugin_linux.sh build
 	TXP_LINUX_ARCH=$(LINUX_ARCH) bash tools/plugin_linux.sh check
 	TXP_LINUX_ARCH=$(LINUX_ARCH) bash tools/plugin_linux.sh pack
+
+plugin-pack: plugin        ## build/plugin/pkg/textura-plugin-macos-universal.pkg and .zip: signed, notarized and stapled
+                           ## when the Developer ID and the notary profile are there (docs/PLUGIN.md "Signing (macOS)")
+	sh tools/plugin_pack.sh macos
 
 plugin-all: plugin plugin-win plugin-linux   ## macOS, Windows and Linux bundles
 
