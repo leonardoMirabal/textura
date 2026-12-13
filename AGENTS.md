@@ -113,6 +113,10 @@ still to be designed (**todo**).
   `plugin.yml` builds, tests, packages and validates the desktop plugin (macOS universal, Windows x64, Linux x86_64
   and aarch64) on pull requests and pushes that touch it; `plugin-attach.yml`, run by hand with a release tag, builds
   it signed (the `MACOS_*` secrets) and attaches the packages to that existing release (docs/PLUGIN.md "CI").
+  **Every release ships everything, for every device we support, even when one of them did not change:** the FM-1's
+  `textura-app-X.Y.Z.fwsc` and `.json`, the plugin's signed macOS `.pkg` and `.zip`, the Windows x64 zip, the Linux
+  x86_64 and aarch64 zips, and `Textura-Plugin-Manual.pdf`. A release is not done until its asset list holds all of
+  them: tag, wait for `release.yml`, run `plugin-attach.yml` with the tag, then check the assets.
   `runner-retry.yml` reruns jobs GitHub never started (`tools/runner_retry.py`). `fw-c1map` is not in CI: it needs
   macOS and the FM-1 image together.
 
