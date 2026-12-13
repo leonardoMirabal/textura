@@ -53,12 +53,17 @@ FM-1: for them it links to the [FM-1 user manual](MANUAL.md).
 
 ## 2. Install
 
-There is no installer. You copy the plugin files into your plug-in folders and rescan in your DAW. Copy only the
-formats your DAW uses. To remove the plugin, delete what you copied.
+On macOS an installer puts the plugin in place. On Windows and Linux you copy the plugin files into your plug-in
+folders and rescan in your DAW. Copy only the formats your DAW uses. To remove the plugin, delete what was installed or
+copied.
 
 ### macOS
 
-Copy each bundle into its folder:
+Open `textura-plugin-macos-universal.pkg` and follow it. It installs the three formats into your own Library, with no
+administrator password, and is signed and notarized by Apple, so macOS opens it without warnings. Then rescan in your
+DAW.
+
+Or unzip `textura-plugin-macos-universal.zip` (signed and notarized too) and copy each bundle into its folder:
 
 | File | Folder |
 | --- | --- |
@@ -66,10 +71,7 @@ Copy each bundle into its folder:
 | `Textura.vst3` | `~/Library/Audio/Plug-Ins/VST3/` |
 | `Textura.component` (Audio Unit) | `~/Library/Audio/Plug-Ins/Components/` |
 
-`~` is your home folder (in Finder: Go, Go to Folder). The files are not signed by Apple, so clear the download flag
-in Terminal, then rescan:
-
-    xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/*/Textura.*
+`~` is your home folder (in Finder: Go, Go to Folder).
 
 For the Audio Unit (Logic, GarageBand), `killall -9 AudioComponentRegistrar` makes macOS see it at once.
 
@@ -783,7 +785,7 @@ opens: lanes 1 to 4 as saved, LANES 4.
 - **Setting a preset and modulated cards in the same instant** can leave a card the matrix holds at the engine's
   default instead of the scene's value. Set them a moment apart.
 - **Audio Unit**: `auval` gives one warning ("Preset name is not retained in retrieved class data"). It is harmless.
-- **The files are not signed** (macOS, Windows): clear the download flag as in [install](#2-install).
+- **The Windows files are not signed**: Unblock them as in [install](#2-install).
 - **More than 16 instances** in one DAW process: the 17th plays silence.
 
 ## 11. Differences from the FM-1
@@ -811,8 +813,8 @@ plays in the plugin as on the FM-1, with nothing thinned.
 
 ## 12. If something goes wrong
 
-- **The DAW does not list Textura**: check the folder ([install](#2-install)), clear the download flag (macOS) or
-  Unblock the files (Windows), and rescan. For the Audio Unit run `killall -9 AudioComponentRegistrar`.
+- **The DAW does not list Textura**: check the folder ([install](#2-install)), Unblock the files (Windows), and
+  rescan. For the Audio Unit run `killall -9 AudioComponentRegistrar`.
 - **No sound**: load a preset (its lanes start at once). A landscape starts stopped (the rows read STOPPED):
   press PLAY ALL. A lane you added starts stopped: set its HOW MANY or HOW ACTIVE. Check the row's VOL and M, a solo on another lane (**S**), and the effects: a filter turned far down, a
   MIX at WET with the effect off.
