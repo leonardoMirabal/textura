@@ -85,7 +85,8 @@ enum { TXG_W_NONE, TXG_W_ROW, TXG_W_VOL, TXG_W_MUTE, TXG_W_SOLO, TXG_W_DOT, TXG_
         * -5) */
        TXG_W_BINMENU,
        TXG_W_SDICE,   /* (the SOUND zone's dice: the selected lane's cards rolled) */
-       TXG_W_MUTEALL };   /* (the rows' M header: MUTE ALL, the FM-1's F#5) */
+       TXG_W_MUTEALL,   /* (the rows' M header: MUTE ALL, the FM-1's F#5) */
+       TXG_W_EDICE };   /* (the SOUND zone's dice beside CHOOSE ENGINE on an empty lane: a random engine on it) */
 
 typedef struct txg txg_t;
 txg_t *txg_new(txp_core *c);             /* NULL: out of memory or the font did not load */

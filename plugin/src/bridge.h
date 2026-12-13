@@ -62,7 +62,9 @@ enum { TXP_EV_MIDI = 1, TXP_EV_PARAM, TXP_EV_RESET, TXP_EV_RELEASE,
                                           * (| TXP_PV_KEEP: that sound kept; | TXP_PV_VALS: and the preview's HOW MANY
                                           * and HOW ACTIVE); the lane as it was before the preview otherwise */
        TXP_EV_DICE,                      /* the window's dice (firmware/src/dice.c): a random engine on lane a (v the
-                                          * seed), or a TXP_DICE_ALL | the groups ticked (dice.c DICE_*): RANDOM's roll */
+                                          * seed; an empty lane in use: a sound, playing sparse, slot_bridge.h
+                                          * sb_dice_empty), or a TXP_DICE_ALL | the groups ticked (dice.c DICE_*):
+                                          * RANDOM's roll */
        TXP_EV_SDICE,                     /* the SOUND zone's dice (dice.c dice_lane_snd): lane a's cards rolled, its
                                           * engine and the rest kept (v the seed); UNDO takes it back */
        TXP_EV_MUTEALL };                 /* the window's M header: MUTE ALL on / off (scape.c sc_mute_all, as F#5) */

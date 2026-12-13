@@ -233,7 +233,7 @@ scroll: turn the mouse wheel over them. A row shows, left to right:
 | Column | What it shows |
 | --- | --- |
 | **#** | The lane's number and a dot in its engine's colour. The **selected lane**'s dot is solid red, its number red, its row lit with a red edge. Click the number or the dot to select the lane. |
-| **ENGINE** | The lane's engine and its family (cut with `...` when long), then two small square buttons, at the same place on every row: the swap icon selects the lane and opens the [engine browser](#the-engine-browser) for it (the same on an empty lane); the **dice** gives the lane a random engine ([RANDOM](#random-the-dice)). On an empty lane the dice is dim. |
+| **ENGINE** | The lane's engine and its family (cut with `...` when long), then two small square buttons, at the same place on every row: the swap icon selects the lane and opens the [engine browser](#the-engine-browser) for it (the same on an empty lane); the **dice** gives the lane a random engine ([RANDOM](#random-the-dice)); on an empty lane, one that starts playing, sparse. |
 | **EVENTS** | The lane's **event line**: the last 6 seconds. A bar for each moment with events, as high as their loudness, over a faint band for the lane's level. A stopped lane reads **STOPPED**. |
 | **(STOP / PLAY)** | A square button before HOW MANY, with no header. A playing lane shows a stop square: click it to stop that lane (HOW MANY and HOW ACTIVE go to OFF, as STOP ALL does, and the lane remembers them). A stopped lane shows a red play triangle: click it to play the lane again with the values it remembered, or, if it has none, as PLAY ALL starts a lane (HOW MANY 2, 1 or 1 for lanes 1 to 3, 1 for the others, at the rarest HOW ACTIVE). It selects the lane, as M and S do. On an empty lane it is dim and does nothing. STOP ALL and PLAY ALL work with it: PLAY ALL brings a lane you stopped back as it was. |
 | **HOW MANY** | How many event makers the cloud has: six blocks for **1 2 4 10 19 32**; none lit is **OFF**. Click a block for that many (the top lit block again: one less, so the first block again is OFF). Drag along the blocks, or turn the wheel. |
@@ -276,7 +276,9 @@ with a light top edge, a red rail along its left edge (red: the selected lane), 
 
 - **At the left**: the tag **SOUND · LANE n · FAMILY** and, at its right, the **dice**: one click gives the lane's
   cards random values ([RANDOM](#random-the-dice)); its engine, PAN, LEVEL, HOW MANY, HOW ACTIVE, the other lanes and
-  the effects stay, and **UNDO** takes it back. On an empty lane it is dim. Then the engine in large letters (a long name a size smaller, never
+  the effects stay, and **UNDO** takes it back. On an empty lane it is dim; the drawer says **EMPTY** and offers
+  **CHOOSE ENGINE** (the engine browser) with a dice beside it that gives the lane a random engine, as the row's dice
+  does. Then the engine in large letters (a long name a size smaller, never
   cut), the engine's colour (click it for the picker), a
   line with MANY, ACTIVE, VOL and the lane's MIDI channel, STOPPED or MUTED, **CHANGE ENGINE** (the engine browser) and **STOP LANE** / **PLAY LANE**: the row's STOP / PLAY button again.
 - **In the middle**: **every card** of the engine, up to eight, four to a row, each a fader. Each card shows its name,
@@ -490,6 +492,8 @@ Three kinds of dice roll new sounds, as the FM-1's OCT- and OCT+ pressed togethe
 
 - **A row's dice** (after the swap icon) gives that lane a random engine, from any family and never the one it had.
   Its cards start at the new engine's own values. The lane keeps its LEVEL, PAN, HOW MANY, HOW ACTIVE and MIDI CH.
+  On an empty lane (its row's dice, or the one beside CHOOSE ENGINE in the drawer) the lane gets a sound and starts
+  playing, sparse, near the centre of the map; nothing else changes.
 - **The SOUND zone's dice** (right of the drawer's SOUND tag) gives the selected lane's cards random values over their
   ranges, gliding there. Nothing else changes: the engine, LEVEL, PAN, HOW MANY, HOW ACTIVE, MIDI CH, the other lanes,
   the effects and the movement stay.
@@ -731,7 +735,7 @@ The plugin listens as the FM-1 does over USB MIDI ([MIDI](MANUAL.md#12-midi) in 
 rows, Lanes in use in SETTINGS, or the LANES parameter.
 
 - **A lane past LANES is empty**: no engine, no CPU.
-- **Raising LANES** adds empty lanes. Give each one an engine with its engine browser.
+- **Raising LANES** adds empty lanes. Give each one an engine with its engine browser, or a random one with its dice.
 - **A new lane starts stopped.** Set its HOW MANY or HOW ACTIVE (`L5 HOW MANY` ..., or CC 21 / CC 22 on its channel)
   to start it. HOW MANY at OFF stops it again; its last events ring out.
 - **An engine set on lane n** (from the DAW, or by CC 20 on its channel) raises LANES to n.

@@ -80,7 +80,8 @@ void txp_ui_undo(txp_core *c);                        /* the last load or sound 
 int txp_ui_dice(const txp_core *c);                   /* RANDOM's groups ticked (firmware/src/dice.c DICE_*; saved
                                                        * with the project) */
 void txp_ui_dice_set(txp_core *c, int what);
-int txp_ui_roll(txp_core *c, int lane);               /* the dice: a random engine on lane (0 .. 15), or (lane -1)
+int txp_ui_roll(txp_core *c, int lane);               /* the dice: a random engine on lane (0 .. 15; an empty lane
+                                                       * in use: one playing sparse, near the centre), or (lane -1)
                                                        * RANDOM's roll of the groups ticked; UNDO takes it back. -1:
                                                        * nothing rolled (nothing ticked) */
 int txp_ui_roll_cards(txp_core *c, int lane);         /* the SOUND zone's dice: lane's cards rolled (its engine, PAN,

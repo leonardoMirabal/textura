@@ -949,6 +949,32 @@ static void sb_pv_cards(void)            /* after an app pass: an ended preview'
     sbp.card = 0;
     sbx.rev++;
 }
+/* the window's dice on an empty lane in use (dice.c's dice_lane leaves an empty lane alone): RANDOM's ENGINES for that
+ * lane only, as dice_go fills an empty lane in a general roll (a sound, playing sparse, placed near the centre), its
+ * cards at the engine's own, the other lanes and the effects untouched; what played is the undo, as a load's */
+static void sb_dice_empty(uint32_t k, uint32_t seed)
+{
+    scn_t *t = &scn_b[scn_u ^ 1u];
+    uint32_t placed;
+    if (k >= DICE_NL || sc.snd[k] >= 0) return;
+    dice_seed(seed);
+    scn_capture(t);
+    dice_drop(t, dice_is_id, PID(P_GLOBAL, PG_FINE));   /* (the tempo stays, as a roll's) */
+    placed = dice_used(t);
+    dice_engine(t, k);
+    if (t->snd[k] < 0) return;               /* (no sound found: nothing rolled, the undo as it was) */
+    t->cnt[k] = (uint8_t)dice_in(1, 2); t->step[k] = (uint8_t)sc_act_step((uint32_t)dice_in(1, 3)); t->run[k] = 1;
+    t->pan[k] = dice_pan(t, placed, 1u);
+    scn_capture(&scn_b[scn_u]);                 /* (what played: the undo) */
+    scn_bidx[scn_u] = scn_cur;
+    scn_undo_ok = 1;
+    scn_su.on = 0;
+    scn_undo_fx = 0;
+    scn_fx_force = 0;
+    scn_ap_edit = 1;
+    scn_apply(t, scn_cur);
+    dice_say(DICE_ENG, (int)k, t);
+}
 /* apply the queued events; timed: only those due by sbx.ms, an exact one only for the next block to render (and a
  * full MIDI ring makes the rest wait a millisecond) */
 static void sb_events(int timed)
@@ -1039,7 +1065,10 @@ static void sb_events(int timed)
                                           * waits for it) */
             if (ln.qw - ln.qr >= LN_QN / 2u) { sbx.st.ring_wait++; sbx.ev_wait = 1; return; }   /* (as a parameter) */
             if (e->a & TXP_DICE_ALL) (void)dice_roll(e->a & DICE_ALL, (uint32_t)e->v);
-            else if (e->a < SC_N) (void)dice_lane(e->a, (uint32_t)e->v);
+            else if (e->a < SC_N && sc.snd[e->a] < 0) {   /* (an empty lane: once no load or roll runs) */
+                if (scn_busy() || dice_busy()) { sbx.ev_wait = 1; return; }
+                sb_dice_empty(e->a, (uint32_t)e->v);
+            } else if (e->a < SC_N) (void)dice_lane(e->a, (uint32_t)e->v);
             sbx.rev++;
         } else if (e->kind == TXP_EV_SDICE) {   /* (the SOUND zone's dice: one lane's cards, dice.c) */
             if (ln.qw - ln.qr >= LN_QN / 2u) { sbx.st.ring_wait++; sbx.ev_wait = 1; return; }

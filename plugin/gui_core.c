@@ -370,7 +370,8 @@ static void dice_icon(txg_t *g, frui_canvas *c, float x, float y, float s, uint3
     frui_rrect_stroke(c, x0 * g->S, y0 * g->S, d * g->S, d * g->S, 4.f * k * g->S, fmaxf(1.6f * k, 1.f) * g->S, col);
     for (int i = 0; i < 5; i++) CI(g, c, x0 + P[i][0] * d, y0 + P[i][1] * d, pr, col);
 }
-/* a row's dice, as its ENGINE button (lane k: a random engine on it); an empty lane: dim, nothing to click */
+/* a row's dice, as its ENGINE button (lane k: a random engine on it; an empty lane: one playing sparse, near the centre,
+ * slot_bridge.h sb_dice_empty); on: a lane in use */
 static void dice_button(txg_t *g, frui_canvas *c, int k, float x, float y, float w, float h, int on)
 {
     int hot = on && g->hover_kind == TXG_W_DICE && g->hover_lane == k;
@@ -389,6 +390,16 @@ static void sdice_button(txg_t *g, frui_canvas *c, int k, float x, float y, int 
     RRS(g, c, x, y, SDICE_W, SDICE_W, 3.f, on ? (hot ? C_DIM : C_SNDLINE) : 0x80262424u);
     dice_icon(g, c, x + SDICE_W * 0.5f, y + SDICE_W * 0.5f, 14.f, on ? C_INK : C_FAINT);
     if (on) wid_add(g, TXG_W_SDICE, k, x, y, SDICE_W, SDICE_W);
+}
+/* the SOUND zone's dice on an empty lane, beside CHOOSE ENGINE and as tall: the row's dice's roll (a random engine on
+ * the lane, UNDO takes it back); CHOOSE ENGINE's box and line */
+static void edice_button(txg_t *g, frui_canvas *c, int k, float x, float y, float s)
+{
+    int hot = g->hover_kind == TXG_W_EDICE && g->hover_lane == k;
+    RR(g, c, x, y, s, s, 3.f, hot ? C_SNDSEG : C_SNDCARD);
+    RRS(g, c, x, y, s, s, 3.f, hot ? C_DIM : C_SNDLINE);
+    dice_icon(g, c, x + s * 0.5f, y + s * 0.5f, 15.f, C_INK);
+    wid_add(g, TXG_W_EDICE, k, x, y, s, s);
 }
 /* MAP, a source's link button (as a DAW's MAP): a click arms
  * it (the source's mode: then a control takes the link), red while armed; dragged onto a control, a link as the grip
@@ -1772,7 +1783,7 @@ static void draw_rows(txg_t *g, frui_canvas *c)
                 TX(g, c, rc.name, yc + 12.f, 10.f, 450.f, 0.3f, 0, C_DIM, t);
             } else TX(g, c, rc.name, yc + CAP(g, 12.f) * 0.5f, 12.f, 450.f, 0.3f, 0, C_FAINT, "empty");
             chg_button(g, c, TXG_W_SND, k, ix, yc - 11.f, RW_CHG, 22.f, 0);
-            dice_button(g, c, k, ix + RW_CHG + 4.f, yc - 11.f, RW_CHG, 22.f, u);
+            dice_button(g, c, k, ix + RW_CHG + 4.f, yc - 11.f, RW_CHG, 22.f, 1);   /* (an empty lane's too: a sound) */
         }
         draw_line(g, c, k, rc.tl, yc - th * 0.5f, rc.tlw, th, mf);
         if (stopped) {                   /* (a stopped lane: plain to see; HOW MANY or HOW ACTIVE starts it) */
@@ -1922,9 +1933,11 @@ static void draw_drawer(txg_t *g, frui_canvas *c)
     ZFIT(snd_tag(g, c, x, y0 + 21.f, t, troom) <= troom);
     sdice_button(g, c, k, sdx, y0 + 21.f - CAP(g, 10.5f) * 0.5f - SDICE_W * 0.5f, used(g, k));
     if (!used(g, k)) {
-        static const char *const NO = "No engine on this lane: CHOOSE ENGINE (or the row's ENGINE button) picks one.";
+        static const char *const NO = "No engine on this lane: CHOOSE ENGINE picks one, the dice beside it rolls one.";
         TX(g, c, x, y0 + 48.f, 22.f, 700.f, 1.1f, 0, C_FAINT, "EMPTY");
-        chg_button(g, c, TXG_W_SND, k, x, y0 + 116.f, 156.f, 26.f, "CHOOSE ENGINE");
+        chg_button(g, c, TXG_W_SND, k, x, y0 + 116.f, colw - 30.f, 26.f, "CHOOSE ENGINE");   /* (and its dice: their right
+                                          * edge on the column's, as STOP LANE's) */
+        edice_button(g, c, k, x + colw - 26.f, y0 + 116.f, 26.f);
         TX(g, c, cx0, y0 + 40.f, 12.5f, 450.f, 0.f, 0, C_DIM, NO);
         ZFIT(TW(g, 12.5f, 450.f, 0.f, 0, NO) <= x1 - 16.f - cx0);
         g->zone = 0;
@@ -3686,7 +3699,8 @@ static void dice_tip(txg_t *g, frui_canvas *c)
     const char *s2;
     float r[4], w, x, y;
     if (g->pick >= 0 || g->menu_on) return;
-    if (g->hover_kind == TXG_W_DICE && g->ov != OV_RND && txg_find(g, TXG_W_DICE, g->hover_lane, r)) {
+    if ((g->hover_kind == TXG_W_DICE || g->hover_kind == TXG_W_EDICE) && g->ov != OV_RND &&
+        txg_find(g, g->hover_kind, g->hover_lane, r)) {
         snprintf(t, sizeof t, "Random engine on lane %d", g->hover_lane + 1);
         s2 = "  \xC2\xB7  UNDO takes it back";
     } else if (g->hover_kind == TXG_W_SDICE && txg_find(g, TXG_W_SDICE, g->hover_lane, r)) {
@@ -4873,9 +4887,9 @@ static int input_(txg_t *g, const frg_input *e)
             if (txp_ui_dice(g->c) & 8) g->lh_n = 0;   /* (MOVEMENT rolled: the links' own undo no longer holds) */
             say(g, "Rolled. UNDO takes it back.");
             break;
-        case TXG_W_DICE: {
+        case TXG_W_DICE: case TXG_W_EDICE: {   /* (an empty lane's too: a sound, playing sparse) */
             char t[64];
-            if (txp_ui_roll(g->c, k)) break;
+            if (k < 0 || k >= g->nlane || txp_ui_roll(g->c, k)) break;
             snprintf(t, sizeof t, "Lane %d: a random engine. UNDO takes it back.", k + 1);
             say(g, t);
             break;
@@ -5067,7 +5081,7 @@ static int input_(txg_t *g, const frg_input *e)
             if (w && (w->kind == TXG_W_ADD || w->kind == TXG_W_DOT || w->kind == TXG_W_LIST || w->kind == TXG_W_SND ||
                       w->kind == TXG_W_LRUN || w->kind == TXG_W_DRUN || w->kind == TXG_W_PREVIEW || w->kind == TXG_W_SRC ||
                       w->kind == TXG_W_GRIP || w->kind == TXG_W_MENU || w->kind == TXG_W_CLRALL || w->kind == TXG_W_MDONE ||
-                      w->kind == TXG_W_MCLEAR || w->kind == TXG_W_DICE || w->kind == TXG_W_SDICE || w->kind == TXG_W_RND || w->kind == TXG_W_RNDTICK ||
+                      w->kind == TXG_W_MCLEAR || w->kind == TXG_W_DICE || w->kind == TXG_W_EDICE || w->kind == TXG_W_SDICE || w->kind == TXG_W_RND || w->kind == TXG_W_RNDTICK ||
                       w->kind == TXG_W_RNDGO || (w->kind == TXG_W_CLOSE && w->lane == -3) || w->kind == TXG_W_HELP ||
                       w->kind == TXG_W_RNDMENU)) {
                 hk = w->kind == TXG_W_GRIP ? TXG_W_SRC : w->kind; hl = w->lane;   /* (the grip lights its tile) */

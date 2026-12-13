@@ -221,7 +221,7 @@ enum { W_ROW = 1, W_VOL, W_MUTE, W_SOLO, W_DOT, W_LUP = 9, W_SET = 10, W_VMAP = 
        W_SAVEGO, W_NAME, W_TEMPO, W_ROWS, W_PLACE, W_MAPR, W_SELDOT, W_STEP, W_CMETER, W_TIP, W_PREVIEW, W_PVSTEP, W_FXD, W_SWAP, W_LRUN, W_DRUN,
        W_SRC, W_GRIP, W_TAG, W_MBAR, W_MCLEAR, W_MDONE, W_MENU, W_CLRALL, W_CLRYES, W_CLRNO, W_MSG, W_NOMOVE, W_MAMT, W_MSM,
        W_DICE, W_RND, W_RNDTICK, W_RNDGO, W_LVL, W_NAMEDICE, W_HELP, W_RNDMENU, W_TOUR, W_TOURLIT, W_TOURBTN, W_LOGO, W_VMS, W_BINMENU,
-       W_SDICE, W_MUTEALL };
+       W_SDICE, W_MUTEALL, W_EDICE };
 enum { W_PREV = 6, W_NEXT = 7, W_LDN = 8, W_CLOSE = 11, W_PICKER = 20, W_LIST = 23, W_KEEP = 24 };
 #define ID_KEYS 0x10001u                 /* (bridge.h TXP_ID_KEYS) */
 static int gui_hit(const clap_plugin_t *p, const txg_gui_shot_t *xs, int kind, int lane)   /* a click on a control */
@@ -1283,12 +1283,46 @@ static int gui_test_dice(const clap_plugin_t *p, const txg_gui_shot_t *xs)
         for (int i = 0; i < 8; i++) back += gui_value(p, LANE_ID(sel, 8 + i)) != c0[sel * 8 + i];
         printf("gui dice: UNDO: %d of lane %d's cards off\n", back, sel + 1);
         if (back) { fprintf(stderr, "gui dice: UNDO did not take the SOUND zone's roll back\n"); bad = 1; }
-        if (nl < 16 && gui_hit(p, xs, W_LUP, -1)) {   /* (a lane added, empty, selected: its dice not there) */
+        if (nl < 16 && gui_hit(p, xs, W_LUP, -1)) {   /* a lane added, empty, selected: its SOUND dice (the cards') not
+                                          * there; the dice beside CHOOSE ENGINE, then the row's, give it an engine,
+                                          * playing, that lane alone (the other lanes, their cards, the effects, the
+                                          * movement kept); UNDO empties it again */
+            static double e0[1 + 16 * 6], e1[1 + 16 * 6], w0[DICE_NID], w1[DICE_NID], d0[16 * 8];
+            const int el = nl;
             gui_wait(); gui_flush(p); xs->tick(p);
-            if (gui_hit(p, xs, W_ROW, nl)) {
+            if (gui_hit(p, xs, W_ROW, el)) {
                 gui_wait(); gui_flush(p); xs->tick(p);
-                printf("gui dice: an empty lane %d selected: its SOUND dice %s\n", nl + 1, xs->find(p, W_SDICE, nl, r) ? "CLICKABLE" : "dim");
-                if (xs->find(p, W_SDICE, nl, r)) { fprintf(stderr, "gui dice: an empty lane's SOUND dice is clickable\n"); bad = 1; }
+                printf("gui dice: an empty lane %d selected: its SOUND dice %s\n", el + 1, xs->find(p, W_SDICE, el, r) ? "CLICKABLE" : "dim");
+                if (xs->find(p, W_SDICE, el, r)) { fprintf(stderr, "gui dice: an empty lane's SOUND dice is clickable\n"); bad = 1; }
+                for (int pass = 0; pass < 2; pass++) {   /* (0: the dice beside CHOOSE ENGINE, 1: the row's) */
+                    const int kind = pass ? W_DICE : W_EDICE;
+                    const char *nm = pass ? "the row's" : "CHOOSE ENGINE's";
+                    int eo = 0, has;
+                    if (!xs->find(p, kind, el, r)) { fprintf(stderr, "gui dice: empty lane %d: no %s dice\n", el + 1, nm); bad = 1; continue; }
+                    dice_kept(p, xs, el + 1, e0); dice_read(p, w0);
+                    for (int k = 0; k < el; k++) for (int i = 0; i < 8; i++) d0[k * 8 + i] = gui_value(p, LANE_ID(k, 8 + i));
+                    if (png_shot && !pass) {   /* (its hint, hovered) */
+                        gui_ev(p, xs, FRG_MOVE, r[0] + r[2] * 0.5f, r[1] + r[3] * 0.5f);
+                        (void)gui_png(p, xs, png_shot, "dice-empty");
+                        gui_ev(p, xs, FRG_MOVE, 4.f, 300.f);
+                    }
+                    if (!gui_hit(p, xs, kind, el)) return 5;
+                    dice_settle(p, xs);
+                    dice_kept(p, xs, el + 1, e1); dice_read(p, w1);
+                    for (int i = 0; i < dice_nid; i++) eo += w0[i] != w1[i];
+                    for (int k = 0; k < el; k++) for (int i = 0; i < 8; i++) eo += gui_value(p, LANE_ID(k, 8 + i)) != d0[k * 8 + i];
+                    has = e0[1 + el * 6] < 0.0 && e1[1 + el * 6] >= 0.0 && e1[1 + el * 6 + 1] > 0.0;
+                    printf("gui dice: empty lane %d, %s dice: engine %g -> %g, HOW MANY %g; %d other values moved\n", el + 1, nm,
+                           e0[1 + el * 6], e1[1 + el * 6], e1[1 + el * 6 + 1], eo);
+                    if (!has) { fprintf(stderr, "gui dice: %s dice gave empty lane %d no engine playing\n", nm, el + 1); bad = 1; }
+                    if (eo || !dice_kept_same(e0, e1, el, 1, -1)) { fprintf(stderr, "gui dice: %s dice on an empty lane moved another lane or the mix\n", nm); bad = 1; }
+                    if (png_shot && !pass) (void)gui_png(p, xs, png_shot, "dice-empty-rolled");
+                    if (!gui_hit(p, xs, W_UNDO, -1)) return 5;
+                    dice_settle(p, xs);
+                    dice_kept(p, xs, el + 1, e1);
+                    printf("gui dice: UNDO: lane %d's engine %g\n", el + 1, e1[1 + el * 6]);
+                    if (e1[1 + el * 6] >= 0.0 || !dice_kept_same(e0, e1, el, 1, -1)) { fprintf(stderr, "gui dice: UNDO did not empty lane %d again\n", el + 1); bad = 1; }
+                }
             }
             (void)gui_hit(p, xs, W_LDN, -1);
             gui_wait(); gui_flush(p); xs->tick(p);

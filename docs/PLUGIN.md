@@ -263,7 +263,9 @@ change from anywhere else (a preset, the host) forgets them.
 - **Lanes** (right, scrolling): one row a lane in use, ADD LANE under them. A row: number and colour dot (solid red
   for the selected lane), engine and family (cut with `...` before the button) with a small square swap-icon button right after the
   text (22 x 22, as M and S: it selects the lane and opens the engine browser; the same on an empty lane; `TXG_W_SND`,
-  the one engine button of a row), the **event line**, a square **STOP / PLAY** button (`TXG_W_LRUN`, no header; see
+  the one engine button of a row) and the lane's dice after it (`dice_button`, `TXG_W_DICE`: `txp_ui_roll`, a random
+  engine on the lane; on an empty lane one playing sparse, near the centre, `sb_dice_empty` in `plugin/src/slot_bridge.h`,
+  the undo a load's), the **event line**, a square **STOP / PLAY** button (`TXG_W_LRUN`, no header; see
   below), **HOW MANY** (six blocks, 1 2 4 10 19 32, none lit OFF; a click on a block
   sets that many, on the top lit one one less), **HOW ACTIVE** (nine blocks), PAN, CH (OFF, 1 .. 16), **VOL**, **M**,
   **S**. A stopped lane reads STOPPED across its event line; a landscape's start (all four stopped, as on the FM-1)
@@ -286,7 +288,8 @@ change from anywhere else (a preset, the host) forgets them.
   `C_SNDLINE`, its top edge `C_SNDHI`), a 3 px red rail at its left (`SND_RAIL`), the tag SOUND · LANE n · FAMILY
   (`snd_tag`) and at its right the sound's dice (`sdice_button`, `TXG_W_SDICE`, the rows' dice's box and glyph: a click
   sends `TXP_EV_SDICE`, `txp_ui_roll_cards`, which the slot hands to `dice_lane_snd` in `firmware/src/dice.c`: the
-  lane's cards rolled as RANDOM's SOUND rolls them, nothing else, the undo a load's; dim and inert on an empty lane;
+  lane's cards rolled as RANDOM's SOUND rolls them, nothing else, the undo a load's; dim and inert on an empty lane,
+  whose drawer reads EMPTY over CHOOSE ENGINE and a dice beside it, `edice_button`, `TXG_W_EDICE`: the row's dice's roll;
   the left column is as wide as the widest tag, LANE 16 and the widest family, and the dice need, 214 px at least,
   CHANGE ENGINE and STOP LANE sharing the rest, so the dice's right edge is STOP LANE's); its engine (a size down, to
   15 px, when too long; never cut), colour, MANY / ACTIVE / VOL and channel, CHANGE ENGINE and beside it **STOP LANE** / **PLAY LANE** (`TXG_W_DRUN`, the
@@ -463,7 +466,7 @@ is about 15 MB for the 16); more play silence and say so in the host's log.
   expanded tab, a matrix SOURCE click, MOD CC, KEYS, a SAVE into U01, a row; each effect drawer with all its
   parameters, the rows usable above it, switching and closing; a preview on a stopped lane, its MANY step, CLOSE
   restoring engine, HOW MANY and a card, KEEP keeping the engine with the lane stopped, PLAY ALL's memory intact; a click
-  on a row's name and event line selecting, M selecting, the M header's MUTE ALL on and off (the lanes' own M kept), a row's one ENGINE icon button selecting its lane and opening the browser; each lane's STOP / PLAY, in its row and in the drawer, sharing STOP ALL / PLAY ALL's memory, and nothing on an empty lane; the movement: a tile entering its source's mode, a drag setting the amount with the value kept, the wheel, a double-click removing, a control no source moves dimmed and refusing, CLEAR <SOURCE>, DONE, Esc, the tile again, the right-click menu's Move with and Remove movement, a tag entering its mode, MAP arming the mode and a plain click on LEVEL linking it at +25 % (the value kept, still armed), MAP again disarming, MAP dropped on a control, the SOUND zone's dice rolling the selected lane's cards alone (UNDO taking them back, none to click on an empty lane), CLEAR ALL then UNDO, a full matrix refused with a message, a link kept through the state) and checked against the parameters,
+  on a row's name and event line selecting, M selecting, the M header's MUTE ALL on and off (the lanes' own M kept), a row's one ENGINE icon button selecting its lane and opening the browser; each lane's STOP / PLAY, in its row and in the drawer, sharing STOP ALL / PLAY ALL's memory, and nothing on an empty lane; the movement: a tile entering its source's mode, a drag setting the amount with the value kept, the wheel, a double-click removing, a control no source moves dimmed and refusing, CLEAR <SOURCE>, DONE, Esc, the tile again, the right-click menu's Move with and Remove movement, a tag entering its mode, MAP arming the mode and a plain click on LEVEL linking it at +25 % (the value kept, still armed), MAP again disarming, MAP dropped on a control, the SOUND zone's dice rolling the selected lane's cards alone (UNDO taking them back, none to click on an empty lane), an empty lane's dice beside CHOOSE ENGINE (`TXG_W_EDICE`) and its row's giving it an engine, playing, the other lanes, their cards, the effects and the movement kept, UNDO emptying it again, CLEAR ALL then UNDO, a full matrix refused with a message, a link kept through the state) and checked against the parameters,
   the events sent to the host, the lane's engine, the mute and solo masks and the saved state (solo, lane, view,
   colour, keys, the user scene). The window at 1200 x 720, 1950 x 1210, 1440 x 1080, 960 x 600 and 840 x 504 (the smallest): the MAP a half
   circle (one scale both ways) with its labels inside the place; MAP | SPACE | M/S in one row with the place's head
