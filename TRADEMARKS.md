@@ -1,8 +1,9 @@
 # The Textura name and logo
 
 Textura's code is free software under GPL-3.0: you may use it, study it, change it, share it and sell it, as the
-license says. The license covers the code. It gives no rights to the name **Textura** or to its logo (the mark of
-three planes of lines, the red TEXTURA wordmark). They identify the official project, so people know what they get.
+license says. The license covers the code. It gives no rights to the name **Textura** or to its logo (the mark of a
+red T woven into three planes of lines, the red TEXTURA wordmark). They identify the official project, so people
+know what they get.
 
 ## What you can do without asking
 

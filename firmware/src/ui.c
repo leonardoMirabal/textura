@@ -1542,7 +1542,7 @@ static uint32_t ui_sig_of(uint32_t e)
     return h;
 }
 
-/* ---- the splash: the mark (three planes of straight lines), the name, what it is, the version */
+/* ---- the splash: the mark (a T woven into three planes of lines), the name, what it is, the version */
 static void sp_pix(int32_t x, int32_t y, uint16_t c, uint32_t a)   /* c at a/256 over what is there: the brighter wins */
 {
     uint32_t i, o, r, g, b;
@@ -1570,17 +1570,38 @@ static void sp_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c) 
 }
 static const int16_t SP_PLANE[3][8] = {         /* a plane: lines strung from edge A-B to edge D-C (A, B, C, D: x, y) */
     {34, 28, 150, 16, 206, 90, 70, 116}, {150, 16, 206, 90, 70, 116, 34, 28}, {92, 16, 206, 54, 150, 116, 34, 78}};
-static void sp_mark(void)
+static const uint8_t SP_LINES[3] = {15, 15, 9};          /* lines a plane: few, so they stay apart on the screen */
+static const uint16_t SP_GREY[3] = {0x4208u, 0x4208u, 0x632Cu};
+static void sp_set(int32_t x, int32_t y, uint16_t c)      /* c over what is there */
+{
+    y += cv_oy;
+    if ((uint32_t)x >= cv_w || (uint32_t)y >= cv_h) return;
+    cv_px[(uint32_t)y * cv_w + (uint32_t)x] = swap16(c);
+}
+static int32_t sp_in_tee(int32_t x, int32_t y, int32_t m)  /* inside the T, grown by m px */
+{
+    return (x >= 70 - m && x < 170 + m && y >= 16 - m && y < 44 + m) ||
+           (x >= 104 - m && x < 136 + m && y >= 44 - m && y < 117 + m);
+}
+static void sp_mark(void)                       /* the mark: a red T woven into three planes of lines */
 {
     uint32_t k, i;
-    for (k = 0; k < 3u; k++) {
+    int32_t x, y;
+    for (k = 0; k < 3u; k++) {                  /* the planes, in greys, ends in 1/16 px */
         const int16_t *p = SP_PLANE[k];
-        for (i = 0; i <= 28u; i++) {            /* 29 lines a plane, ends in 1/16 px */
+        int32_t n = SP_LINES[k] - 1;
+        for (i = 0; i <= (uint32_t)n; i++) {
             int32_t u = (int32_t)i;
-            sp_line(p[0] * 16 + (p[2] - p[0]) * 16 * u / 28, p[1] * 16 + (p[3] - p[1]) * 16 * u / 28,
-                    p[6] * 16 + (p[4] - p[6]) * 16 * u / 28, p[7] * 16 + (p[5] - p[7]) * 16 * u / 28, pal[1u + k]);
+            sp_line(p[0] * 16 + (p[2] - p[0]) * 16 * u / n, p[1] * 16 + (p[3] - p[1]) * 16 * u / n,
+                    p[6] * 16 + (p[4] - p[6]) * 16 * u / n, p[7] * 16 + (p[5] - p[7]) * 16 * u / n, SP_GREY[k]);
         }
     }
+    for (y = 12; y < 121; y++)                  /* the letter: a dark gap round it, then the T in the accent, the */
+        for (x = 66; x < 174; x++) {            /* diagonal plane's lines running through it as dark cuts */
+            if (!sp_in_tee(x, y, 4)) continue;
+            if (!sp_in_tee(x, y, 0)) { sp_set(x, y, C_BLACK); continue; }
+            sp_set(x, y, (x + y >= 150 && x + y < 236 && (x + y) % 21 < 4) ? C_BLACK : UI_ACC);
+        }
 }
 static uint32_t ui_splash_t;
 static uint8_t ui_splash_on;
