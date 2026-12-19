@@ -117,6 +117,20 @@ Audio Unit on macOS.
 
 Every control in full: [the plugin manual](docs/PLUGIN-MANUAL.md).
 
+<!-- store-note -->
+## On iPhone and iPad: the app
+
+**[Textura Synth on the App Store](https://apps.apple.com/app/id6847057202)**: the same sounds and effects, with a
+touch screen made for them.
+
+<table align="center">
+  <tr>
+    <td align="center" width="58%"><img src="docs/img/app-tablet.png" width="100%" alt="Textura Synth on an iPad: the lanes on the left, the map of where each sound sits around you on the right"><br><b>On iPad</b></td>
+    <td align="center" width="42%"><img src="docs/img/app-phone.png" width="100%" alt="Textura Synth on an iPhone, held sideways: the lanes and the map"><br><b>On iPhone</b></td>
+  </tr>
+</table>
+<!-- /store-note -->
+
 ## Install on the FM-1
 
 Installing Textura **replaces the firmware now on your FM-1** (Frodhes, for example). Your FM-1 can go back to it
