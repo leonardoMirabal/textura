@@ -1,1 +1,1 @@
-window.TEXTURA_VERSION = "0.3.3";
+window.TEXTURA_VERSION = "0.3.4";
