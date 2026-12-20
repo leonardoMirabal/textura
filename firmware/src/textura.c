@@ -443,14 +443,49 @@ static int host_sound_check(char *msg, unsigned n)   /* 0 if every lane runs the
     for (k = 0; k < TX_RV_NP; k++)
         if (ln.fx.rev.p[k] != pv_glob[PG_REVERB0 + k] && !mod_holds(PID(P_GLOBAL, PG_REVERB0 + k))) { snprintf(msg, n, "reverb %u: %u, not %u", k, ln.fx.rev.p[k], pv_glob[PG_REVERB0 + k]); return 1; }
     for (k = 0; k < TX_CP_NP; k++)
-        if (ln.mix.comp.p[k] != pv_glob[PG_COMP0 + k]) { snprintf(msg, n, "comp %u: %u, not %u", k, ln.mix.comp.p[k], pv_glob[PG_COMP0 + k]); return 1; }
+        if (ln.mix.comp.p[k] != pv_glob[PG_COMP0 + k] && !mod_holds(PID(P_GLOBAL, PG_COMP0 + k))) { snprintf(msg, n, "comp %u: %u, not %u", k, ln.mix.comp.p[k], pv_glob[PG_COMP0 + k]); return 1; }
     for (k = 0; k < TX_MS_NP; k++)                  /* the M/S */
         if (ln.mix.ms.p[k] != pv_glob[PG_MS0 + k] && !mod_holds(PID(P_GLOBAL, PG_MS0 + k))) { snprintf(msg, n, "m/s %u: %u, not %u", k, ln.mix.ms.p[k], pv_glob[PG_MS0 + k]); return 1; }
     if (ln.mix.mode != p_output) { snprintf(msg, n, "output %u, not %u", ln.mix.mode, p_output); return 1; }   /* (OUTPUT) */
-    if (ln.mix.amt != p_binamt || ln.mix.head != p_binhead) {   /* (its binaural AMOUNT, HEAD SIZE) */
+    if ((ln.mix.amt != p_binamt && !mod_holds(PID(P_GLOBAL, PG_BINAMT))) || ln.mix.head != p_binhead) {   /* (its binaural AMOUNT, HEAD SIZE) */
         snprintf(msg, n, "binaural %u %u, not %u %u", ln.mix.amt, ln.mix.head, p_binamt, p_binhead); return 1;
     }
     return 0;
+}
+/* the value the chain, a lane or a source runs with now for param id: 1 when it is the one mod.c has it at (mod_live)
+ * or, not modulated, the panel's; 0 when not; -1 when this id is not read here (a card: the engine's own; HOW ACTIVE) */
+static int host_runok(uint32_t id)
+{
+    uint32_t s = P_SCOPE(id), i = P_IDX(id), k;
+    int32_t want, run;
+    if (!p_valid(id)) return -1;
+    if (!mod_live(id, &want)) want = p_get(id);
+    if (s == P_GLOBAL) {
+        if (i < PG_REVERB0 && i != PG_GSYNC) run = ln.fx.gd.p[PG_GDE(i)];
+        else if (i >= PG_REVERB0 && i < PG_REVERB0 + TX_RV_NP) run = ln.fx.rev.p[i - PG_REVERB0];
+        else if (i >= PG_COMP0 && i < PG_COMP0 + TX_CP_NP) run = ln.mix.comp.p[i - PG_COMP0];
+        else if (i >= PG_DRIVE0 && i < PG_DRIVE0 + TX_DR_NP) run = ln.fx.drive[0].p[i - PG_DRIVE0];
+        else if (i >= PG_MF0 && i < PG_MF0 + TX_MF_NP) run = ln.fx.mf.p[i - PG_MF0];
+        else if (PG_IS_MS(i)) run = ln.mix.ms.p[i - PG_MS0];
+        else if (i == PG_BINAMT) run = ln.mix.amt;
+        else return -1;
+    } else if (s == P_LFO || s == P_ENV) {      /* a source's parameter, as its block reads it (mod.c mod_sp_swap) */
+        uint32_t src, j = i % 16u;
+        const uint8_t *pp;
+        if (s == P_LFO) { src = MSP_LFO0 + i / 16u; pp = mod_lfo[i / 16u].p; }
+        else if (mod_is_env(i)) { src = MSP_ENV0 + i / 16u; pp = mod_env[i / 16u].p; }
+        else { src = MSP_FOL0 + (i - MV_FOL0) / 16u; pp = mod_fol[(i - MV_FOL0) / 16u].p; j = (i - MV_FOL0) % 16u; }
+        if (s == P_LFO && j == TX_LP_RATE && (m_lmod >> (i / 16u) & 1u)) run = m_lrate[i / 16u];
+        else if (s == P_LFO && j == TX_LP_LEVEL && (m_lmod >> (i / 16u + 8u) & 1u)) run = m_llev[i / 16u];
+        else run = j < 8u && (m_spm[src] >> j & 1u) ? m_spv[src][j] : pp[j];
+    } else if (P_IS_LANE(s)) {
+        k = P_LANE_OF(s);
+        if (i == PL_PAN) run = ln.mix.bin[k].pan;
+        else if (i == PL_LEVEL) return ln.mix.lv[k] == tx_level_q15((uint32_t)want);
+        else if (i == PL_COUNT) run = (int32_t)sc_cnt_of(k);
+        else return -1;
+    } else return -1;
+    return run == want;
 }
 static int host_state(const char *key, char *v, unsigned n)
 {
@@ -601,6 +636,8 @@ static int host_state(const char *key, char *v, unsigned n)
     else if (!strcmp(key, "routes")) snprintf(v, n, "%u", mbuf[mcur].nr);
     else if (sscanf(key, "lfo%u%c", &k, &c) == 1 && k < TX_LFO_N) snprintf(v, n, "%d", (int)mod_lfo[k].out);
     else if (sscanf(key, "live%x%c", &k, &c) == 1) { int32_t x; snprintf(v, n, "%d", mod_live(k, &x) ? (int)x : -1); }
+    else if (sscanf(key, "runok%x%c", &k, &c) == 1) snprintf(v, n, "%d", host_runok(k));   /* the chain runs it as set */
+    else if (sscanf(key, "phi%x%c", &k, &c) == 1) snprintf(v, n, "%d", p_valid(k) ? (int)p_hi(k) : -1);   /* its range's top */
     else if (!strcmp(key, "mfon")) snprintf(v, n, "%d", (ln.fx.mf.w[0] != 0) + 2 * (ln.fx.mf.w[1] != 0));   /* the mix's
                                                  * FILTER: its edges running (1 HIGH PASS, 2 LOW PASS; 0: untouched) */
     else if (!strcmp(key, "gdsync")) snprintf(v, n, "%u", ln.fx.gd.sync);         /* as the chain has it */

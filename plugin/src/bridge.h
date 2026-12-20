@@ -145,6 +145,8 @@ typedef struct {
     int16_t out_db10;                    /* the output's peak since the last publication, dBFS x 10 (-900: silence) */
     uint32_t gmod[2];                    /* the globals (scope 4, index i < 64) the modulation moves now: bit i */
     uint8_t lfo_mod;                     /* the LFOs whose RATE or LEVEL the modulation moves now (bit n) */
+    uint16_t src_mod[TXP_LFO_N + 4u];    /* the sources' parameters the modulation moves now: LFO 1 .. 8, ENV 1 .. 2,
+                                          * FOLLOW 1 .. 2, bit p their parameter p (scope 5 / 6: n x 16 + p) */
     int16_t envf[4];                     /* ENV 1, ENV 2, FOLLOW 1, FOLLOW 2 now (Q15, 0 .. 32767: the matrix's sources) */
     /* the M/S (tx_core_ms.h, its meters always kept for the window): L R M S as they leave it, their peaks (held,
      * falling), dBFS x 10 (-900: silence); the correlation (Q15: +32767 mono, 0 wide, under 0 the sides cancel); its
@@ -166,7 +168,7 @@ typedef struct {
 #define TXP_ENG_MAX 64u
 #define TXP_PR_MAX 128u
 #define TXP_CAT_MAX 15u
-#define TXP_MT_MAX 160u                  /* the matrix's targets at most (mod.c MT_N: 138) */
+#define TXP_MT_MAX 352u                  /* the matrix's targets at most (mod.c MT_N: 343) */
 typedef struct {
     uint8_t nfam;
     struct { char name[16]; uint8_t n; struct { char name[24]; uint8_t eng; } s[TXP_SND_MAX]; } fam[TXP_FAM_MAX];
@@ -179,10 +181,11 @@ typedef struct {
     struct { uint8_t fi, si, cnt, act, vol, pan, mute; } prl[TXP_PR_MAX][4];   /* a preset's four lanes (fi 0xFF: empty;
                                           * cnt HOW MANY 0 .. 6, act HOW ACTIVE 0 .. 8) */
     /* the modulation matrix's TARGET list (mod.c mod_tgt_*), for the window's links: target T (1 .. nmt - 1) is on
-     * lane mt_lane[T] (0 .. 3), on ALL LANES (4) or a global (5); 0xFF: none (T 0, a retired one); mt_id[T][k] the host
+     * lane mt_lane[T] (0 .. 3; lanes 5 .. 16: 6 .. 17, the lane's index + 2), on ALL LANES (4) or a global (5); 0xFF:
+     * none (T 0, a retired one); mt_id[T][k] the host
      * parameter it is on lane k (a global: the same id on every k; 0xFFFF none); mt_learn[T]: the target the app's own
      * mod learn picks for that parameter (mod_tgt_of: not an older entry kept for the scenes) */
-    uint8_t nmt;
+    uint16_t nmt;
     uint8_t mt_lane[TXP_MT_MAX], mt_learn[TXP_MT_MAX];
     uint16_t mt_id[TXP_MT_MAX][TXP_LANES];
 } txp_catalog_t;

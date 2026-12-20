@@ -12,10 +12,17 @@
  * a scene's routes onto them dropped), the grain delay's
  * and the reverb's amounts, each LFO's RATE and LEVEL, the mix's DRIVE AMOUNT / TONE / MIX, the mix's FILTER HIGH PASS /
  * LOW PASS, the M/S's MID and SIDE (appended; a lane's DRIVE
- * targets of before, still in the list where they were, are the mix's DRIVE now: mod_tgt_drv). Never: a TYPE, FREEZE, SYNC, SHIFT, a
- * sound's PRESET / TYPE (the cards hold none). The routes are rebuilt into the other of two buffers whenever a slot, a
- * base value or a lane's sound changes and the interrupt takes the new one at its next block; a target that loses
- * its last route gets its base value back. HOW MANY is changed through the lane model (scape.c), at most every 250 ms
+ * targets of before, still in the list where they were, are the mix's DRIVE now: mod_tgt_drv); then, appended again
+ * (MT_CP0 ..): the COMPRESSOR's THR ATTACK REL RATIO MAKEUP, the GRAIN delay's MOD RATE, the FILTER's RESONANCE, the
+ * M/S's WIDTH, OUTPUT's BINAURAL AMOUNT, each LFO's PHASE WIDTH JITTER FADE, each ENV's ATTACK DECAY RELEASE SUSTAIN
+ * CURVE VARY, each FOLLOW's ATTACK RELEASE GAIN (MK_SRCP: the interrupt runs the source with the value for the block,
+ * its own value kept), and lanes 5 .. 16 each on its own (MT_LX0: LEVEL PAN HOW MANY HOW ACTIVE and the 8 cards; a
+ * build with 4 lanes skips them as the retired ones). Every value moves on its own scale, whose law is already the
+ * parameter's (the times exponential, the filter's edges log). Never: a TYPE, FREEZE, SYNC, SHIFT, a
+ * sound's PRESET / TYPE (the cards hold none), COMP on / off, SLOPE, INTERVALS, MONO, OUTPUT, HEAD SIZE, an LFO's SHAPE
+ * SYNC MODE RESTART, a TRIGGER, LOOP, INPUT, the matrix's own DEPTH and SPREAD (the routes themselves). The routes
+ * are rebuilt into the other of two buffers whenever a slot, a base value or a lane's sound changes and the interrupt
+ * takes the new one at its next block; a target that loses its last route gets its base value back. HOW MANY is changed through the lane model (scape.c), at most every 250 ms
  * and with most of a step of hysteresis; HOW ACTIVE is the generator's ACTIVITY (or the source's own, Notes off).
  *
  * Sources: LFO 1..8 (bipolar), VELOCITY (the last note), MOD WHEEL (CC 1), AFTERTOUCH, CC (MOD CC, learnable on the
@@ -46,7 +53,10 @@ enum { MS_NONE, MS_LFO1, MS_VEL = 9, MS_MODW, MS_AT, MS_CC, MS_ACTIVE, MS_RANDOM
        MS_N = MS_FOL1 + TX_FOL_N };   /* (append only: a scene stores the number) */
 enum { ME_VEL, ME_MODW, ME_AT, ME_CC, ME_ACT1, ME_RANDOM = ME_ACT1 + SC_N, ME_CONST, ME_ENV1, ME_FOL1 = ME_ENV1 + TX_ENV_N,
        ME_N = ME_FOL1 + TX_FOL_N };   /* mod_ext[] */
-enum { MK_ENG, MK_HOST, MK_PAN, MK_FX, MK_ACT, MK_COUNT, MK_LRATE, MK_LLEVEL, MK_GRV };   /* (MK_GRV: GROOVE AMOUNT) */
+enum { MK_ENG, MK_HOST, MK_PAN, MK_FX, MK_ACT, MK_COUNT, MK_LRATE, MK_LLEVEL, MK_GRV, MK_SRCP };   /* (MK_GRV: GROOVE
+                                                 * AMOUNT; MK_SRCP: an LFO's, ENV's or FOLLOW's parameter, lane the
+                                                 * source MSP_*, pid its parameter) */
+enum { MSP_LFO0, MSP_ENV0 = TX_LFO_N, MSP_FOL0 = MSP_ENV0 + TX_ENV_N, MSP_N = MSP_FOL0 + TX_FOL_N };
 #define MT_LANE_N 19u                           /* a lane's targets */
 #define MT_GRAIN0 (1u + 5u * MT_LANE_N)         /* 96 */
 #define MT_REV0 (MT_GRAIN0 + 11u)               /* 107 */
@@ -56,7 +66,23 @@ enum { MK_ENG, MK_HOST, MK_PAN, MK_FX, MK_ACT, MK_COUNT, MK_LRATE, MK_LLEVEL, MK
 #define MT_GMOD (MT_MF0 + 2u)                   /* 136: the GRAIN delay's MOD */
 #define MT_GRV (MT_GMOD + 1u)                   /* 137: GROOVE AMOUNT (groove.c) */
 #define MT_MS0 (MT_GRV + 1u)                    /* 138: the M/S's MID, SIDE */
-#define MT_N (MT_MS0 + 2u)                      /* 140: TARGET 0 (none) .. 139 */
+#define MT_CP0 (MT_MS0 + 2u)                    /* 140: the COMPRESSOR's THR ATTACK REL RATIO MAKEUP (appended) */
+#define MT_GMR (MT_CP0 + 5u)                    /* 145: the GRAIN delay's MOD RATE */
+#define MT_MFR (MT_GMR + 1u)                    /* 146: the mix's FILTER RESONANCE */
+#define MT_MSW (MT_MFR + 1u)                    /* 147: the M/S's WIDTH */
+#define MT_BIN (MT_MSW + 1u)                    /* 148: OUTPUT's BINAURAL AMOUNT */
+#define MT_LFX0 (MT_BIN + 1u)                   /* 149: LFO n's PHASE WIDTH JITTER FADE (4 each) */
+#define MT_ENV0 (MT_LFX0 + 4u * TX_LFO_N)       /* 181: ENV n's ATTACK DECAY RELEASE SUSTAIN CURVE VARY (6 each) */
+#define MT_FOL0 (MT_ENV0 + 6u * TX_ENV_N)       /* 193: FOLLOW n's ATTACK RELEASE GAIN (3 each) */
+#define MT_LX0 (MT_FOL0 + 3u * TX_FOL_N)        /* 199: lanes 5 .. 16, MT_LX_N each (LEVEL PAN HOW MANY HOW ACTIVE, the
+                                                 * cards 1 .. 8) */
+#define MT_LX_N 12u
+#define MT_N (MT_LX0 + 12u * MT_LX_N)           /* 343: TARGET 0 (none) .. 342 */
+#define MT_N7 140u                              /* the list a 7-bit NRPN's TARGET spans (params.c p_scale7): the one of
+                                                 * before the appended, so a controller's values pick what they did */
+typedef char mt_n_fixed[MT_N == 343u && MT_LX0 == 199u && MT_N7 == MT_CP0 && MT_N7 == 140u ? 1 : -1];   /* (a scene
+                                                 * stores the number: append only) */
+#define MV_FOL0 32u                             /* scope 6 (P_ENV): FOLLOW n at 32 + n x 16 + its param */
 #define MT_LDRV 12u                             /* a lane's targets 12 .. 14: its DRIVE once, the mix's now */
 static const uint8_t MT_GRAIN[11] = {TX_GD_MIX, TX_GD_TIME, TX_GD_FEEDBACK, TX_GD_GRAINS, TX_GD_SIZE, TX_GD_SPRAY,
                                      TX_GD_PITCH, TX_GD_REVERSE, TX_GD_SPREAD, TX_GD_TONE, TX_GD_GRAIN};
@@ -68,7 +94,7 @@ static tx_env_t mod_env[TX_ENV_N];
 static tx_fol_t mod_fol[TX_FOL_N];
 static int32_t m_lprev[TX_LFO_N];               /* (the LFOs' last values: an envelope's LFO n trigger) */
 static uint8_t m_held[SC_N];                    /* notes held per lane (the envelopes' sustain) */
-static struct { uint8_t src, tgt, depth, spread; } mslot[MOD_NS];   /* depth 0 .. 200: -100 .. +100 % */
+static struct { uint8_t src; uint16_t tgt; uint8_t depth, spread; } mslot[MOD_NS];   /* depth 0 .. 200: -100 .. +100 % */
 static uint8_t mod_cc = 2;                      /* MOD CC (the CC source's number; 2: breath) */
 static volatile int16_t mod_ext[ME_N];
 
@@ -91,6 +117,7 @@ static TX_RTD volatile int32_t m_fq8[MOD_NT];          /* (HOW MANY: the final i
 static TX_RTD int32_t m_sum[MOD_NT];
 static uint32_t m_seen, m_rot, m_ref;
 static uint8_t m_lrate[TX_LFO_N], m_llev[TX_LFO_N], m_lmod;   /* the LFOs' RATE / LEVEL as modulated (m_lmod: by LFO) */
+static uint8_t m_spv[MSP_N][8], m_spm[MSP_N];   /* the sources' other parameters as modulated (m_spm: bit p, param p) */
 static uint32_t m_trig, m_rng = 0x2545F491u;
 static volatile uint32_t mpos, mblk_n, mblk_ms;   /* the song position (1/96 quarter, Q8); the last block's count, ms */
 static uint32_t mpos_frac;
@@ -117,6 +144,14 @@ static void mod_key_off_isr(uint32_t k)        /* a note off (lanes.c) */
     if (m_held[MOD_LK(k)]) m_held[MOD_LK(k)]--;
 }
 static void mod_lane_reset_isr(uint32_t k) { m_held[MOD_LK(k)] = 0; }   /* the lane's engine changed: its notes gone */
+/* a source's modulated parameters into its p[] for its block, and back again (the same call twice: p keeps its own,
+ * the value the panel shows and a scene keeps) */
+static void mod_sp_swap(uint8_t *p, uint32_t s)
+{
+    uint32_t m = m_spm[s], j;
+    for (j = 0; m; j++, m >>= 1)
+        if (m & 1u) { uint8_t t = p[j]; p[j] = m_spv[s][j]; m_spv[s][j] = t; }
+}
 /* the envelopes and the followers, a block: their triggers and inputs (lanes.c's last block: ln.lpk, ln.lev) */
 static void mod_env_block(uint32_t trig, uint32_t start)
 {
@@ -130,7 +165,9 @@ static void mod_env_block(uint32_t trig, uint32_t start)
         else if (t < TX_ET_EV1 + 4u) tg = ln.lev[t - TX_ET_EV1] != 0;
         else if (t >= TX_ET_LFO1 && t < TX_ET_LFO1 + TX_LFO_N) tg = m_lprev[t - TX_ET_LFO1] < 0 && mod_lfo[t - TX_ET_LFO1].out >= 0;
         else if (t == TX_ET_START) tg = start;
+        mod_sp_swap(e->p, MSP_ENV0 + i);
         tx_env_block(e, tg, gate);
+        mod_sp_swap(e->p, MSP_ENV0 + i);
         mod_ext[ME_ENV1 + i] = (int16_t)e->out;
     }
     for (i = 0; i < TX_LFO_N; i++) m_lprev[i] = mod_lfo[i].out;
@@ -143,7 +180,9 @@ static void mod_env_block(uint32_t trig, uint32_t start)
         else if (in == TX_FI_MIX) x = tx_fol_level_q15((uint32_t)(ln.mix.raw_peak > 0 ? ln.mix.raw_peak : 0));
         else x = ln.fx.gd.act >= 16u ? 32767 : (int32_t)(ln.fx.gd.act * 32767u / 16u);   /* (16 grains: full scale, as
                                                          * before 30: the same follower up to 16) */
+        mod_sp_swap(f->p, MSP_FOL0 + i);
         tx_fol_block(f, x);
+        mod_sp_swap(f->p, MSP_FOL0 + i);
         mod_ext[ME_FOL1 + i] = (int16_t)f->out;
     }
 }
@@ -156,7 +195,11 @@ static void mod_apply(const mt_t *t, uint32_t v)
         ev.kind = t->kind == MK_ENG ? LN_EV_PARAM : LN_EV_HOST;
         ev.a = t->pid; ev.b = (uint8_t)(t->inv ? t->hi - v : v);
     } else if (t->kind == MK_PAN) { ev.kind = LN_EV_PAN; ev.a = (uint8_t)v; }
-    else if (t->kind == MK_FX) { ev.kind = LN_EV_FX; ev.a = t->grp; ev.b = t->pid; ev.c = (uint8_t)v; }
+    else if (t->kind == MK_FX) {
+        if (t->grp == LN_FX_PHONES && !v && t->base) v = 1u;   /* (BINAURAL AMOUNT: never through 0, the speakers' path,
+                                                 * while its own value is the binaural pan) */
+        ev.kind = LN_EV_FX; ev.a = t->grp; ev.b = t->pid; ev.c = (uint8_t)v;
+    }
     else if (t->kind == MK_ACT) {
         if (k >= LN_N || !ln.mix.e[k]) return;
         if (ln.gen_on[k]) { ev.kind = LN_EV_GEN_PARAM; ev.a = TX_GEN_ACTIVITY; ev.b = (uint8_t)v; }
@@ -183,12 +226,18 @@ static void mod_block(void)
     for (i = 0; i < TX_LFO_N; i++) {            /* the LFOs: their triggers, then a block */
         tx_lfo_t *l = &mod_lfo[i];
         uint32_t m = l->p[TX_LP_MODE];
+        mod_sp_swap(l->p, MSP_LFO0 + i);
         if ((trig && (m == TX_LM_KEY || m == TX_LM_ONESHOT)) || (m >= TX_LM_LANE1 && m <= TX_LM_LANE4 && trig >> (m - TX_LM_LANE1) & 1u) ||
             (start && l->p[TX_LP_RESTART])) tx_lfo_restart(l);
         tx_lfo_block(l, m_lmod >> i & 1u ? m_lrate[i] : l->p[TX_LP_RATE], m_lmod >> (i + 8u) & 1u ? m_llev[i] : l->p[TX_LP_LEVEL], mpos);
+        mod_sp_swap(l->p, MSP_LFO0 + i);
     }
     mod_env_block(trig, start);
-    if (mgen != m_seen) { m_seen = mgen; for (t = 0; t < MOD_NT; t++) m_last[t] = -1; m_lmod = 0; gr_amt_on = 0; }
+    if (mgen != m_seen) {
+        m_seen = mgen; for (t = 0; t < MOD_NT; t++) m_last[t] = -1;
+        m_lmod = 0; gr_amt_on = 0;
+        for (t = 0; t < MSP_N; t++) m_spm[t] = 0;
+    }
     if (!b->nt) return;
     for (t = 0; t < b->nt; t++) m_sum[t] = 0;
     tx_mod_sum(b->r, b->nr, mod_lfo, (const int16_t *)mod_ext, m_sum);
@@ -203,6 +252,7 @@ static void mod_block(void)
         if (d->kind == MK_LRATE) { m_lrate[d->lane] = (uint8_t)v; m_lmod |= 1u << d->lane; }
         else if (d->kind == MK_LLEVEL) { m_llev[d->lane] = (uint8_t)v; m_lmod |= 1u << (d->lane + 8u); }
         else if (d->kind == MK_GRV) { gr_amt_mod = (uint8_t)v; gr_amt_on = 1; }   /* (groove.c reads it this block) */
+        else if (d->kind == MK_SRCP) { m_spv[d->lane][d->pid & 7u] = (uint8_t)v; m_spm[d->lane] |= (uint8_t)(1u << (d->pid & 7u)); }
     }
     for (i = 0; i < b->nt && sent < MOD_SENDS; i++) {   /* the changed ones, in rotation */
         t = (m_rot + i) % b->nt;
@@ -224,17 +274,50 @@ static uint32_t mod_tgt_drv(uint32_t T)         /* the mix's DRIVE parameter T i
         return (T - 1u) % MT_LANE_N - MT_LDRV;   /* (TX_DR_AMOUNT TONE MIX: 0 1 2) */
     return TX_DR_NP;
 }
-static int mod_tgt_retired(uint32_t T)          /* a lane's FILTER FREQ / RESO / LFO / RATE (15 .. 18): retired, dropped */
+/* a lane's FILTER FREQ / RESO / LFO / RATE (15 .. 18): retired, dropped; so is a lane this build has not (lanes 5 .. 16
+ * on the FM-1): skipped when turned, a scene's route onto it dropped */
+static int mod_tgt_retired(uint32_t T)
 {
+    if (T >= MT_LX0 && T < MT_N) return 4u + (T - MT_LX0) / MT_LX_N >= SC_N;
     return T && T < MT_GRAIN0 && (T - 1u) % MT_LANE_N >= 15u;
 }
-static uint32_t mod_tgt_lanes(uint32_t T)       /* 0..3, 4 ALL, 5 none (a global) */
+static uint32_t mod_tgt_lanes(uint32_t T)       /* 0..3, 4 ALL, 5 none (a global), 6 .. 17 lane 5 .. 16 (its index + 2) */
 {
+    if (T >= MT_LX0 && T < MT_N) return 6u + (T - MT_LX0) / MT_LX_N;
     return T && T < MT_GRAIN0 && mod_tgt_drv(T) == TX_DR_NP ? (T - 1u) / MT_LANE_N : 5u;
+}
+static int mod_tgt_one(uint32_t T)              /* the one lane T is on (0 .. 15), -1: ALL LANES or a global */
+{
+    uint32_t l = mod_tgt_lanes(T);
+    return l < 4u ? (int)l : l >= 6u ? (int)l - 2 : -1;
+}
+static uint32_t mod_tgt_k(uint32_t T)           /* the lane to read T's param id on: its own, else lane 1 */
+{
+    int k = mod_tgt_one(T);
+    return k < 0 ? 0u : (uint32_t)k;
+}
+static uint32_t mod_tgt_pid_x(uint32_t T)       /* the appended ones (MT_CP0 ..): the param id */
+{
+    uint32_t n, j;
+    if (T >= MT_LX0) {                          /* lane 5 .. 16's own */
+        static const uint8_t J[4] = {PL_LEVEL, PL_PAN, PL_COUNT, PL_ACTIVE};
+        n = 4u + (T - MT_LX0) / MT_LX_N; j = (T - MT_LX0) % MT_LX_N;
+        if (n >= SC_N) return NOID_P;
+        return PID(P_LS(n), j < 4u ? J[j] : PL_CARD0 + j - 4u);
+    }
+    if (T >= MT_FOL0) { n = (T - MT_FOL0) / 3u; j = (T - MT_FOL0) % 3u; return PID(P_ENV, MV_FOL0 + n * 16u + TX_FP_ATTACK + j); }
+    if (T >= MT_ENV0) { n = (T - MT_ENV0) / 6u; j = (T - MT_ENV0) % 6u; return PID(P_ENV, n * 16u + TX_EP_ATTACK + j); }
+    if (T >= MT_LFX0) { n = (T - MT_LFX0) / 4u; j = (T - MT_LFX0) % 4u; return PID(P_LFO, n * 16u + TX_LP_PHASE + j); }
+    if (T == MT_BIN) return PID(P_GLOBAL, PG_BINAMT);
+    if (T == MT_MSW) return PID(P_GLOBAL, PG_MS0 + TX_MS_WIDTH);
+    if (T == MT_MFR) return PID(P_GLOBAL, PG_MF0 + TX_MF_RESO);
+    if (T == MT_GMR) return PID(P_GLOBAL, PG_GD(TX_GD_MODRATE));
+    return PID(P_GLOBAL, PG_COMP0 + TX_CP_THR + (T - MT_CP0));   /* (THR ATTACK REL RATIO MAKEUP) */
 }
 static uint32_t mod_tgt_pid(uint32_t T, uint32_t k)   /* the param id it is on lane k */
 {
     if (!T || T >= MT_N || mod_tgt_retired(T)) return NOID_P;
+    if (T >= MT_CP0) return mod_tgt_pid_x(T);
     if (mod_tgt_drv(T) < TX_DR_NP) return PID(P_GLOBAL, PG_DRIVE0 + mod_tgt_drv(T));
     if (T == MT_GMOD) return PID(P_GLOBAL, PG_GD(TX_GD_MOD));
     if (T == MT_GRV) return PID(P_GLOBAL, PG_GRV0);
@@ -253,9 +336,30 @@ static uint32_t mod_tgt_pid(uint32_t T, uint32_t k)   /* the param id it is on l
 /* "L2 SIZE", "ALL LEVEL", "GRAIN MIX", "REV DECAY", "LFO3 RATE", "DRV AMOUNT" */
 static void mod_tgt_text(uint32_t T, char *s)
 {
-    uint32_t sc_ = mod_tgt_lanes(T), k = sc_ < 4u ? sc_ : sc.sel;
+    uint32_t sc_ = mod_tgt_lanes(T), k = mod_tgt_one(T) >= 0 ? (uint32_t)mod_tgt_one(T) : sc.sel;
     s[0] = 0;
     if (!T || T >= MT_N || mod_tgt_retired(T)) { p_strcpy(s, "NONE", 5); return; }
+    if (T >= MT_CP0 && T < MT_LX0) {            /* the appended globals: "COMP THR", "LFO3 PHASE", "FOL1 GAIN" */
+        uint32_t id = mod_tgt_pid_x(T);
+        char n[2] = {0, 0};
+        if (T == MT_BIN) { p_strcpy(s, "BINAURAL AMT", 23); return; }
+        if (T >= MT_FOL0) { n[0] = (char)('1' + (T - MT_FOL0) / 3u); p_strcpy(s, "FOL", 3); p_cat(s, n, 23); p_cat(s, " ", 23); }
+        else if (T >= MT_ENV0) { n[0] = (char)('1' + (T - MT_ENV0) / 6u); p_strcpy(s, "ENV", 3); p_cat(s, n, 23); p_cat(s, " ", 23); }
+        else if (T >= MT_LFX0) { n[0] = (char)('1' + (T - MT_LFX0) / 4u); p_strcpy(s, "LFO", 3); p_cat(s, n, 23); p_cat(s, " ", 23); }
+        else p_strcpy(s, T == MT_MSW ? "M/S " : T == MT_MFR ? "FLT " : T == MT_GMR ? "GRAIN " : "COMP ", 6);
+        p_cat(s, P_MODS(P_SCOPE(id)) ? mod_lab(id) : p_lab(id), 23);
+        return;
+    }
+    if (T >= MT_LX0) {                          /* lane 5 .. 16's own: "L12 LEVEL", "L5 DIST" */
+        uint32_t j = (T - MT_LX0) % MT_LX_N;
+        char n[4] = {0, 0, 0, 0};
+        s[0] = 'L'; s[1] = 0;
+        if (k >= 9u) { n[0] = '1'; n[1] = (char)('0' + k - 9u); } else n[0] = (char)('1' + k);
+        p_cat(s, n, 23); p_cat(s, " ", 23);
+        if (j >= 4u && !p_valid(mod_tgt_pid(T, k))) { char c[3] = {'C', (char)('1' + j - 4u), 0}; p_cat(s, c, 23); return; }
+        p_cat(s, p_lab(mod_tgt_pid(T, k)), 23);
+        return;
+    }
     if (mod_tgt_drv(T) < TX_DR_NP) { p_strcpy(s, "DRV ", 4); p_cat(s, p_lab(mod_tgt_pid(T, 0)), 23); return; }
     if (T == MT_GMOD) { p_strcpy(s, "GRAIN ", 6); p_cat(s, p_lab(mod_tgt_pid(T, 0)), 23); return; }
     if (T == MT_GRV) { p_strcpy(s, "GROOVE AMOUNT", 23); return; }
@@ -278,7 +382,8 @@ static uint32_t mod_tgt_of(uint32_t id)
     uint32_t T, k = P_IS_LANE(P_SCOPE(id)) ? P_LANE_OF(P_SCOPE(id)) : 0u;
     for (T = 1; T < MT_N; T++) {
         uint32_t l = mod_tgt_lanes(T);
-        if (l == 4u || (l < 4u && l != k)) continue;   /* (a lane's target: that lane's, not lane 1's) */
+        if (l == 4u || (mod_tgt_one(T) >= 0 && (uint32_t)mod_tgt_one(T) != k)) continue;   /* (a lane's target: that
+                                                 * lane's, not lane 1's) */
         if (T < MT_GRAIN0 && mod_tgt_drv(T) < TX_DR_NP) continue;   /* (the old lane DRIVE's: the appended ones) */
         if (mod_tgt_pid(T, k) == id) return T;
     }
@@ -288,10 +393,36 @@ static uint32_t mod_tgt_of(uint32_t id)
 /* ---- the routes (main loop) */
 static uint8_t m_cbase[SC_N], m_cb_ok[SC_N], m_capplied[SC_N];   /* HOW MANY: the user's value, the one set by mod */
 static uint32_t m_ct[SC_N];
+static int mod_concrete_x(uint32_t T, uint32_t id, mt_t *o)   /* an appended global (MT_CP0 .. MT_LX0 - 1) */
+{
+    uint32_t i = P_IDX(id);
+    o->lane = 0;
+    if (T >= MT_LFX0) {                         /* an LFO's, ENV's or FOLLOW's parameter: the interrupt runs it so */
+        uint32_t n, j;
+        const uint8_t *p;
+        if (T >= MT_FOL0) { n = (T - MT_FOL0) / 3u; j = TX_FP_ATTACK + (T - MT_FOL0) % 3u; o->lane = (uint8_t)(MSP_FOL0 + n); p = mod_fol[n].p; o->hi = (uint8_t)tx_fol_params[j].max; }
+        else if (T >= MT_ENV0) { n = (T - MT_ENV0) / 6u; j = TX_EP_ATTACK + (T - MT_ENV0) % 6u; o->lane = (uint8_t)(MSP_ENV0 + n); p = mod_env[n].p; o->hi = (uint8_t)tx_env_params[j].max; }
+        else { n = (T - MT_LFX0) / 4u; j = TX_LP_PHASE + (T - MT_LFX0) % 4u; o->lane = (uint8_t)(MSP_LFO0 + n); p = mod_lfo[n].p; o->hi = (uint8_t)tx_lfo_params[j].max; }
+        o->kind = MK_SRCP; o->pid = (uint8_t)j; o->base = p[j];
+        return 1;
+    }
+    o->kind = MK_FX;
+    if (T == MT_BIN) { o->grp = LN_FX_PHONES; o->pid = 1; o->hi = 100; o->base = p_binamt; return 1; }   /* (lanes.c: b 1) */
+    o->hi = (uint8_t)p_hi(id); o->base = (int16_t)pv_glob[i];
+    if (T == MT_MSW) { o->grp = LN_FX_MS; o->pid = (uint8_t)(i - PG_MS0); }
+    else if (T == MT_MFR) { o->grp = LN_FX_DRIVE; o->pid = (uint8_t)(TX_FX_MF_ID + i - PG_MF0); }   /* (the mix's first
+                                                 * stage: the DRIVE, then the FILTER) */
+    else if (T == MT_GMR) { o->grp = LN_FX_GRAIN; o->pid = (uint8_t)PG_GDE(i); }
+    else { o->grp = LN_FX_COMP; o->pid = (uint8_t)(i - PG_COMP0); }
+    return 1;
+}
 static int mod_concrete(uint32_t T, uint32_t k, mt_t *o)   /* target T on lane k: 1 if it can be set now */
 {
     uint32_t id = mod_tgt_pid(T, k), i = P_IDX(id);
     o->id = (uint16_t)id; o->lane = (uint8_t)k; o->inv = 0; o->eng = 0; o->grp = 0; o->pid = 0; o->snd = -1; o->fam = 0;
+    if (id == NOID_P) return 0;
+    if (T >= MT_CP0 && T < MT_LX0) return mod_concrete_x(T, id, o);
+    if (T >= MT_LX0) goto lane;                 /* (lane 5 .. 16's own: k is that lane, mod_routes) */
     if (mod_tgt_drv(T) < TX_DR_NP) {            /* the mix's DRIVE */
         o->kind = MK_FX; o->lane = 0; o->grp = LN_FX_DRIVE; o->pid = (uint8_t)mod_tgt_drv(T);
         o->hi = (uint8_t)p_hi(id); o->base = (int16_t)pv_glob[i];
@@ -329,6 +460,7 @@ static int mod_concrete(uint32_t T, uint32_t k, mt_t *o)   /* target T on lane k
         o->hi = (uint8_t)p_hi(id); o->base = (int16_t)pv_glob[i];
         return 1;
     }
+lane:
     if (k >= SC_N || sc.snd[k] < 0 || !sc.eng[k]) return 0;
     if (i == PL_LEVEL) { o->kind = MK_ENG; o->pid = TX_PID_LEVEL; o->hi = 127; o->base = (int16_t)sc_vol_of(k); return 1; }
     if (i == PL_PAN) { o->kind = MK_PAN; o->hi = 127; o->base = sc.pan[k]; return 1; }
@@ -395,7 +527,7 @@ static void mod_routes(void)
     for (s = 0; s < MOD_NS; s++) {
         uint32_t src = mslot[s].src, T = mslot[s].tgt, ln_ = mod_tgt_lanes(T), k0, k1;
         if (!src || src >= MS_N || !T || T >= MT_N || mslot[s].depth == 100u) continue;
-        k0 = ln_ < 4u ? ln_ : 0u; k1 = ln_ < 4u ? ln_ : ln_ == 4u ? SC_N - 1u : 0u;
+        k0 = mod_tgt_k(T); k1 = mod_tgt_one(T) >= 0 ? k0 : ln_ == 4u ? SC_N - 1u : 0u;
         for (k = k0; k <= k1; k++) {
             mt_t c;
             tx_mod_rt_t *r;
@@ -407,7 +539,7 @@ static void mod_routes(void)
             r->t = (uint8_t)t; r->hi = c.hi;
             r->lag = (uint8_t)(ln_ == 4u ? k * mslot[s].spread * 64u / 127u : 0u);   /* (8 ring steps = 90 degrees) */
             if (src <= TX_LFO_N) r->src = (uint8_t)(src - MS_LFO1);
-            else if (src == MS_ACTIVE) r->src = (uint8_t)(TX_LFO_N + ME_ACT1 + (ln_ < 5u ? k : sc.sel));
+            else if (src == MS_ACTIVE) r->src = (uint8_t)(TX_LFO_N + ME_ACT1 + (ln_ != 5u ? k : sc.sel));
             else if (src >= MS_ENV1) r->src = (uint8_t)(TX_LFO_N + ME_ENV1 + (src - MS_ENV1));   /* (ENV, FOLLOW) */
             else r->src = (uint8_t)(TX_LFO_N + (src == MS_VEL ? ME_VEL : src == MS_MODW ? ME_MODW : src == MS_AT ? ME_AT :
                                                  src == MS_CC ? ME_CC : src == MS_RANDOM ? ME_RANDOM : ME_CONST));
@@ -522,8 +654,8 @@ static const char *const N_ETRIG[TX_ET_N] = {"KEY", "LANE 1", "LANE 2", "LANE 3"
     "EVENTS 3", "EVENTS 4", "RANDOM", "LFO 1", "LFO 2", "LFO 3", "LFO 4", "LFO 5", "LFO 6", "LFO 7", "LFO 8", "START"};
 static const char *const N_FIN[TX_FI_N] = {"LEVEL 1", "LEVEL 2", "LEVEL 3", "LEVEL 4", "RATE 1", "RATE 2", "RATE 3",
                                            "RATE 4", "MIX", "GRAIN"};
-/* scope 6 (P_ENV): ENV n (0..1) at n x 16 + its param (tx_env_params order); FOLLOW n at 32 + n x 16 + its param */
-#define MV_FOL0 32u
+/* scope 6 (P_ENV): ENV n (0..1) at n x 16 + its param (tx_env_params order); FOLLOW n at 32 + n x 16 + its param
+ * (MV_FOL0: above, the targets' list reads it) */
 static int mod_is_env(uint32_t i) { return i < MV_FOL0 && i / 16u < TX_ENV_N && i % 16u < TX_EP_N; }
 static int mod_is_fol(uint32_t i) { return i >= MV_FOL0 && (i - MV_FOL0) / 16u < TX_FOL_N && (i - MV_FOL0) % 16u < TX_FP_N; }
 enum { ML_NOW = TX_LP_N, ML_ROUTES, ML_N };
@@ -549,7 +681,7 @@ static const char *mod_lab(uint32_t id)
 }
 static int32_t mod_hi(uint32_t id)
 {
-    static const uint8_t Q[MQ_N] = {MS_N - 1u, MT_N - 1u, 200, 127};
+    static const uint16_t Q[MQ_N] = {MS_N - 1u, MT_N - 1u, 200, 127};
     uint32_t i = P_IDX(id);
     if (P_SCOPE(id) == P_ENV) return mod_is_env(i) ? tx_env_params[i % 16u].max : mod_is_fol(i) ? tx_fol_params[(i - MV_FOL0) % 16u].max : 0;
     if (P_SCOPE(id) == P_LFO) return i % 16u < TX_LP_N ? tx_lfo_params[i % 16u].max : 0;
@@ -593,8 +725,11 @@ static void mod_set(uint32_t id, int32_t v)
     case MQ_SRC: mslot[i / MQ_N].src = (uint8_t)v; break;
     case MQ_TGT: {                              /* (past a retired target, the way it was turned; none there: as it was) */
         int32_t o = mslot[i / MQ_N].tgt, st = v > o ? 1 : -1;
-        while (v > 0 && v < (int32_t)MT_N && mod_tgt_retired((uint32_t)v)) v += st;
-        if (v >= 0 && v < (int32_t)MT_N) mslot[i / MQ_N].tgt = (uint8_t)v;
+        int32_t w = v;
+        while (w > 0 && w < (int32_t)MT_N && mod_tgt_retired((uint32_t)w)) w += st;
+        if (w >= (int32_t)MT_N) { w = v; while (w > 0 && mod_tgt_retired((uint32_t)w)) w--; }   /* (past the last there
+                                                 * is, lanes 5 .. 16 on the FM-1: that last one) */
+        if (w >= 0 && w < (int32_t)MT_N) mslot[i / MQ_N].tgt = (uint16_t)w;
         break;
     }
     case MQ_DEPTH: mslot[i / MQ_N].depth = (uint8_t)v; break;
@@ -684,7 +819,7 @@ static int mod_learn(uint32_t src, uint32_t id, int32_t d)   /* src: an MS_ sour
     if (s == MOD_NS) {
         for (s = 0; s < MOD_NS && mslot[s].src && mslot[s].tgt; s++) {}
         if (s == MOD_NS) return -2;
-        mslot[s].src = (uint8_t)src; mslot[s].tgt = (uint8_t)T; mslot[s].depth = 100; mslot[s].spread = 0;
+        mslot[s].src = (uint8_t)src; mslot[s].tgt = (uint16_t)T; mslot[s].depth = 100; mslot[s].spread = 0;
     }
     dp = (int32_t)mslot[s].depth + d;
     mslot[s].depth = (uint8_t)(dp < 0 ? 0 : dp > 200 ? 200 : dp);

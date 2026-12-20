@@ -227,15 +227,15 @@ tag per link under it); a choice as its value between < > steppers (`TXG_W_STEP`
 
 **The movement** (links between sources and controls) uses the app's own matrix, nothing new: its 16 slots (SOURCE,
 TARGET, DEPTH 0 .. 200 with 100 none, SPREAD; host ids `7 << 8 | slot x 4 + q`) and its one target list. The bridge's
-catalog carries the target list (`txp_catalog_t` `nmt`, `mt_lane`: a lane 0 .. 3, 4 ALL LANES, 5 global; `mt_id`: the
+catalog carries the target list (`txp_catalog_t` `nmt`, `mt_lane`: a lane 0 .. 3, 4 ALL LANES, 5 global, 6 .. 17 lanes
+5 .. 16 (each its own, appended); `mt_id`: the
 host parameter a target moves on each lane; `mt_learn`: not a legacy entry; filled by `slot_bridge.h` `sb_catalog`
 from `mod.c`), and the snapshot the envelopes' and followers' values (`txp_ui_snap_t` `envf`). A control's target is
 the one the app's own MOD learn would pick; a link is a slot with a source, a target and a depth. The window's 12
 sources are LFO 1 .. 8, ENV 1 .. 2 and FOLLOW 1 .. 2, each with a tile (`src_tile_draw`: its name and kind, **MAP**, its live
 trace, `moves N controls` / `not connected`). A click on a tile or its MAP (`map_button`, `TXG_W_GRIP`: the label measured, red while armed) enters the source's **mode** (`g->msrc`): a red bar
 under the top bar (`draw_mbar`: CLEAR <SOURCE>, DONE; the content moves down by `MB_H`, `g->ct`), the controls the
-source can move outlined, the others dimmed and refused (`mode_marks`, `TXG_W_NOMOVE`; a choice, a lane past the
-fourth, which the matrix reaches only as ALL LANES), and a drag on a control sets the source's amount instead of the
+source can move outlined, the others dimmed and refused (`mode_marks`, `TXG_W_NOMOVE`; a choice), and a drag on a control sets the source's amount instead of the
 value (`mamt_at`: the reach's end where the pointer is on the control's own track, `wid_t` `t0`, `tw`; the wheel 4 %,
 shift 1 %; a double-click removes; ~0 at release frees the slot; a plain click on a control the source has no link to makes one at +25 %, `g->mv_click`, MAP staying armed). Outside the mode: a control's tags enter their
 source's mode (`TXG_W_TAG`), a tile's MAP dragged onto a control makes a link at +25 % and opens the mode

@@ -406,7 +406,7 @@ static void sb_catalog(txp_catalog_t *o)  /* constant tables only (any thread) *
         o->cat_at[i] = (uint8_t)pr_cat_first(i);
     }
     o->cat_at[o->ncat] = (uint8_t)o->npr;
-    o->nmt = (uint8_t)(MT_N < TXP_MT_MAX ? MT_N : TXP_MT_MAX);   /* the matrix's targets (mod.c's own functions) */
+    o->nmt = (uint16_t)(MT_N < TXP_MT_MAX ? MT_N : TXP_MT_MAX);   /* the matrix's targets (mod.c's own functions) */
     for (i = 0; i < o->nmt; i++) {
         o->mt_lane[i] = !i || mod_tgt_retired(i) ? 0xFFu : (uint8_t)mod_tgt_lanes(i);
         o->mt_learn[i] = (uint8_t)!(i < MT_GRAIN0 && mod_tgt_drv(i) < TX_DR_NP);
@@ -473,6 +473,13 @@ static void sb_ui(txp_ui_snap_t *u)       /* what the window shows (the app's th
     }
     for (i = 0; i < TX_LFO_N && i < TXP_LFO_N; i++)
         if (mod_holds(PID(P_LFO, i * 16u + TX_LP_RATE)) || mod_holds(PID(P_LFO, i * 16u + TX_LP_LEVEL))) u->lfo_mod |= (uint8_t)(1u << i);
+    for (i = 0; i < TXP_LFO_N + 4u; i++) {   /* (every parameter of every source, bit by bit) */
+        uint32_t p, np = i < TX_LFO_N ? TX_LP_N : i < TX_LFO_N + TX_ENV_N ? TX_EP_N : TX_FP_N;
+        uint32_t base = i < TX_LFO_N ? PID(P_LFO, i * 16u) : i < TX_LFO_N + TX_ENV_N ? PID(P_ENV, (i - TX_LFO_N) * 16u)
+                                                                                    : PID(P_ENV, MV_FOL0 + (i - TX_LFO_N - TX_ENV_N) * 16u);
+        u->src_mod[i] = 0;
+        for (p = 0; p < np && p < 16u; p++) if (mod_holds(base + p)) u->src_mod[i] |= (uint16_t)(1u << p);
+    }
     u->edited = scn_edited;
     u->solo = sbx.solo;
     u->scene = scn_cur < SCN_N ? scn_cur : 0xFFu;   /* (a roll of the dice: no scene, its name "RANDOM") */

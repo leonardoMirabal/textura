@@ -399,7 +399,7 @@ The app holds 16 links (its matrix). You connect sources to controls in a **sour
    enters **LFO 1 MODE**: a red bar under the top bar says so, with **CLEAR LFO 1** and **DONE**. The rest of the
    window moves down; the bar never covers a control.
 2. Every control LFO 1 can move gets a thin red outline. One it cannot move is dimmed (a choice such as a TYPE or
-   ON, the MIDI channel, and the lane values of lanes 5 to 16, which the matrix reaches only as ALL LANES).
+   ON, or the MIDI channel).
 3. **Click a control** to link it: LFO 1 moves it by +25 %, its value stays, and MAP stays armed for the next one.
    **Drag a control** to set the amount yourself. You do not change its value: you set how far LFO 1 moves it. The value's handle turns grey,
    and a red reach runs from the value to a red end handle where the pointer is; the control's number shows the
@@ -695,7 +695,8 @@ generic view of the plugin) for automation, and MIDI CCs and NRPNs reach them to
   same instant as the ENGINE change is replaced by the new engine's default (as on the FM-1).
 - **A change the plugin makes itself** (a MIDI CC, a program change, a preset load, a roll of the dice) goes back to
   your DAW as a parameter change.
-- A modulation target names lane 1 to 4 or **ALL LANES**, as on the FM-1. ALL LANES reaches lanes 5 to 16 too.
+- A modulation target names any lane, 1 to 16, or **ALL LANES**. On the FM-1 a scene's target on lanes 5 to 16 is
+  dropped (it has four lanes).
 
 ## 6. MIDI
 

@@ -1358,7 +1358,7 @@ static void draw_footer(void)
         }
         else if (ui_g == G_SOUND) ft_c(22, "OCT - / +: OTHER LANE", FC_DIM);
         else if (ui_g == G_MATRIX) {            /* the slot's target now: a bar */
-            int32_t lv, mid = mslot[ui_slot].src && mslot[ui_slot].tgt ? (int32_t)mod_tgt_pid(mslot[ui_slot].tgt, mod_tgt_lanes(mslot[ui_slot].tgt) < 4u ? mod_tgt_lanes(mslot[ui_slot].tgt) : 0u) : -1;
+            int32_t lv, mid = mslot[ui_slot].src && mslot[ui_slot].tgt ? (int32_t)mod_tgt_pid(mslot[ui_slot].tgt, mod_tgt_k(mslot[ui_slot].tgt)) : -1;
             if (mid >= 0 && ui_live((uint32_t)mid, &lv) && p_hi((uint32_t)mid) > 0) {
                 cv_rect(20, 20, 200, 4, CD_SEGDIM); cv_rect(20, 20, 200 * clampi(lv, 0, p_hi((uint32_t)mid)) / p_hi((uint32_t)mid), 4, mt.edge);
             }
@@ -1493,7 +1493,7 @@ static uint32_t ui_sig_of(uint32_t e)
     if (ui_g == G_LFO || ui_g == G_MATRIX) {
         h = sig_mix(h, ui_lfo); h = sig_mix(h, ui_slot);
         if (e == E_HEADER) { h = sig_mix(h, mod_lfo[ui_lfo].p[TX_LP_SHAPE]); h = sig_mix(h, mslot[ui_slot].src); h = sig_mix(h, mslot[ui_slot].tgt); }
-        if (e == E_FOOTER) { int32_t lv; h = sig_mix(h, mod_cc_learn); if (ui_g == G_MATRIX && mslot[ui_slot].tgt) h = sig_mix(h, mod_live((uint32_t)mod_tgt_pid(mslot[ui_slot].tgt, mod_tgt_lanes(mslot[ui_slot].tgt) < 4u ? mod_tgt_lanes(mslot[ui_slot].tgt) : 0u), &lv) ? (uint32_t)lv : 0xFFFFu); }
+        if (e == E_FOOTER) { int32_t lv; h = sig_mix(h, mod_cc_learn); if (ui_g == G_MATRIX && mslot[ui_slot].tgt) h = sig_mix(h, mod_live((uint32_t)mod_tgt_pid(mslot[ui_slot].tgt, mod_tgt_k(mslot[ui_slot].tgt)), &lv) ? (uint32_t)lv : 0xFFFFu); }
     }
     if (e == E_HEADER) {
         h = sig_mix(h, tempo_bpm10()); h = sig_mix(h, batt_shown()); h = sig_mix(h, sc.fam); h = sig_mix(h, nt.mode); h = sig_mix(h, (uint32_t)nt.oct); h = sig_mix(h, ub.on);

@@ -1,0 +1,505 @@
+# every appended TARGET (mod.c MT_CP0 ..): the COMPRESSOR, the GRAIN delay's MOD RATE, the FILTER's RESONANCE, the M/S's
+# WIDTH, OUTPUT's BINAURAL AMOUNT, each LFO's PHASE WIDTH JITTER FADE, each ENV's and FOLLOW's times and levels. MATRIX
+# slot 1: CONSTANT at +30 % turned through them one by one: each one's value now ("live<id>") is its own ("p<id>", kept)
+# + 30 % of its range, and the chain or the source runs that value ("runok<id>": 1); past the last one on the FM-1 (lanes
+# 5 .. 16's own: not on 4 lanes) the TARGET stays on it. Depth +100 %: the range's end, never past it; the slot freed:
+# every value back. Then LFO 1 (15 Hz) on COMP THR and ENV 1 ATTACK: they move round their own; a user scene keeps
+# a TARGET of the appended ones (ENV 1 ATTACK, 181) and loads it again as saved
+1700 btn 13
+1800 btn 10
+1820 expect state page MATRIX
+1850 turn 2 15
+1870 expect state card0 CONSTANT
+1900 turn 3 140
+1950 turn 4 30
+1970 expect state card2 +30_%
+2020 expect state card1 COMP_THR
+2080 expect state p41b 64
+2080 expect state live41b 102
+2080 expect state runok41b 1
+2100 turn 3 1
+2120 expect state card1 COMP_ATTACK
+2180 expect state p41c 108
+2180 expect state live41c 127
+2180 expect state runok41c 1
+2200 turn 3 1
+2220 expect state card1 COMP_REL
+2280 expect state p41d 59
+2280 expect state live41d 97
+2280 expect state runok41d 1
+2300 turn 3 1
+2320 expect state card1 COMP_RATIO
+2380 expect state p41e 0
+2380 expect state live41e 2
+2380 expect state runok41e 1
+2400 turn 3 1
+2420 expect state card1 COMP_MAKEUP
+2480 expect state p41f 14
+2480 expect state live41f 52
+2480 expect state runok41f 1
+2500 turn 3 1
+2520 expect state card1 GRAIN_MOD_RATE
+2580 expect state p40e 40
+2580 expect state live40e 78
+2580 expect state runok40e 1
+2600 turn 3 1
+2620 expect state card1 FLT_RESONANCE
+2680 expect state p436 0
+2680 expect state live436 38
+2680 expect state runok436 1
+2700 turn 3 1
+2720 expect state card1 M/S_WIDTH
+2780 expect state p462 50
+2780 expect state live462 80
+2780 expect state runok462 1
+2800 turn 3 1
+2820 expect state card1 BINAURAL_AMT
+2880 expect state p42e 100
+2880 expect state live42e 100
+2880 expect state runok42e 1
+2900 turn 3 1
+2920 expect state card1 LFO1_PHASE
+2980 expect state p504 0
+2980 expect state live504 38
+2980 expect state runok504 1
+3000 turn 3 1
+3020 expect state card1 LFO1_WIDTH
+3080 expect state p505 64
+3080 expect state live505 102
+3080 expect state runok505 1
+3100 turn 3 1
+3120 expect state card1 LFO1_JITTER
+3180 expect state p506 38
+3180 expect state live506 76
+3180 expect state runok506 1
+3200 turn 3 1
+3220 expect state card1 LFO1_FADE
+3280 expect state p507 0
+3280 expect state live507 38
+3280 expect state runok507 1
+3300 turn 3 1
+3320 expect state card1 LFO2_PHASE
+3380 expect state p514 0
+3380 expect state live514 38
+3380 expect state runok514 1
+3400 turn 3 1
+3420 expect state card1 LFO2_WIDTH
+3480 expect state p515 64
+3480 expect state live515 102
+3480 expect state runok515 1
+3500 turn 3 1
+3520 expect state card1 LFO2_JITTER
+3580 expect state p516 38
+3580 expect state live516 76
+3580 expect state runok516 1
+3600 turn 3 1
+3620 expect state card1 LFO2_FADE
+3680 expect state p517 0
+3680 expect state live517 38
+3680 expect state runok517 1
+3700 turn 3 1
+3720 expect state card1 LFO3_PHASE
+3780 expect state p524 0
+3780 expect state live524 38
+3780 expect state runok524 1
+3800 turn 3 1
+3820 expect state card1 LFO3_WIDTH
+3880 expect state p525 64
+3880 expect state live525 102
+3880 expect state runok525 1
+3900 turn 3 1
+3920 expect state card1 LFO3_JITTER
+3980 expect state p526 38
+3980 expect state live526 76
+3980 expect state runok526 1
+4000 turn 3 1
+4020 expect state card1 LFO3_FADE
+4080 expect state p527 0
+4080 expect state live527 38
+4080 expect state runok527 1
+4100 turn 3 1
+4120 expect state card1 LFO4_PHASE
+4180 expect state p534 0
+4180 expect state live534 38
+4180 expect state runok534 1
+4200 turn 3 1
+4220 expect state card1 LFO4_WIDTH
+4280 expect state p535 64
+4280 expect state live535 102
+4280 expect state runok535 1
+4300 turn 3 1
+4320 expect state card1 LFO4_JITTER
+4380 expect state p536 38
+4380 expect state live536 76
+4380 expect state runok536 1
+4400 turn 3 1
+4420 expect state card1 LFO4_FADE
+4480 expect state p537 0
+4480 expect state live537 38
+4480 expect state runok537 1
+4500 turn 3 1
+4520 expect state card1 LFO5_PHASE
+4580 expect state p544 0
+4580 expect state live544 38
+4580 expect state runok544 1
+4600 turn 3 1
+4620 expect state card1 LFO5_WIDTH
+4680 expect state p545 64
+4680 expect state live545 102
+4680 expect state runok545 1
+4700 turn 3 1
+4720 expect state card1 LFO5_JITTER
+4780 expect state p546 38
+4780 expect state live546 76
+4780 expect state runok546 1
+4800 turn 3 1
+4820 expect state card1 LFO5_FADE
+4880 expect state p547 0
+4880 expect state live547 38
+4880 expect state runok547 1
+4900 turn 3 1
+4920 expect state card1 LFO6_PHASE
+4980 expect state p554 0
+4980 expect state live554 38
+4980 expect state runok554 1
+5000 turn 3 1
+5020 expect state card1 LFO6_WIDTH
+5080 expect state p555 64
+5080 expect state live555 102
+5080 expect state runok555 1
+5100 turn 3 1
+5120 expect state card1 LFO6_JITTER
+5180 expect state p556 38
+5180 expect state live556 76
+5180 expect state runok556 1
+5200 turn 3 1
+5220 expect state card1 LFO6_FADE
+5280 expect state p557 0
+5280 expect state live557 38
+5280 expect state runok557 1
+5300 turn 3 1
+5320 expect state card1 LFO7_PHASE
+5380 expect state p564 0
+5380 expect state live564 38
+5380 expect state runok564 1
+5400 turn 3 1
+5420 expect state card1 LFO7_WIDTH
+5480 expect state p565 64
+5480 expect state live565 102
+5480 expect state runok565 1
+5500 turn 3 1
+5520 expect state card1 LFO7_JITTER
+5580 expect state p566 38
+5580 expect state live566 76
+5580 expect state runok566 1
+5600 turn 3 1
+5620 expect state card1 LFO7_FADE
+5680 expect state p567 0
+5680 expect state live567 38
+5680 expect state runok567 1
+5700 turn 3 1
+5720 expect state card1 LFO8_PHASE
+5780 expect state p574 0
+5780 expect state live574 38
+5780 expect state runok574 1
+5800 turn 3 1
+5820 expect state card1 LFO8_WIDTH
+5880 expect state p575 64
+5880 expect state live575 102
+5880 expect state runok575 1
+5900 turn 3 1
+5920 expect state card1 LFO8_JITTER
+5980 expect state p576 38
+5980 expect state live576 76
+5980 expect state runok576 1
+6000 turn 3 1
+6020 expect state card1 LFO8_FADE
+6080 expect state p577 0
+6080 expect state live577 38
+6080 expect state runok577 1
+6100 turn 3 1
+6120 expect state card1 ENV1_ATTACK
+6180 expect state p601 40
+6180 expect state live601 78
+6180 expect state runok601 1
+6200 turn 3 1
+6220 expect state card1 ENV1_DECAY
+6280 expect state p602 70
+6280 expect state live602 108
+6280 expect state runok602 1
+6300 turn 3 1
+6320 expect state card1 ENV1_RELEASE
+6380 expect state p603 80
+6380 expect state live603 118
+6380 expect state runok603 1
+6400 turn 3 1
+6420 expect state card1 ENV1_SUSTAIN
+6480 expect state p604 64
+6480 expect state live604 102
+6480 expect state runok604 1
+6500 turn 3 1
+6520 expect state card1 ENV1_CURVE
+6580 expect state p605 64
+6580 expect state live605 102
+6580 expect state runok605 1
+6600 turn 3 1
+6620 expect state card1 ENV1_VARY
+6680 expect state p606 32
+6680 expect state live606 70
+6680 expect state runok606 1
+6700 turn 3 1
+6720 expect state card1 ENV2_ATTACK
+6780 expect state p611 40
+6780 expect state live611 78
+6780 expect state runok611 1
+6800 turn 3 1
+6820 expect state card1 ENV2_DECAY
+6880 expect state p612 70
+6880 expect state live612 108
+6880 expect state runok612 1
+6900 turn 3 1
+6920 expect state card1 ENV2_RELEASE
+6980 expect state p613 80
+6980 expect state live613 118
+6980 expect state runok613 1
+7000 turn 3 1
+7020 expect state card1 ENV2_SUSTAIN
+7080 expect state p614 64
+7080 expect state live614 102
+7080 expect state runok614 1
+7100 turn 3 1
+7120 expect state card1 ENV2_CURVE
+7180 expect state p615 64
+7180 expect state live615 102
+7180 expect state runok615 1
+7200 turn 3 1
+7220 expect state card1 ENV2_VARY
+7280 expect state p616 32
+7280 expect state live616 70
+7280 expect state runok616 1
+7300 turn 3 1
+7320 expect state card1 FOL1_ATTACK
+7380 expect state p621 30
+7380 expect state live621 68
+7380 expect state runok621 1
+7400 turn 3 1
+7420 expect state card1 FOL1_RELEASE
+7480 expect state p622 70
+7480 expect state live622 108
+7480 expect state runok622 1
+7500 turn 3 1
+7520 expect state card1 FOL1_GAIN
+7580 expect state p623 64
+7580 expect state live623 102
+7580 expect state runok623 1
+7600 turn 3 1
+7620 expect state card1 FOL2_ATTACK
+7680 expect state p631 30
+7680 expect state live631 68
+7680 expect state runok631 1
+7700 turn 3 1
+7720 expect state card1 FOL2_RELEASE
+7780 expect state p632 70
+7780 expect state live632 108
+7780 expect state runok632 1
+7800 turn 3 1
+7820 expect state card1 FOL2_GAIN
+7880 expect state p633 64
+7880 expect state live633 102
+7880 expect state runok633 1
+7900 expect sound
+7920 turn 3 1
+7940 expect state card1 FOL2_GAIN
+8020 turn 3 50
+8040 expect state card1 FOL2_GAIN
+8120 turn 4 70
+8140 expect state card2 +100_%
+8200 expect state live633 127
+8200 expect state runok633 1
+8220 turn 3 -50
+8240 expect state card1 BINAURAL_AMT
+8300 expect state live42e 100
+8300 expect state runok42e 1
+8320 turn 3 -5
+8340 expect state card1 COMP_RATIO
+8400 expect state live41e 7
+8400 expect state runok41e 1
+8420 turn 4 -200
+8440 expect state card2 -100_%
+8500 expect state live41e 0
+8500 expect state runok41e 1
+8520 turn 4 100
+8600 expect state routes 0
+8600 expect state live41b -1
+8600 expect state runok41b 1
+8600 expect state live41c -1
+8600 expect state runok41c 1
+8600 expect state live41d -1
+8600 expect state runok41d 1
+8600 expect state live41e -1
+8600 expect state runok41e 1
+8600 expect state live41f -1
+8600 expect state runok41f 1
+8600 expect state live40e -1
+8600 expect state runok40e 1
+8600 expect state live436 -1
+8600 expect state runok436 1
+8600 expect state live462 -1
+8600 expect state runok462 1
+8600 expect state live42e -1
+8600 expect state runok42e 1
+8600 expect state live504 -1
+8600 expect state runok504 1
+8600 expect state live505 -1
+8600 expect state runok505 1
+8600 expect state live506 -1
+8600 expect state runok506 1
+8600 expect state live507 -1
+8600 expect state runok507 1
+8600 expect state live514 -1
+8600 expect state runok514 1
+8600 expect state live515 -1
+8600 expect state runok515 1
+8600 expect state live516 -1
+8600 expect state runok516 1
+8600 expect state live517 -1
+8600 expect state runok517 1
+8600 expect state live524 -1
+8600 expect state runok524 1
+8600 expect state live525 -1
+8600 expect state runok525 1
+8600 expect state live526 -1
+8600 expect state runok526 1
+8600 expect state live527 -1
+8600 expect state runok527 1
+8600 expect state live534 -1
+8600 expect state runok534 1
+8600 expect state live535 -1
+8600 expect state runok535 1
+8600 expect state live536 -1
+8600 expect state runok536 1
+8600 expect state live537 -1
+8600 expect state runok537 1
+8600 expect state live544 -1
+8600 expect state runok544 1
+8600 expect state live545 -1
+8600 expect state runok545 1
+8600 expect state live546 -1
+8600 expect state runok546 1
+8600 expect state live547 -1
+8600 expect state runok547 1
+8600 expect state live554 -1
+8600 expect state runok554 1
+8600 expect state live555 -1
+8600 expect state runok555 1
+8600 expect state live556 -1
+8600 expect state runok556 1
+8600 expect state live557 -1
+8600 expect state runok557 1
+8600 expect state live564 -1
+8600 expect state runok564 1
+8600 expect state live565 -1
+8600 expect state runok565 1
+8600 expect state live566 -1
+8600 expect state runok566 1
+8600 expect state live567 -1
+8600 expect state runok567 1
+8600 expect state live574 -1
+8600 expect state runok574 1
+8600 expect state live575 -1
+8600 expect state runok575 1
+8600 expect state live576 -1
+8600 expect state runok576 1
+8600 expect state live577 -1
+8600 expect state runok577 1
+8600 expect state live601 -1
+8600 expect state runok601 1
+8600 expect state live602 -1
+8600 expect state runok602 1
+8600 expect state live603 -1
+8600 expect state runok603 1
+8600 expect state live604 -1
+8600 expect state runok604 1
+8600 expect state live605 -1
+8600 expect state runok605 1
+8600 expect state live606 -1
+8600 expect state runok606 1
+8600 expect state live611 -1
+8600 expect state runok611 1
+8600 expect state live612 -1
+8600 expect state runok612 1
+8600 expect state live613 -1
+8600 expect state runok613 1
+8600 expect state live614 -1
+8600 expect state runok614 1
+8600 expect state live615 -1
+8600 expect state runok615 1
+8600 expect state live616 -1
+8600 expect state runok616 1
+8600 expect state live621 -1
+8600 expect state runok621 1
+8600 expect state live622 -1
+8600 expect state runok622 1
+8600 expect state live623 -1
+8600 expect state runok623 1
+8600 expect state live631 -1
+8600 expect state runok631 1
+8600 expect state live632 -1
+8600 expect state runok632 1
+8600 expect state live633 -1
+8600 expect state runok633 1
+8620 expect sound
+8720 btn 5
+8740 turn 3 60
+8760 expect state card1 15_Hz
+8820 btn 10
+8840 turn 2 -14
+8860 expect state card0 LFO_1
+8870 turn 3 -3
+8880 expect state card1 COMP_THR
+8890 turn 4 30
+8920 expect state live41b 74
+8920 expect state runok41b 1
+8957 expect state live41b 73
+8957 expect state runok41b 1
+8994 expect state live41b 78
+8994 expect state runok41b 1
+9031 expect state live41b 83
+9031 expect state runok41b 1
+9068 expect state live41b 89
+9068 expect state runok41b 1
+9105 expect state live41b 81
+9105 expect state runok41b 1
+9220 turn 1 1
+9270 turn 2 1
+9290 turn 3 181
+9310 expect state card1 ENV1_ATTACK
+9320 turn 4 30
+9370 expect state live601 32
+9370 expect state runok601 1
+9407 expect state live601 46
+9407 expect state runok601 1
+9444 expect state live601 28
+9444 expect state runok601 1
+9481 expect state live601 18
+9481 expect state runok601 1
+9518 expect state live601 21
+9518 expect state runok601 1
+9555 expect state live601 21
+9555 expect state runok601 1
+9592 expect state p601 40
+9670 expect state routes 2
+9670 expect sound
+9770 btn 9
+9870 btn 9
+10470 expect state saving 0
+10570 midi 0xC0 0 0
+11570 expect state routes 0
+11620 midi 0xC0 100 0
+12620 expect state p705 181
+12620 expect state card1 ENV1_ATTACK
+12620 expect state routes 2
+12620 expect preset
+12620 expect sound
+12670 expect state runok601 1
+12820 end

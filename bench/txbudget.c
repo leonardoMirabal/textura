@@ -589,8 +589,9 @@ int main(int argc, char **argv)
         c = mod_cost(TX_LS_SMOOTH, 64, 0, 0);
         printf("   the defaults (8 x SMOOTH 0.1 Hz), no routes / 16 / 64 routes   %5.0f / %5.0f / %5.0f us\n", c,
                mod_cost(TX_LS_SMOOTH, 64, 0, 16), mod_cost(TX_LS_SMOOTH, 64, 0, 64));
-        printf("   worst %.0f us (%.1f %%) of the effects reserve (%.0f us); + the firmware's target pass (131 targets, at\n"
-               "   most 8 parameter sends a block: the engines' own parameter calls, already in their costs)\n",
+        printf("   worst %.0f us (%.1f %%) of the effects reserve (%.0f us); + the firmware's target pass (the routes'\n"
+               "   targets, 64 at most on the FM-1 of the list's 343; at most 8 parameter sends a block: the engines' own\n"
+               "   parameter calls, already in their costs; a source's own parameters moved: a few bytes swapped a block)\n",
                worst, 100 * worst / BLOCK_US, FX_RESERVE_US + chamber);
     }
     {   /* GROOVE: in the interrupt every block (groove.c gr_isr), the four lanes */

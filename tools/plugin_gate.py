@@ -57,6 +57,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = ["tests/scripts/stop.txt", "plugin/tests/scripts/lanes.txt", "plugin/tests/scripts/hq.txt"]
 SCRIPTS16 = ["plugin/tests/scripts/lanes16.txt"]   # (against the 16-lane host build)
 DICE16 = "plugin/tests/scripts/dice16.txt"   # (the 16-lane host build alone: its expects)
+MODL16 = "plugin/tests/scripts/modlanes16.txt"   # (the same: lanes 5 .. 16's own modulation targets)
 IMAGE16 = "plugin/tests/scripts/diceimage16.txt"   # (the same: 120 rolls, each one's stereo image; tools/gen_dice_image.py)
 V1_STATE = "plugin/tests/fixtures/state_v1.json"   # (the four-lane plugin's state: F034 WATERFALL, a card, effects)
 LONG = ["tests/scripts/presets.txt"]   # (not with --quick: every factory preset, 400 s)
@@ -707,6 +708,12 @@ def main():
             "ok  " if r.returncode == 0 else "FAIL", DICE16))
         if r.returncode:
             sys.stderr.write(r.stdout[-800:])
+        ok = ok and r.returncode == 0
+        r = run([host16, os.path.join(tmp, "modlanes16"), os.path.join(ROOT, MODL16)], check=False)   # (its expects)
+        print("%s  modlanes16: lanes 5 .. 16 each a modulation target of its own, moved within its range (%s)" % (
+            "ok  " if r.returncode == 0 else "FAIL", MODL16))
+        if r.returncode:
+            sys.stderr.write("".join(l + "\n" for l in r.stdout.splitlines() if "FAIL" in l)[-1600:])
         ok = ok and r.returncode == 0
         r = run([host16, os.path.join(tmp, "diceimage16"), os.path.join(ROOT, IMAGE16)], check=False)   # (its expects)
         print("%s  diceimage16: after each of 120 rolls the stereo image balanced and whole in mono (%s)" % (

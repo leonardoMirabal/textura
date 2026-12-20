@@ -681,7 +681,8 @@ static int pmod(const txg_t *g, uint32_t id, int *live)
     }
     if ((id >> 8) == 4u && i < 64) return (u->gmod[i / 32] >> (i % 32) & 1u) != 0;
     if ((id >> 8) == 4u && i >= TXP_PG_MSMID && i <= TXP_PG_MSMONO) return (u->ms_mod >> (i - TXP_PG_MSMID) & 1u) != 0;
-    if ((id >> 8) == 5u && ((i & 15) == LP_RATE || (i & 15) == LP_LEVEL)) return (u->lfo_mod >> (i / 16) & 1u) != 0;
+    if ((id >> 8) == 5u && i / 16 < (int)TXP_LFO_N) return (u->src_mod[i / 16] >> (i & 15) & 1u) != 0;
+    if ((id >> 8) == 6u && i < 64) return (u->src_mod[TXP_LFO_N + (i < 32 ? i / 16 : 2 + (i - 32) / 16)] >> (i & 15) & 1u) != 0;
     return 0;
 }
 /* a card's hint (docs/MANUAL.md section 5, card_hints.h): the lane's sound's engine, the card's name */
@@ -814,8 +815,10 @@ static int mx_used(const txg_t *g, int s) { return mx(g, s, 0) > 0 && mx(g, s, 1
 static int mx_link(const txg_t *g, int s) { return mx_used(g, s) && mx(g, s, 2) != 100; }
 static int src_links(const txg_t *g, int src) { int n = 0; for (int s = 0; s < MX_N; s++) n += mx_link(g, s) && mx(g, s, 0) == src; return n; }
 static int all_links(const txg_t *g) { int n = 0; for (int s = 0; s < MX_N; s++) n += mx_link(g, s); return n; }
-/* the target a source moves parameter id by (the app's own mod learn's: mod.c mod_tgt_of), 0 none; why: 1 a choice, 2 a
- * lane past the fourth (the matrix reaches those only as ALL LANES), 3 the matrix has no such target */
+/* the one lane a target's lane code is on (txp_catalog_t mt_lane: 0 .. 3, 6 .. 17 lanes 5 .. 16), -1 ALL LANES or a global */
+static int mt_one(int l) { return l < 4 ? l : l >= 6 && l != 0xFF ? l - 2 : -1; }
+/* the target a source moves parameter id by (the app's own mod learn's: mod.c mod_tgt_of), 0 none; why: 1 a choice,
+ * 3 the matrix has no such target */
 static int ctl_tgt(const txg_t *g, uint32_t id, int *why)
 {
     const txp_catalog_t *ct = g->cat;
@@ -830,12 +833,10 @@ static int ctl_tgt(const txg_t *g, uint32_t id, int *why)
             int j = i - TXP_PL_CARD0;
             if (j >= cd->n || !strcmp(cd->lab[j], "TYPE") || !strcmp(cd->lab[j], "PRESET")) { if (why) *why = 1; return 0; }
         }
-        if (k >= 4 && (i == TXP_PL_LEVEL || i == TXP_PL_PAN || i == TXP_PL_COUNT || i == TXP_PL_ACTIVE ||
-                       (i >= TXP_PL_CARD0 && i < TXP_PL_CARD0 + (int)TXP_CARD_N))) { if (why) *why = 2; return 0; }
     }
     for (int T = 1; T < ct->nmt; T++) {
         int l = ct->mt_lane[T];
-        if (l == 0xFF || l == 4 || !ct->mt_learn[T] || (l < 4 && l != k)) continue;
+        if (l == 0xFF || l == 4 || !ct->mt_learn[T] || (mt_one(l) >= 0 && mt_one(l) != k)) continue;
         if (ct->mt_id[T][k < 0 ? 0 : k] == id) return T;
     }
     return 0;
@@ -845,7 +846,7 @@ static int tgt_hits(const txg_t *g, int T, uint32_t id)   /* target T moves para
     const txp_catalog_t *ct = g->cat;
     int k = lane_of_id(id), l;
     if (T <= 0 || T >= ct->nmt || (l = ct->mt_lane[T]) == 0xFF) return 0;
-    if (l < 4) return k == l && ct->mt_id[T][l] == id;
+    if (mt_one(l) >= 0) return k == mt_one(l) && ct->mt_id[T][mt_one(l)] == id;
     if (l == 4) return k >= 0 && ct->mt_id[T][k] == id;
     return k < 0 && ct->mt_id[T][0] == id;
 }
@@ -4416,7 +4417,6 @@ static void say_refuse(txg_t *g, uint32_t id, int why)
     char nm[48], t[112];
     ctl_name(g, id, nm, sizeof nm);
     if (why == 1) snprintf(t, sizeof t, "%s cannot be moved: it is a choice.", nm);
-    else if (why == 2) snprintf(t, sizeof t, "%s: lanes 5 to 16 are moved only through ALL LANES (MATRIX tab).", nm);
     else snprintf(t, sizeof t, "No source can move %s.", nm);
     say(g, t);
 }

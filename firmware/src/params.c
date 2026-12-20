@@ -591,7 +591,8 @@ static void p_set(uint32_t id, int32_t v)
         case PG_SCNFX: scn_fx_mode = (uint8_t)v; break;
         case PG_COLOR: color_apply((uint32_t)v); break;
         case PG_OUTPUT: p_output = (uint8_t)v; ln_fx(LN_FX_PHONES, 0, 0, (uint32_t)v); break;
-        case PG_BINAMT: p_binamt = (uint8_t)v; ln_fx(LN_FX_PHONES, 0, 1, (uint32_t)v); break;   /* (lanes.c: b 1 AMOUNT, */
+        case PG_BINAMT: p_binamt = (uint8_t)v; if (!mod_holds(id)) ln_fx(LN_FX_PHONES, 0, 1, (uint32_t)v); break;   /* (lanes.c:
+                                                 * b 1 AMOUNT; modulated: the base only, mod.c sets it, */
         case PG_BINHEAD: p_binhead = (uint8_t)v; ln_fx(LN_FX_PHONES, 0, 2, (uint32_t)v); break;   /* 2 HEAD SIZE) */
         case PG_SCALE: nt_scale = (uint8_t)v; break;
         case PG_SCMODE: nt_scmode = (uint8_t)v; break;
@@ -801,6 +802,9 @@ static int32_t p_scale7(uint32_t id, uint32_t v)
     int32_t hi = p_hi(id);
     if (P_SCOPE(id) == P_MAT && P_IDX(id) < 64u && P_IDX(id) % 4u == 2u)   /* a slot's DEPTH: 64 = 0 % */
         return v <= 64u ? ((int32_t)v * 100 + 32) / 64 : 100 + (((int32_t)v - 64) * 100 + 31) / 63;
+    if (P_SCOPE(id) == P_MAT && P_IDX(id) < 64u && P_IDX(id) % 4u == 1u)   /* a slot's TARGET: over the list of before
+                                                 * the appended ones (mod.c MT_N7), so a value picks what it did */
+        return ((int32_t)v * 139 + 63) / 127;   /* (139: MT_N7 - 1, mod.c checks it) */
     return hi == 127 ? (int32_t)v : p_ord(id, ((int32_t)v * hi + 63) / 127);
 }
 static struct { uint8_t msb[16], lsb[16], on[16]; } p_nrpn;

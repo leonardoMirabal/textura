@@ -617,7 +617,7 @@ header shows the slot and its route ("SLOT 1 LFO 1 > FLT LOW ..."); a bar in the
 | Knob | Card | What it does |
 | --- | --- | --- |
 | K1 | **SOURCE** | NONE, LFO 1 to 8, VELOCITY (the last note's), MOD WHEEL (CC 1), AFTERTCH (aftertouch), CC (the MOD CC, CC 2 at first), ACTIVE (the lane's HOW ACTIVE), RANDOM (a new value at each note), CONSTANT, ENV 1 and 2, FOLLOW 1 and 2 |
-| K2 | **TARGET** | A lane's (1 to 4, or ALL LANES) LEVEL, PAN, HOW MANY, HOW ACTIVE or one of its sound's cards; the grain delay's and the reverb's amounts; an LFO's RATE or LEVEL; the DRIVE's AMOUNT, TONE or MIX; the FILTER's HIGH PASS or LOW PASS; the delay's MOD; the GROOVE's AMOUNT; the M/S's MID or SIDE |
+| K2 | **TARGET** | A lane's (1 to 4, or ALL LANES) LEVEL, PAN, HOW MANY, HOW ACTIVE or one of its sound's cards; the grain delay's and the reverb's amounts; an LFO's RATE or LEVEL; the DRIVE's AMOUNT, TONE or MIX; the FILTER's HIGH PASS or LOW PASS; the delay's MOD; the GROOVE's AMOUNT; the M/S's MID or SIDE; then the COMPRESSOR's THR, ATTACK, REL, RATIO or MAKEUP; the delay's MOD RATE; the FILTER's RESONANCE; the M/S's WIDTH; OUTPUT's BINAURAL AMOUNT; an LFO's PHASE, WIDTH, JITTER or FADE; an envelope's ATTACK, DECAY, RELEASE, SUSTAIN, CURVE or VARY; a follower's ATTACK, RELEASE or GAIN. Switches and choices (a TYPE, SYNC, FREEZE, SHIFT, SLOPE, MONO, a SHAPE, a TRIGGER) are never targets. An NRPN's 7-bit TARGET reaches the list up to M/S SIDE |
 | K3 | **DEPTH** | −100 to +100 % |
 | K4 | **SPREAD** | With ALL LANES: each lane reads the source a little later than the one before, up to 90 degrees of its cycle |
 
