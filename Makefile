@@ -223,6 +223,7 @@ fw-test: $(FW)/scn_bank_test $(FW)/lanes_test $(FW)/lanes_test_par $(FW)/lanes_t
 	fail=0; for s in tests/scripts/*.txt; do n=$$(basename $$s .txt); \
 	  if $(FW)/textura-host $(FW)/$$n $$s > $(FW)/$$n.log 2>&1; then echo "ok    host $$n"; \
 	  else echo "FAIL  host $$n ($(FW)/$$n.log)"; fail=1; fi; done; \
+	python3 -I tools/gen_card.py --check $(FW)/boot-500.ppm || fail=1; \
 	rm -f $(FW)/power.flash; \
 	if FRODHES_FLASH=$(FW)/power.flash $(FW)/textura-host $(FW)/power1 tests/power/scenes_save.txt > $(FW)/power1.log 2>&1 && \
 	   python3 -I tests/power/settings_old.py $(FW)/power.flash RND && \
