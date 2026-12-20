@@ -1574,9 +1574,12 @@ static const uint8_t SP_LINES[3] = {15, 15, 9};          /* lines a plane: few, 
 static const uint16_t SP_GREY[3] = {0x4208u, 0x4208u, 0x632Cu};
 static void sp_set(int32_t x, int32_t y, uint16_t c)      /* c over what is there */
 {
+    uint32_t i;
+
     y += cv_oy;
     if ((uint32_t)x >= cv_w || (uint32_t)y >= cv_h) return;
-    cv_px[(uint32_t)y * cv_w + (uint32_t)x] = swap16(c);
+    i = (uint32_t)y * cv_w + (uint32_t)x;
+    cv_px[i] = swap16(c);
 }
 static int32_t sp_in_tee(int32_t x, int32_t y, int32_t m)  /* inside the T, grown by m px */
 {
