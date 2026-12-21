@@ -556,7 +556,7 @@ static int host_state(const char *key, char *v, unsigned n)
     else if (!strcmp(key, "browser")) snprintf(v, n, "%u", ub.on ? 2u : 0u);   /* a browser open: 2 (0 shut) */
     else if (!strcmp(key, "brkept")) snprintf(v, n, "%s", ub.on && !ub.pr && ub.oi >= 0 ? LS[ub.of].s[ub.oi].name : "-");   /* the sound
                                                  * browser's lane's kept sound */
-    else if (!strcmp(key, "brfam")) snprintf(v, n, "%s", !ub.pr ? LS[ub.f].name : ub_cat_name(ub.f));   /* (the presets
+    else if (!strcmp(key, "brfam")) snprintf(v, n, "%s", !ub.on ? "-" : !ub.pr ? LS[ub.f].name : ub_cat_name(ub.f));   /* (the presets
                                                  * list: the cursor's family) */
     else if (!strcmp(key, "brpr")) snprintf(v, n, "%u", ub.on && ub.pr);   /* the browser open is the presets one */
     else if (!strcmp(key, "brcur")) snprintf(v, n, "%u", ub_pos());   /* (the place in its family) */

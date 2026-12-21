@@ -1,7 +1,8 @@
 # the presets list: one list of the presets (family header rows, then USER); PRESETS opens it on the preset loaded
 # (the cursor not moved); PRESETS / ALGORITHM / K1 move the cursor, silent (nothing loads on rest); SELECT jumps a
-# family; EDIT loads the cursor's preset, the list staying open (on the preset loaded: again, with its effects); FX:
-# LOAD OPTIONS; HOME or any other button closes it, what plays kept; SAVE lit while it is open
+# family; EDIT loads the cursor's preset and closes the list, the LOADED toast over the page under it (on the preset
+# loaded: again, with its effects); FX: LOAD OPTIONS; HOME or any other button closes it, what plays kept; SAVE lit
+# while it is open
 # EFFECTS ON LOAD at SMART for this script (the FM-1's default is NEVER): NRPN 4 / 38, data 64
 1700 midi 0xB4 99 4
 1700 midi 0xB4 98 38
@@ -22,16 +23,23 @@
 2850 shot
 4000 expect state scene F001_DRIZZLE
 4000 expect state loading 0
-# EDIT: F003 loads, its toast; the list stays open
+# EDIT: F003 loads and the list closes at once, back on the home page, the LOADED toast over it (SAVE no longer lit)
 4100 btn 6
-4120 expect state brpr 1
+4120 expect state brpr 0
+4120 expect state browser 0
+4120 expect led 9 0
+4120 expect state page LANDSCAPE
 4120 expect state loading 1
 4120 expect state toasthd LOADED
 4120 expect state toast F003_GARDEN_RAIN
+4150 shot
 5000 expect state scene F003_GARDEN_RAIN
-5000 expect state brpr 1
+5000 expect state browser 0
 5000 expect preset
-# SELECT: STORM's first; ALGORITHM, K1 one on each; nothing loads
+# PRESETS again: the list on F003; SELECT: STORM's first; ALGORITHM, K1 one on each; nothing loads
+5060 turn 6 1
+5070 expect state brpr 1
+5070 expect state brcur 2
 5100 turn 0 1
 5120 expect state brfam STORM
 5120 expect state brcur 0
@@ -51,13 +59,13 @@
 6220 expect state bropt 0
 6220 expect state brpr 1
 6220 expect state brcur 2
-# EDIT: STORM's third loads; HOME closes, what plays kept, no message
+# EDIT: STORM's third loads, the list closed
 6300 btn 6
+6320 expect state browser 0
+6320 expect state toast F013_FULL_STORM
 7300 expect state loading 0
 7300 expect state scene F013_FULL_STORM
-7400 btn 8
 7420 expect state browser 0
-7420 expect state brpr 0
 7420 expect led 9 0
 8000 expect state scene F013_FULL_STORM
 # SAVE held: undo, F003 back
@@ -77,7 +85,10 @@
 11300 expect state fxmine 0
 11300 expect state p411 13
 11300 expect preset
+11300 expect state browser 0
 # SEQ while it is open: the sound browser instead; PRESETS there: the presets list again; OCT: closed
+11350 turn 6 1
+11360 expect state brpr 1
 11400 btn 11
 11420 expect state brpr 0
 11420 expect state browser 2

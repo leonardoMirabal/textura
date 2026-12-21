@@ -286,8 +286,10 @@ def manual_shots(pn, out, errs):
     pn.enc(E_PRESETS, 1)                        # the presets list, opened on what plays (L01 WATER)
     pn.enc(E_PRESETS, -60)                      # up into the factory presets: F041 (FOREST)
     take("presets", "LANDSCAPE", overlay=True)
-    pn.btn(EDIT, after=0)                       # F041 loads: its toast
+    pn.btn(EDIT, after=0)                       # F041 loads, the list closed: its toast over the home page
     take("loaded", "LANDSCAPE", 400, overlay=True)
+    pn.wait(1600)
+    pn.enc(E_PRESETS, 1)                        # the list again
     pn.btn(FX)                                  # the list's LOAD OPTIONS
     take("loadoptions", "LANDSCAPE", 1800, overlay=True)
     pn.btn(FX)

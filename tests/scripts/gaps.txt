@@ -10,12 +10,11 @@
 2900 expect state browser 0
 2900 expect state page LANDSCAPE
 2900 expect state gaps 0
-# the presets list (PRESETS), three on, EDIT loads: its toast; HOME closes the list
+# the presets list (PRESETS), three on, EDIT loads: its toast, the list closed
 3000 turn 6 1
 3100 turn 6 3
 3200 btn 6
 3300 expect state toasthd LOADED
-3400 btn 8
 3500 expect state browser 0
 # (the toast, over rows 1 and 2, fills the gap between them: 228 x 4 px, the others black)
 3600 expect state gaps 912

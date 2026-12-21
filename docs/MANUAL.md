@@ -137,8 +137,8 @@ The screen shows one page at a time, with four cards, one for each of the knobs 
 
 Turn **PRESETS**: the presets list opens. **F001 to F110** are the factory presets, in eleven families (RAIN, STORM,
 COAST, RIVER & LAKE, FOREST, MEADOW, NIGHT, FIRE, STONE & SAND, ICE & WINTER, DREAMS). **U01 to U16** are your own.
-**L01 to L10** are the ten landscapes. Turning only moves the cursor; press **EDIT** to load the preset under it.
-**HOME** closes the list.
+**L01 to L10** are the ten landscapes. Turning only moves the cursor; press **EDIT** to load the preset under it: the
+list closes and LOADED with the preset's name shows for a moment. **HOME** closes the list without loading.
 
 Loaded one by mistake? Hold **SAVE** for a moment to go back to what you had. Hold it again to return.
 
@@ -764,12 +764,15 @@ USER (your presets, once you have saved one), then LANDSCAPES (L01 to L10).
 
 - **PRESETS**, **ALGORITHM** or **K1** moves the cursor. Nothing loads while you turn.
 - **SELECT** jumps a family.
-- **EDIT** loads the preset under the cursor; the list stays open. The loaded one is drawn solid, the cursor as an
-  outline; the title says **PRESETS: BROWSING** while the cursor is away from it.
+- The loaded one is drawn solid, the cursor as an outline; the title says **PRESETS: BROWSING** while the cursor is
+  away from it, and the footer names what **EDIT** will load.
+- **EDIT** loads the preset under the cursor and closes the list: you are back on the page you were on, with LOADED,
+  the family and the preset's name in a box over it for a moment. On the preset already loaded, after you turned an
+  effect (FX: YOURS), **EDIT** loads it again with its own effects.
 - **FX** shows the LOAD OPTIONS (FX again: back to the list).
 - **HOME** or any other button closes the list; what plays stays. **SEQ** opens the sound browser instead.
 
-![F041 loaded: its name in a box over the list](manual/img/loaded.png)
+![A preset loaded: the list closed, its name in a box over the home page](manual/img/loaded.png)
 
 ![LOAD OPTIONS: EFFECTS ON LOAD and PRESETS CHANGE TEMPO](manual/img/loadoptions.png)
 

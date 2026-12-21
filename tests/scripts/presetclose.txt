@@ -1,0 +1,40 @@
+# a preset picked in the presets list is loaded and the list closed in one press: PRESETS turned over a page (SOUND
+# here, not the home page), the cursor moved (nothing loads, the page under it kept), EDIT: the preset loads, the list
+# closes at once, back on that page, the LOADED toast over its rows 1 and 2 for 1.5 s, the header naming the preset;
+# the toast gone, the page's rows clean again (no frame of the list left in the gaps)
+1700 midi 0xC0 0 0
+2600 expect state scene F001_DRIZZLE
+2600 expect state loading 0
+# EDIT on the home page: the lane's SOUND page
+2700 btn 6
+2800 expect state page SOUND_1/2
+# PRESETS: the list over it, on F001; PRESETS 2: F003, nothing loads
+2900 turn 6 1
+2920 expect state brpr 1
+2920 expect led 9 1
+3000 turn 6 2
+3020 expect state brcur 2
+3050 shot
+3600 expect state scene F001_DRIZZLE
+3600 expect state loading 0
+3600 expect state brpr 1
+# EDIT: F003 loads, the list closed at once, SOUND again, the toast over it
+3700 btn 6
+3720 expect state browser 0
+3720 expect led 9 0
+3720 expect state page SOUND_1/2
+3720 expect state toasthd LOADED
+3720 expect state toast F003_GARDEN_RAIN
+3800 shot
+# (the toast, over rows 1 and 2, fills the gap between them: 228 x 4 px, the others black)
+3800 expect state gaps 912
+4700 expect state loading 0
+4700 expect state scene F003_GARDEN_RAIN
+4700 expect state head RAIN_F003_GARDEN_RAIN
+4700 expect preset
+# the toast gone: the page's own rows, clean; the knobs there the page's again
+5300 expect state gaps 0
+5300 expect state page SOUND_1/2
+5300 expect state browser 0
+5400 shot
+5500 end

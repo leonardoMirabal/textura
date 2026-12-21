@@ -24,7 +24,7 @@
  *             erased, the records written, the header last; the valid copy with the higher sequence loads, so a save
  *             cut short never loses the bank. Only the names stay in RAM; a record is read when it loads.
  *   PRESETS   the presets list (ui.c): one list of the factory presets by family, then USER (the saved user
- *             scenes); turning moves the cursor, nothing loads; EDIT loads the one under it (the list stays), EDIT on
+ *             scenes); turning moves the cursor, nothing loads; EDIT loads the one under it (the list closes), EDIT on
  *             the one loaded with FX: YOURS loads it with its effects; HOME closes it, what plays kept
  *   SAVE      the save mode, on the first free user scene with a name of two words drawn (scn_words.h, never a
  *             saved scene's; all 16 used: on the one loaded, else U01): PRESETS / K1 pick the user scene (a used one

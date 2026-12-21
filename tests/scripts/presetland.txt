@@ -1,5 +1,5 @@
 # the landscapes as presets' starting points: the presets list ends in LANDSCAPES, each landscape's own start (what
-# ALGORITHM + EDIT on TEXTURA load); EDIT loads one, the list staying open (no preset now: the header and the list's
+# ALGORITHM + EDIT on TEXTURA load); EDIT loads one and closes the list (no preset now: the header and the list's
 # footer name the landscape, "LOADED L04"); EDIT on a preset after it loads the preset as before
 1700 midi 0xC0 0 0
 2600 expect state scene F001_DRIZZLE
@@ -14,19 +14,25 @@
 2900 turn 6 3
 2920 expect state brcur 3
 2950 shot
-# EDIT: Fire loads (no preset), its toast; the list stays open, Fire's row the one loaded
+# EDIT: Fire loads (no preset), its toast over the home page; the list closed
 3000 btn 6
-3020 expect state brpr 1
+3020 expect state brpr 0
+3020 expect state browser 0
+3020 expect state page LANDSCAPE
 3020 expect state scene -
 3020 expect state landscape Fire
 3020 expect state toasthd LOADED
+3020 expect state toast FIRE
 3500 shot
+# PRESETS: the list again, on Fire's row (L04) in LANDSCAPES
+3550 turn 6 1
+3560 expect state brfam LANDSCAPES
+3560 expect state brcur 3
 # SELECT back a family, EDIT: a preset loads again (the last family's first: DREAMS, F101)
 3600 turn 0 -1
 3620 expect state brfam DREAMS
 3700 btn 6
 4700 expect state loading 0
 4700 expect state scene F101_SLOW_TIDE
-4800 btn 8
-4820 expect state brpr 0
+4700 expect state brpr 0
 4900 end

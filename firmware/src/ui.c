@@ -74,8 +74,9 @@
  *   PRESETS    the presets list, over the rows like SOUNDS: one list, each family's header then its presets, USER
  *              (the saved scenes), LANDSCAPES last (each landscape's start, L01..L10: a starting point, as ALGORITHM +
  *              EDIT on TEXTURA); it opens on the preset loaded, not moved. PRESETS / ALGORITHM / K1 move the
- *              cursor, nothing loads; SELECT the next / previous family; EDIT loads the one under the cursor, the list
- *              stays (on the one loaded with FX: YOURS: with its effects); the loaded one solid, the cursor an outline,
+ *              cursor, nothing loads; SELECT the next / previous family; EDIT loads the one under the cursor and
+ *              closes the list, its LOADED toast over the page under it (on the one loaded with FX: YOURS: with its
+ *              effects); the loaded one solid, the cursor an outline,
  *              the title PRESETS: BROWSING off it; FX: LOAD OPTIONS (K1 EFFECTS ON LOAD, K2 PRESETS CHANGE TEMPO; FX
  *              again: the list); HOME or any other button closes it, what plays kept; SEQ: the sound browser
  *              instead; SAVE lit while it is open
@@ -236,7 +237,7 @@ static uint8_t ui_gaps;                         /* the gaps under rows 0..2 an o
 /* the browsers, one flowing list over the four rows: a family's header row, its items, the next family's header ...
  * The sound browser (SEQ, or ALGORITHM on SOUND): the landscapes' families and their sounds, the cursor's sound
  * auditioned on the lane UB_PREVIEW_MS after the last detent while the lane plays, EDIT keeps it. The presets list
- * (PRESETS, pr): the categories, USER (the scenes saved), LANDSCAPES; EDIT loads (a turn never does) */
+ * (PRESETS, pr): the categories, USER (the scenes saved), LANDSCAPES; EDIT loads and closes it (a turn never loads) */
 #define UB_PREVIEW_MS 400u
 #define UB_ROWS 8u                              /* list rows shown: two in each row slot */
 static struct {
@@ -1827,14 +1828,15 @@ static void ui_land_go(uint32_t f)              /* landscape f loads (TEXTURA's 
     ui_say(t);
     ui_toast("LOADED", 0xFF);
 }
-static void ub_edit(void)                       /* EDIT: the presets: load the one under the cursor (the list stays; on
-                                                 * the one loaded with FX: YOURS: with its effects); the sounds: keep the
+static void ub_edit(void)                       /* EDIT: the presets: load the one under the cursor and close the list,
+                                                 * back on the page it opened over, the load's toast there (on the one
+                                                 * loaded with FX: YOURS: with its effects); the sounds: keep the
                                                  * cursor's on the lane (the list stays; SAVE held undoes it) */
 {
     uint32_t v;
     char t[32];
     if (!ub_row(ub.cur, &v)) return;
-    if (ub.pr) { if (v >= UB_LS0) ui_land_go(v - UB_LS0); else scn_pb_go(v, v == ub_loaded() && ui_fx_yours()); return; }
+    if (ub.pr) { int fx = v == ub_loaded() && ui_fx_yours(); ub_close(); if (v >= UB_LS0) ui_land_go(v - UB_LS0); else scn_pb_go(v, fx); return; }
     ub.pend = 0;
     if (v != ub_kept()) {
         if (ub.oi >= 0) scn_snd_undo_set(ub.lane, ub.of, (uint32_t)ub.oi);
