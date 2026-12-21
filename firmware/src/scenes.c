@@ -175,7 +175,8 @@ static scn_t scn_b[2] __attribute__((section(".nozero")));   /* (NOINIT's spare 
 #endif
 static scn_t scn_sv;                                   /* the scene being saved (in .bss: its 1 KB of RAMTEXT went to
                                                  * HEADPHONES' pan in RAM, tx_core_mix.c; the main loop's alone, cold) */
-static uint8_t scn_u, scn_undo_ok, scn_bidx[2];   /* (scn_bidx: each one's scene number, 0xFF: none) */
+static uint8_t scn_u, scn_undo_ok, scn_bidx[2], scn_bed[2];   /* (scn_bidx: each one's scene number, 0xFF: none;
+                                                 * scn_bed: it was edited, its "*") */
 static struct { uint8_t on, k, f, i; } scn_su;   /* the last sound kept by the sound browser (scn_snd_undo) */
 static uint8_t scn_cur = 0xFF;                  /* the scene loaded last (0xFF: none; SCN_RND: a roll of the dice) */
 #define SCN_RND 0xFEu                           /* (scn_cur, scn_ap_idx, scn_bidx: what the dice rolled, dice.c: no
@@ -537,6 +538,7 @@ static void scn_apply(const scn_t *s, uint32_t idx)
 {
     uint32_t i, best = 0;
     scn_ap = s; scn_ap_idx = (uint8_t)idx;
+    scn_edited = (uint8_t)(scn_ap_edit || idx == SCN_RND);   /* (the header names the one coming: not the old one's "*") */
     scn_ap_fx = (uint8_t)(scn_fx_boot || scn_fx_force || scn_fx_mode == SCN_FX_ALWAYS || (scn_fx_mode == SCN_FX_SMART && !scn_fx_mine));
     if (scn_ap_fx) scn_fx_mine = 0;             /* (the effects the scene's again) */
     scn_fx_force = 0;
@@ -658,17 +660,21 @@ static int scn_read(uint32_t i, scn_t *s)       /* user scene i from the bank: 0
     if (s->ver != SCN_VER || !s->used || s->nrec > SCN_REC_MAX) return -1;
     return 0;
 }
+static void scn_undo_mark(void)                 /* what plays, kept for SAVE held: a load (a landscape's too) comes */
+{
+    scn_capture(&scn_b[scn_u]);
+    scn_bidx[scn_u] = scn_cur; scn_bed[scn_u] = scn_edited;
+    scn_undo_ok = 1;
+    scn_undo_fx = 0;
+    scn_su.on = 0;
+}
 static int scn_load(uint32_t idx)               /* 0: loading */
 {
     scn_t *t = &scn_b[scn_u ^ 1u];
     if (idx >= SCN_N || scn_busy()) return -1;
     if (idx < SCN_NF) scn_factory(t, idx);
     else if (!scn_meta[idx - SCN_NF].used || scn_read(idx - SCN_NF, t)) return -1;   /* (t: no load runs from it now) */
-    scn_capture(&scn_b[scn_u]);                 /* (what played: the undo) */
-    scn_bidx[scn_u] = scn_cur;
-    scn_undo_ok = 1;
-    scn_undo_fx = 0;
-    scn_su.on = 0;
+    scn_undo_mark();
     scn_apply(t, idx);
     ui_toast("LOADED", idx);                    /* (big, ~1.5 s: a load is never missed) */
     return 0;
@@ -693,8 +699,9 @@ static void scn_undo(void)                      /* the last load undone (again: 
 {
     if (!scn_undo_ok || scn_busy()) return;
     scn_capture(&scn_b[scn_u ^ 1u]);
-    scn_bidx[scn_u ^ 1u] = scn_cur;
-    scn_fx_force = scn_undo_fx;                 /* (a roll's effects: back as they were, as they came) */
+    scn_bidx[scn_u ^ 1u] = scn_cur; scn_bed[scn_u ^ 1u] = scn_edited;
+    scn_fx_force = scn_undo_fx;
+    scn_ap_edit = scn_bed[scn_u];               /* (back as it was: edited, its "*" again) */                 /* (a roll's effects: back as they were, as they came) */
     scn_apply(&scn_b[scn_u], scn_bidx[scn_u]);
     scn_u ^= 1u;
     ui_toast("UNDO: BACK", scn_bidx[scn_u ^ 1u]);

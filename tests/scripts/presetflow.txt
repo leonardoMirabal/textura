@@ -1,0 +1,58 @@
+# changing presets, every way, from the home page: the header names the one coming at once and drops the old one's "*"
+# (it kept it for the whole load, ~1 s); ALGORITHM's landscape pick is named in the footer at once (a knob's message
+# had hidden it 1.5 s); a landscape load is an undoable load like a preset's (SAVE held went back past it, to the load
+# before, losing the edited preset); SAVE held brings the edited preset back edited ("*"), then redoes the landscape.
+# No cut at any change
+1700 midi 0xC0 0 0
+1720 expect state head RAIN_F001_DRIZZLE
+1720 expect state edited 0
+2600 expect state loading 0
+# K1: lane 1's volume, the preset edited
+2700 turn 2 5
+2750 expect state edited 1
+2750 expect state head RAIN_F001_DRIZZLE*
+# a program change: F003, named at once with no "*"
+2800 midi 0xC0 2 0
+2820 expect state loading 1
+2820 expect state head RAIN_F003_GARDEN_RAIN
+2820 expect state edited 0
+2820 expect state toast F003_GARDEN_RAIN
+2830 shot
+3800 expect state loading 0
+3800 expect state edited 0
+3800 expect preset
+3800 expect cut < 9 2800 3700
+# K1 again (edited), then ALGORITHM: a landscape picked, the footer names it at once (the volume's message gone)
+3900 turn 2 5
+3950 expect state edited 1
+4000 turn 1 1
+4050 shot
+# EDIT: the landscape loads, no preset now, its toast
+4100 btn 6
+4120 expect state edited 0
+4120 expect state head LANDSCAPE_STONES_&_SAND
+4120 expect state toasthd LOADED
+4130 shot
+5200 expect cut < 9 4100 5000
+# SAVE held: back to F003 as it played, edited ("*"), not to F001
+5300 press 9
+6100 release 9
+6120 expect state toasthd UNDO:_BACK
+6120 expect state toast F003_GARDEN_RAIN
+6130 shot
+7200 expect state loading 0
+7200 expect state head RAIN_F003_GARDEN_RAIN*
+7200 expect state edited 1
+# (the undo's switch, stones to rain, falls as a program change to F003 at the same moment does, window for window:
+# the stones' last hits ringing out, ~10 dB over the sounds' own)
+8090 expect cut < 12 6000 7000
+# SAVE held again: the landscape again
+8100 press 9
+8900 release 9
+8920 expect state toast STONES_&_SAND
+10000 expect state loading 0
+10000 expect state head LANDSCAPE_STONES_&_SAND
+10000 expect state landscape Stones_&_sand
+10000 expect state edited 0
+10800 expect cut < 9 8800 9800
+10900 end

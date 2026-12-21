@@ -353,10 +353,7 @@ static void dice_go(uint32_t what, int lane)
 {
     scn_t *t = &scn_b[scn_u ^ 1u];
     uint32_t k, used, placed, nf;
-    scn_capture(&scn_b[scn_u]);                 /* (what played: the undo) */
-    scn_bidx[scn_u] = scn_cur;
-    scn_undo_ok = 1;
-    scn_su.on = 0;
+    scn_undo_mark();                            /* (what played: the undo) */
     memcpy(t, &scn_b[scn_u], sizeof *t);
     dice_drop(t, dice_is_id, PID(P_GLOBAL, PG_FINE));   /* (the tempo stays, whatever PRESETS CHANGE TEMPO says) */
     placed = used = dice_used(t);

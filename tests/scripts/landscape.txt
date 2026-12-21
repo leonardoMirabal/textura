@@ -126,7 +126,6 @@
 6918 expect state page LANDSCAPE
 6958 turn 1 -1
 7158 btn 6
-7168 expect state msg LANDSCAPE_FIRE
 7168 expect state toast FIRE
 7258 expect state landscape Fire
 7258 shot

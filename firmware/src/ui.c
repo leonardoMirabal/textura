@@ -389,7 +389,7 @@ static int ui_toast_on(void) { return ui_toast_t && ui_now() - ui_toast_t < TOAS
 static void ui_toast_text(const char *hd, const char *fam, const char *nm)
 {
     p_strcpy(ui_toast_hd, hd, 11); p_strcpy(ui_toast_fam, fam, 15); p_strcpy(ui_toast_nm, nm, 23);
-    ui_toast_t = fm1_ms ? fm1_ms : 1u;
+    ui_toast_t = fm1_ms ? fm1_ms : 1u; ui_msg_t = 0;   /* (the footer: no older message, a knob's, under the toast) */
     ui_mark(E_ROW0 + 1u); ui_mark(E_ROW0 + 2u);
 }
 static void ui_toast(const char *hd, uint32_t idx)   /* scene idx (0xFF: the landscape that plays; SCN_RND: a roll) */
@@ -1772,7 +1772,7 @@ static void ub_pr_open(void)                    /* PRESETS: the list, the cursor
                                                  * not moved */
 {
     uint32_t q = ub_loaded(), i, v, n;
-    ub.on = 1; ub.pr = 1; ub.opt = 0; ub.pend = 0; ub.top = 0; ub.cur = 1;
+    ub.on = 1; ub.pr = 1; ub.opt = 0; ub.pend = 0; ub.top = 0; ub.cur = 1; ui_msg_t = 0;
     for (i = 0, n = ub_n(); i < n; i++) if (ub_row(i, &v) && v == q) { ub.cur = (uint8_t)i; break; }
     ub_pr_frame();
     ui_all();
@@ -1799,6 +1799,7 @@ static void ub_move(int32_t d)                  /* ALGORITHM, K1 (the presets: P
 {
     int32_t n = (int32_t)ub_n(), s = d > 0 ? 1 : -1, k = d > 0 ? d : -d, c, c2;
     uint32_t v;
+    ui_msg_t = 0;                               /* (the footer's EDIT: LOAD at once, no older message over it) */
     for (c = ub.cur; k > 0; k--) {
         for (c2 = c + s; c2 >= 0 && c2 < n && !ub_row((uint32_t)c2, &v); c2 += s) {}
         if (c2 < 0 || c2 >= n) break;
@@ -1812,6 +1813,7 @@ static void ub_family(int32_t d)                /* SELECT: the previous / next f
                                                  * own family at its kept sound) */
 {
     int32_t f = clampi((int32_t)ub.f + d, 0, (int32_t)ub_ncat() - 1);
+    ui_msg_t = 0;
     if (f == ub.f) return;
     ub.cur = (uint8_t)(ub_head_of((uint32_t)f) + 1u + (!ub.pr && ub.oi >= 0 && ub.of == f ? (uint32_t)ub.oi : 0u));
     ub_pr_frame();
@@ -1820,13 +1822,11 @@ static void ub_family(int32_t d)                /* SELECT: the previous / next f
 static void ui_land_go(uint32_t f)              /* landscape f loads (TEXTURA's ALGORITHM + EDIT, or the presets list's
                                                  * LANDSCAPES): no preset now, the header names the landscape */
 {
-    char t[32];
+    if (!scn_busy()) scn_undo_mark();           /* (SAVE held: back to what played, not to the load before it) */
     sc.fam_want = (uint8_t)f;
     sc_family_go();
     scn_cur = 0xFF; scn_edited = 0;
-    p_strcpy(t, "LANDSCAPE ", 31); p_upper(t + 10, LS[sc.fam].name, 20);
-    ui_say(t);
-    ui_toast("LOADED", 0xFF);
+    ui_toast("LOADED", 0xFF);                   /* (it names the landscape: no message under it) */
 }
 static void ub_edit(void)                       /* EDIT: the presets: load the one under the cursor and close the list,
                                                  * back on the page it opened over, the load's toast there (on the one
@@ -2017,7 +2017,8 @@ static void ui_knob(uint32_t k, int32_t d)
 static void ui_algorithm(int32_t d)
 {
     uint32_t id;
-    if (ui_g == G_LAND) { sc_family_turn(d); return; }   /* (picked, not loaded: EDIT loads it, P4) */
+    if (ui_g == G_LAND) { ui_msg_t = 0; sc_family_turn(d); return; }   /* (picked, not loaded: EDIT loads it, P4; the
+                                                 * footer names it at once, no older message over it) */
     if (ui_g == G_SOUND) { ub_open(); return; }   /* (the first detent opens the sound browser; it does not move) */
     if (ui_g == G_ENV) {                        /* which ENV / FOLLOW */
         char t[12];
