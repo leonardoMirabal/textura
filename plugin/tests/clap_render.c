@@ -1963,6 +1963,15 @@ static int gui_shot(const clap_plugin_t *p, const char *png, int pw, int ph, int
         if (gui_test_dice(p, xs)) bad = 1;
         if (gui_test_output(p, xs)) bad = 1;
         if (gui_test_save(p, xs)) bad = 1;
+        xs->tick(p);                     /* (presets and RANDOM rolls loaded since the S above: they ended the SOLO) */
+        xs->masks(p, &m, &s);
+        printf("gui solo after the loads %#x\n", s);
+        if (s) { fprintf(stderr, "gui: a scene loaded and the SOLO stayed\n"); bad = 1; }
+        if (!xs->find(p, 4 /* TXG_W_SOLO */, 2, r)) { fprintf(stderr, "gui: no S on lane 3\n"); return 5; }
+        gui_click(p, xs, r[0] + r[2] * 0.5f, r[1] + r[3] * 0.5f, 0);   /* (lane 3 soloed again, for the state) */
+        gui_wait(); xs->tick(p);
+        xs->masks(p, &m, &s);
+        if (s != 4u) { fprintf(stderr, "gui: S did not reach the app\n"); bad = 1; }
         if (xs->find(p, 1 /* TXG_W_ROW */, 2, r)) gui_click(p, xs, r[0] + 30.f, r[1] + r[3] * 0.5f, 0);   /* (lane 3 selected) */
     }
     return bad ? 5 : 0;

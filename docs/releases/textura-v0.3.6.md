@@ -11,3 +11,5 @@ Presets load from the list with EDIT, undo works after landscape loads, and more
   binaural and more), so an LFO can move them.
 - Plugin: a modulation target can name any lane, 1 to 16, not only lanes 1 to 4 or ALL LANES, and the plugin has the
   same new targets. The manuals follow.
+- Plugin: SOLO ends when another scene loads (a preset, a landscape, UNDO or a RANDOM roll), so every lane of the new
+  scene is heard. Before, the old SOLO stayed on and the new scene's other lanes were silent.

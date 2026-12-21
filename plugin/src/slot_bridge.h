@@ -42,7 +42,8 @@
  * (web_hal.c) and go with the state ("user": each saved one's record), so they stay with the project; a state loaded
  * puts its own bank back (none in it: no user scene). The plugin's SOLO (the window's S: no FM-1 has it) is in the
  * state too ("solo"): the lanes soloed play, the others are shut at the mix as a mute shuts them (lanes.c ln_gate,
- * sb_solo), and the app's own mutes stay as they are (a scene keeps those). So are the selected lane ("sel", the app's
+ * sb_solo), and the app's own mutes stay as they are (a scene keeps those); a scene loaded (a preset, a landscape, UNDO,
+ * a RANDOM roll) ends it, every lane of the new scene heard. So are the selected lane ("sel", the app's
  * own: scape.c sc.sel) and KEYS ("keys").
  *
  * MUTE ALL (the window's M header, TXP_EV_MUTEALL; F#5 with FM-1 KEYS): the app's own (scape.c sc_mute_all), a
@@ -1026,9 +1027,11 @@ static void sb_events(int timed)
             }
             sbx.rev++;
         } else if (e->kind == TXP_EV_LOAD) {   /* (as the FM-1's presets list: EDIT) */
-            if (e->v >= TXP_LOAD_LS && (uint32_t)(e->v - TXP_LOAD_LS) < LS_N) ui_land_go((uint32_t)(e->v - TXP_LOAD_LS));
-            else if (e->v >= 0 && (uint32_t)e->v < SCN_N && ((uint32_t)e->v < SCN_NF || scn_meta[e->v - SCN_NF].used))
+            if (e->v >= TXP_LOAD_LS && (uint32_t)(e->v - TXP_LOAD_LS) < LS_N) { ui_land_go((uint32_t)(e->v - TXP_LOAD_LS)); sbx.solo = 0; }
+            else if (e->v >= 0 && (uint32_t)e->v < SCN_N && ((uint32_t)e->v < SCN_NF || scn_meta[e->v - SCN_NF].used)) {
                 scn_pb_go((uint32_t)e->v, e->a & 1u);
+                sbx.solo = 0;                    /* (another scene: no lane soloed, every lane of it heard) */
+            }
             sbx.rev++;
         } else if (e->kind == TXP_EV_SEL) {   /* (as a black key: the lane the keys and SELECTED CH play) */
             if (e->a < SC_N) sc_select(e->a);
@@ -1066,12 +1069,13 @@ static void sb_events(int timed)
             }
             sbx.rev++;
         } else if (e->kind == TXP_EV_UNDO) {   /* (as SAVE held: scenes.c) */
-            if (scn_su.on) scn_snd_undo(); else scn_undo();
+            if (scn_su.on) scn_snd_undo(); else { scn_undo(); sbx.solo = 0; }   /* (a scene back: no lane soloed) */
             sbx.rev++;
         } else if (e->kind == TXP_EV_DICE) {   /* (as the FM-1's OCT- and OCT+ together: dice.c; a load running, it
                                           * waits for it) */
             if (ln.qw - ln.qr >= LN_QN / 2u) { sbx.st.ring_wait++; sbx.ev_wait = 1; return; }   /* (as a parameter) */
-            if (e->a & TXP_DICE_ALL) (void)dice_roll(e->a & DICE_ALL, (uint32_t)e->v);
+            if (e->a & TXP_DICE_ALL) { (void)dice_roll(e->a & DICE_ALL, (uint32_t)e->v); sbx.solo = 0; }   /* (RANDOM: a new
+                                          * scene, no lane soloed) */
             else if (e->a < SC_N && sc.snd[e->a] < 0) {   /* (an empty lane: once no load or roll runs) */
                 if (scn_busy() || dice_busy()) { sbx.ev_wait = 1; return; }
                 sb_dice_empty(e->a, (uint32_t)e->v);

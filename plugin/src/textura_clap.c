@@ -700,9 +700,12 @@ void txp_ui_preview_end(txp_core *c, int lane, int fam, int snd, int keep, int v
     uq_put(c, UQ_EV + TXP_EV_PREVIEW, (uint32_t)lane, TXP_PV_END | fam << 4 | snd | (keep ? TXP_PV_KEEP : 0) | (vals ? TXP_PV_VALS : 0));
     if (keep) ui_dirty(c);
 }
+static void solo_off(txp_core *c) { c->pend_s = 0; c->pend_st = mono_s(); }   /* (a scene loads: the app ends the SOLO,
+                                          * slot_bridge.h; the window shows none at once) */
 void txp_ui_load(txp_core *c, int what, int with_fx)
 {
     if (what < 0) return;
+    solo_off(c);
     uq_put(c, UQ_EV + TXP_EV_LOAD, with_fx ? 1u : 0u, what);
     ui_dirty(c);
 }
@@ -783,6 +786,7 @@ int txp_ui_roll(txp_core *c, int lane)
     if (lane < 0 && !(c->dice & 15)) return -1;
     a = lane < 0 ? TXP_DICE_ALL | (uint32_t)c->dice : (uint32_t)lane;
     seed = dice_seed_new(c);
+    if (lane < 0) solo_off(c);
     uq_put(c, UQ_EV + TXP_EV_DICE, a, (int32_t)seed);   /* (no PRESET gesture: a roll loads no factory preset,
                                               * and a host answering one wrote PRESET back, loading the last factory
                                               * preset under the roll: LANES 10 to that preset's 4) */
