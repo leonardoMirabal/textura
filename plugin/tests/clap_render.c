@@ -1379,6 +1379,27 @@ static int gui_test_dice(const clap_plugin_t *p, const txg_gui_shot_t *xs)
     if (xs->find(p, W_RNDGO, -1, r)) { fprintf(stderr, "gui dice: a click on the dice opened RANDOM's list\n"); bad = 1; }
     if (!gui_hit(p, xs, W_UNDO, -1)) return 5;
     dice_settle(p, xs);
+    /* ENGINES alone ticked: new engines, the effects and the movement as they were, the kept values kept; the ticks back,
+     * UNDO (its click closes the list) */
+    if (!gui_hit(p, xs, W_RNDMENU, -1)) return 5;
+    for (int i = 1; i < 4; i++) if (!gui_hit(p, xs, W_RNDTICK, i)) return 5;
+    dice_kept(p, xs, nl, k0); dice_read(p, v0);
+    if (!gui_hit(p, xs, W_RNDGO, -1)) return 5;
+    dice_settle(p, xs);
+    dice_kept(p, xs, nl, k1); dice_read(p, v1);
+    neng = 0; diff = 0;
+    for (int k = 0; k < nl; k++) neng += k0[1 + k * 6] != k1[1 + k * 6];
+    for (int i = 0; i < dice_nid; i++) diff += v0[i] != v1[i];
+    printf("gui dice: ROLL with ENGINES alone: %d engines, %d effect and movement values changed\n", neng, diff);
+    if (!neng || diff) { fprintf(stderr, "gui dice: ENGINES alone did not change the engines alone\n"); bad = 1; }
+    if (!dice_kept_same(k0, k1, nl, 0, -1)) { fprintf(stderr, "gui dice: ENGINES alone moved a kept value\n"); bad = 1; }
+    for (int i = 1; i < 4; i++) if (!gui_hit(p, xs, W_RNDTICK, i)) return 5;
+    if (!gui_hit(p, xs, W_UNDO, -1)) return 5;
+    dice_settle(p, xs);
+    dice_kept(p, xs, nl, k1);
+    neng = 0;
+    for (int k = 0; k < nl; k++) neng += k0[1 + k * 6] != k1[1 + k * 6];
+    if (neng || !dice_kept_same(k0, k1, nl, 1, -1)) { fprintf(stderr, "gui dice: UNDO did not take the ENGINES roll back\n"); bad = 1; }
     return bad;
 }
 /* BINAURAL's panel, OUTPUT's arrow: AMOUNT 100 % and HEAD SIZE MEDIUM at first; open, its HEAD SIZE LARGE, its AMOUNT
