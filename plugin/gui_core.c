@@ -822,8 +822,8 @@ static void src_name(int s, char *o, size_t n)
 static int src_tile(int s) { return (s >= 1 && s <= 8) || (s >= 16 && s <= 19); }
 static int src_row(int s) { return s <= 8 ? s - 1 : s - 8; }   /* (its place in SRCS, lfoh) */
 /* its value now: an LFO -1 .. 1, ENV, FOLLOW, VELOCITY, MOD WHEEL, AFTERTOUCH, CC, ACTIVE, RANDOM 0 .. 1. ACTIVE: the
- * HOW ACTIVE of lane k (the control's own lane; a global's: the selected lane, as mod.c routes it), 0 while it is
- * stopped, its ACTIVITY 0 .. 127 as the engine has it (scape.c sc_act_val: HOW ACTIVE 1 .. 9 in equal steps) */
+ * source the app has for lane k (the control's own lane; a global's: the selected lane, as mod.c routes it): its own
+ * HOW ACTIVE as set, not as a route moves it, on the engine's ACTIVITY, 0 while it is stopped (txp_ui_lane_t asrc) */
 static float src_now(const txg_t *g, int s, int k)
 {
     if (s >= 1 && s <= 8) return (float)g->sn.ui.lfo[s - 1] / 32767.f;
@@ -833,8 +833,8 @@ static float src_now(const txg_t *g, int s, int k)
         int a;
         if (k < 0) k = g->sn.ui.sel;
         if (k < 0 || k >= (int)TXP_LANES || !g->sn.ui.lane[k].used) return 0.f;
-        a = g->sn.ui.lane[k].lact;       /* (0 stopped, 1 .. 9; moved by a route: as moved, as the engine has it) */
-        return a <= 0 ? 0.f : (float)(((a - 1) * 254 + 8) / 16 * 258) / 32767.f;
+        a = g->sn.ui.lane[k].asrc;
+        return a <= 0 ? 0.f : (float)a / 32767.f;
     }
     if (s == 14) return (float)g->sn.ui.ext[4] / 32767.f;
     if (s == 15) return 1.f;             /* (CONSTANT) */
@@ -4551,7 +4551,7 @@ int txg_tick(txg_t *g)
     {
         static txp_ui_snap_t u;          /* (the main thread's alone) */
         u = g->sn.ui;
-        for (k = 0; k < (int)TXP_LANES; k++) { u.lane[k].lpan = u.lane[k].ldist = u.lane[k].llevel = u.lane[k].lcnt = u.lane[k].lact = 0; memset(u.card[k].live, 0, sizeof u.card[k].live); }
+        for (k = 0; k < (int)TXP_LANES; k++) { u.lane[k].lpan = u.lane[k].ldist = u.lane[k].llevel = u.lane[k].lcnt = u.lane[k].lact = 0; u.lane[k].asrc = 0; memset(u.card[k].live, 0, sizeof u.card[k].live); }
         memset(u.lfo, 0, sizeof u.lfo);
         memset(u.envf, 0, sizeof u.envf);
         memset(u.ext, 0, sizeof u.ext);

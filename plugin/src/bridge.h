@@ -116,6 +116,8 @@ typedef struct {
                                           * host's value never shows) */
     uint8_t modm;                        /* what the modulation moves now (TXP_MOD_*) */
     uint8_t lpan, ldist;                 /* PAN and DIST as the modulation has them now (0 .. 127) */
+    int16_t asrc;                        /* the matrix's ACTIVE source for this lane now: its own HOW ACTIVE, not moved by
+                                          * a route, on the engine's ACTIVITY (Q15, 0 stopped; mod.c mod_ext ME_ACT1 + k) */
     uint8_t llevel, lcnt, lact;          /* LEVEL (0 .. 127), HOW MANY (0 .. 6) and HOW ACTIVE (0 OFF, 1 .. 9) as the
                                           * modulation has them now, in their host values: the lane's own (a route on
                                           * ALL LANES with SPREAD: this lane's lag, as the audio gets it, mod.c m_final);

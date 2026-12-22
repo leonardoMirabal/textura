@@ -575,6 +575,7 @@ static void sb_ui(txp_ui_snap_t *u)       /* what the window shows (the app's th
         l->llevel = (uint8_t)sc_vol_of(k);
         l->lcnt = l->cnt;
         l->lact = (uint8_t)(sc.run[k] ? sc_act_of(sc.step[k]) + 1u : 0u);
+        l->asrc = mod_ext[ME_ACT1 + k] < 0 ? 0 : mod_ext[ME_ACT1 + k];   /* (the ACTIVE source: the base, never moved) */
         if (mod_live(PID(ls, PL_LEVEL), &v)) { l->modm |= TXP_MOD_LEVEL; l->llevel = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
         if (mod_live(PID(ls, PL_COUNT), &v)) { l->modm |= TXP_MOD_COUNT; l->lcnt = (uint8_t)(v < 0 ? 0 : v > (int32_t)LS_NCNT - 1 ? LS_NCNT - 1u : (uint32_t)v); }
         if (mod_live(PID(ls, PL_ACTIVE), &v)) {
