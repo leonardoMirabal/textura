@@ -73,6 +73,9 @@ struct txp_inst {
     double rate, fc, reach;              /* the sinc: the rate, the cutoff, the reach in input frames */
     int64_t kin;
     float rl[RS_N], rr[RS_N];
+    int tp_play;                         /* the host's transport: playing at the last block, the song position (beats)
+                                          * the next block should start at (txp_inst_transport) */
+    double tp_next;
 };
 
 /* ---- the host parameters: the same for every instance (slot 0's table, made from constant tables) */
@@ -461,6 +464,19 @@ static void rs_render(txp_inst_t *in, float *l, float *r, uint32_t n)
         if (ws > 0.0) { al /= ws; ar /= ws; }   /* (unity gain at DC whatever the phase) */
         l[i] = (float)(al * sc); r[i] = (float)(ar * sc);
         if (in->os.c.d) txp_ceil_frame(&in->os.c, &l[i], &r[i]);
+    }
+}
+void txp_inst_transport(txp_inst_t *in, int playing, double beats, double bpm, uint32_t frames, double rate)
+{
+    int jump;
+    if (!in->s || !in->active) return;
+    if (!playing || beats < 0.0) { in->tp_play = 0; return; }
+    jump = !in->tp_play || fabs(beats - in->tp_next) > 0.25;   /* (its start, a loop, a locate: a quarter beat off) */
+    in->tp_play = 1;
+    in->tp_next = beats + (bpm > 0.0 && rate > 0.0 ? (double)frames / rate * bpm / 60.0 : 0.0);
+    if (jump) {
+        double b = fmod(beats, 65536.0);
+        in->s->set_beat((uint32_t)((b < 0.0 ? b + 65536.0 : b) * 256.0));
     }
 }
 void txp_inst_render(txp_inst_t *in, float *l, float *r, uint32_t n, uint32_t tempo_bpm10)

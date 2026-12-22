@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "card_hints.h"
 #include "ui/frui_font.h"
 #include "ui/frui_gfx.h"
@@ -99,8 +100,9 @@ static const char *const PAL_N[TXP_COL_N] = { "BONE", "EMBER", "AMBER", "SAND", 
 #define MAX_W 900
 #define LIST_MAX 128
 
-enum { OV_NONE, OV_SET, OV_SND, OV_PRE, OV_FX, OV_SAVE, OV_RND, OV_BIN };   /* (OV_RND: the top bar's dice's arrow, RANDOM's
-                                          * list; OV_BIN: OUTPUT's arrow, BINAURAL's panel) */
+enum { OV_NONE, OV_SET, OV_SND, OV_PRE, OV_FX, OV_SAVE, OV_RND, OV_BIN, OV_TEMPO };   /* (OV_RND: the top bar's dice's
+                                          * arrow, RANDOM's list; OV_BIN: OUTPUT's arrow, BINAURAL's panel; OV_TEMPO:
+                                          * the tempo key's panel, TEMPO and GROOVE) */
 enum { PB_USER = 100, PB_LAND = 101 };   /* the presets browser's banks past the factory's categories */
 /* the strip's sections, in signal order (the expanded view's tabs: these, LFO 1 .. 8, ENV and FOLLOW, the matrix) */
 enum { SEC_COMP, SEC_DRIVE, SEC_FILTER, SEC_DELAY, SEC_REVERB, SEC_MS, SEC_MOVE, SEC_N };
@@ -220,6 +222,13 @@ struct txg {
     /* the texts as drawn last, each inside its room (txg_fits): the place's tabs and the M/S tab's, the place's head's
      * (the selected lane's name, and the widest a lane can show) */
     int ms_fit, head_fit;
+    /* the tempo key: where it is (its panel opens under it), TAP's last taps (seconds, the window's clock) and how
+     * many, the panel's GROOVE rows scrolled (the first lane shown) and its rectangle as drawn; the pulse strips'
+     * cursors as drawn (a moved one: a repaint with the activity) */
+    float tk_x, tp_r[4];
+    double tap_t[4];
+    int tap_n, gr_top;
+    int16_t gcur_drawn[TXP_LANES];
     float snd_s;                         /* (the widest sound name: the scale it was found at, its family and index;
                                           * snd_widest) */
     int snd_wf, snd_wi;
@@ -240,6 +249,9 @@ struct txg {
 
 static void pv_play(txg_t *g);
 static void sb_close(txg_t *g, int keep);
+static void role_box(txg_t *g, frui_canvas *c, int k, float x, float y, float w, float h, uint32_t seg, uint32_t panel);
+static void pulse_strip(txg_t *g, frui_canvas *c, int k, float x, float y, float w, float h, int tag);
+static void set_param(txg_t *g, uint32_t id, int v);
 
 /* ---- drawing helpers (logical coordinates) */
 static void wid_add2(txg_t *g, int kind, int lane, uint32_t id, int v, float x, float y, float w, float h)
@@ -301,7 +313,8 @@ static float LBLW(txg_t *g, float size, const char *s) { return TW(g, size, 620.
 /* a name too long for the room beside its value: its short form (the strip's narrow cells: HP, LP ...), else as is */
 static const char *lab_fit(txg_t *g, const char *lab, float room, float ns)
 {
-    static const char *const AB[][2] = { { "GROOVE PART", "GROOVE" }, { "HIGH PASS", "HP" }, { "LOW PASS", "LP" }, { "RESONANCE", "RESO" },
+    static const char *const AB[][2] = { { "GROOVE PART", "GROOVE" }, { "HIGH PASS", "HP" }, { "LOW PASS", "LP" }, { "RESONANCE", "RESO" }, { "HP RESONANCE", "HP RESO" },
+                                         { "LP RESONANCE", "LP RESO" },
                                          { "FEEDBACK", "FDBK" }, { "PREDELAY", "PRE" }, { "INTERVALS", "IVL" } };
     if (LBLW(g, ns, lab) <= room) return lab;
     for (size_t i = 0; i < sizeof AB / sizeof AB[0]; i++)
@@ -1185,31 +1198,63 @@ static float meter_x(txg_t *g) { return top_r(g).mx; }
 #define HELP_GAP 12.f                    /* (the logo to it) */
 #define NAV_GAP 8.f                      /* (it to the previous scene's button) */
 static float tag_w(txg_t *g, const char *t) { return TW(g, 13.f, 500.f, 0.4f, FRUI_TNUM, t); }
-static float pn_w(txg_t *g, const char *t) { return TW(g, 13.f, 500.f, 0.6f, 0, t); }
-static float pname_widest(txg_t *g)       /* the widest name the box can show now (cached by scale and user names) */
+static float pn_w(txg_t *g, float fs, const char *t) { return TW(g, fs, 500.f, 0.6f, 0, t); }
+#define PN_FS0 13.f                      /* (the scene's name: its size, down to PN_FS1 for a name too wide for it) */
+#define PN_FS1 10.5f
+static float pn_need(txg_t *g, float fs, float wn)   /* the box's room the code, a name wn wide and "*" take at size fs */
+{
+    float gap = fs < PN_FS0 ? 8.f : 12.f;
+    return 12.f + fmaxf(fmaxf(tag_w(g, "F000"), tag_w(g, "U00")), tag_w(g, "L00")) + gap + wn + (fs < PN_FS0 ? 4.f : 6.f) +
+           TW(g, fs, 500.f, 0.f, 0, "*");
+}
+static float pname_widest(txg_t *g)       /* the widest name the box can show now, at the smallest size (cached by scale
+                                          * and user names) */
 {
     uint32_t key = fnv(2166136261u, &g->sn.ui.user, sizeof g->sn.ui.user);
     char nm[24];
     float w = 0.f;
     key = fnv(key, g->sn.ui.uname, sizeof g->sn.ui.uname);
     if (g->pname_s == g->S && g->pname_key == key && g->pname_w > 0.f) return g->pname_w;
-    for (int i = 0; i < g->cat->npr; i++) w = fmaxf(w, pn_w(g, g->cat->pr[i]));
-    for (int f = 0; f < g->cat->nfam; f++) { upper(nm, g->cat->fam[f].name, sizeof nm); w = fmaxf(w, pn_w(g, nm)); }
-    for (int u = 0; u < (int)TXP_USER_N; u++) if (g->sn.ui.user >> u & 1u) w = fmaxf(w, pn_w(g, g->sn.ui.uname[u]));
-    w = fmaxf(w, pn_w(g, "NO SCENE"));
+    for (int i = 0; i < g->cat->npr; i++) w = fmaxf(w, pn_w(g, PN_FS1, g->cat->pr[i]));
+    for (int f = 0; f < g->cat->nfam; f++) { upper(nm, g->cat->fam[f].name, sizeof nm); w = fmaxf(w, pn_w(g, PN_FS1, nm)); }
+    for (int u = 0; u < (int)TXP_USER_N; u++) if (g->sn.ui.user >> u & 1u) w = fmaxf(w, pn_w(g, PN_FS1, g->sn.ui.uname[u]));
+    w = fmaxf(w, pn_w(g, PN_FS1, "NO SCENE"));
     g->pname_w = w; g->pname_s = g->S; g->pname_key = key;
     return w;
 }
-static float help_w(txg_t *g) { return ceilf(9.f + HELP_D + 7.f + LBLW(g, 11.f, "HELP") + 12.f); }   /* (its label measured) */
-static void help_button(txg_t *g, frui_canvas *c, float x, float y, float h)   /* a ? in a ring and HELP: the tour */
+static float help_w(txg_t *g) { (void)g; return 28.f; }   /* (the ? alone, a square key as the scene's arrows) */
+static void help_button(txg_t *g, frui_canvas *c, float x, float y, float h)   /* a ? in a ring: the tour, the manual */
 {
     int hot = g->hover_kind == TXG_W_HELP || g->tour >= 0;
-    float w = help_w(g), r = HELP_D * 0.5f, cx = x + 9.f + r, yc = y + h * 0.5f;
+    float w = help_w(g), r = 7.f, cx = x + w * 0.5f, yc = y + h * 0.5f;
     RR(g, c, x, y, w, h, 3.f, hot ? C_SEG : C_BTN); RRS(g, c, x, y, w, h, 3.f, hot ? C_DIM : C_LINE);
-    RI(g, c, cx, yc, r - 0.7f, 1.4f, C_INK);
-    TX(g, c, cx - TW(g, 11.f, 650.f, 0.f, 0, "?") * 0.5f, yc + CAP(g, 11.f) * 0.5f, 11.f, 650.f, 0.f, 0, C_INK, "?");
-    LBL(g, c, cx + r + 7.f, yc + CAP(g, 11.f) * 0.5f, 11.f, C_INK, "HELP");
+    RI(g, c, cx, yc, r, 1.3f, C_INK);
+    TX(g, c, cx - TW(g, 10.f, 700.f, 0.f, 0, "?") * 0.5f, yc + CAP(g, 10.f) * 0.5f, 10.f, 700.f, 0.f, 0, C_INK, "?");
     wid_add(g, TXG_W_HELP, -1, x, y, w, h);
+}
+/* the tempo key (between UNDO and STOP ALL, as SAVE's button): the tempo and its unit; following the host: a red LED,
+ * the host's tempo and HOST; HOST chosen but the host gives none: a hollow LED, the own tempo and BPM. Its panel open:
+ * lit, as SAVE's */
+#define TK_W 96.f
+#define UNDO_W 52.f                      /* (UNDO's key: its label 8 px off each side; SAVE's 50) */
+static void tempo_text(char *t, size_t n, int b10) { snprintf(t, n, "%d.%d", b10 / 10, b10 % 10); }
+static void tempo_key(txg_t *g, frui_canvas *c, float x, float y, float h)
+{
+    char v[16];
+    int on = g->sn.synced, ring = g->sn.follow && !g->sn.synced, open = g->ov == OV_TEMPO, hot = g->hover_kind == TXG_W_TKEY;
+    const char *un = on ? "HOST" : "BPM";
+    float vw, uw, tw, tx, yc = y + h * 0.5f;
+    tempo_text(v, sizeof v, on ? g->sn.tempo10 : g->sn.own10);
+    vw = TW(g, 13.f, 500.f, 0.f, FRUI_TNUM, v); uw = LBLW(g, 11.f, un);
+    tw = (on || ring ? 13.f : 0.f) + vw + 5.f + uw; tx = x + (TK_W - tw) * 0.5f;
+    RR(g, c, x, y, TK_W, h, 3.f, open || hot ? C_SEG : C_BTN); RRS(g, c, x, y, TK_W, h, 3.f, open ? C_DIM : C_LINE);
+    if (on) { CI(g, c, tx + 3.f, yc, 5.f, frui_alpha(C_RED, 0.25f)); CI(g, c, tx + 3.f, yc, 3.f, C_RED); tx += 13.f; }
+    else if (ring) { RI(g, c, tx + 3.f, yc, 3.f, 1.f, C_DIM); tx += 13.f; }
+    tx += TX(g, c, tx, yc + CAP(g, 13.f) * 0.5f, 13.f, 500.f, 0.f, FRUI_TNUM, C_INK, v) + 5.f;
+    LBL(g, c, tx, yc + CAP(g, 11.f) * 0.5f, 11.f, on ? C_INK : C_DIM, un);
+    if (tw > TK_W - 12.f) g->top_fit = 0;
+    g->tk_x = x;
+    wid_add(g, TXG_W_TKEY, -1, x, y, TK_W, h);
 }
 static void draw_top(txg_t *g, frui_canvas *c)
 {
@@ -1218,7 +1263,8 @@ static void draw_top(txg_t *g, frui_canvas *c)
     const char *pr = g->sn.ui.preset, *sp = strchr(pr, ' ');
     /* (PLAY ALL / STOP ALL: its icon, its label at its widest, 12 each side) */
     float rw = ceilf(28.f + fmaxf(LBLW(g, 11.f, "STOP ALL"), LBLW(g, 11.f, "PLAY ALL")) + 12.f);
-    float x, bx0, xl = meter_x(g) - 146.f, xr = xl - 10.f - rw, xu = xr - 66.f, xs = xu - 66.f, bx1 = xs - 40.f, nr, need;
+    float x, bx0, xl = meter_x(g) - 146.f, xr = xl - 10.f - rw, xt = xr - 6.f - TK_W, xu = xt - 6.f - UNDO_W, xs = xu - 4.f - 50.f,
+          bx1 = xs - 40.f, nr, need;
     int fit = 1;
     R(g, c, 0, TOP_H - 1.f, g->W, 1.f, C_LINE);
     x = 18.f + TX(g, c, 18.f, yc + CAP(g, 19.f) * 0.5f, 19.f, 700.f, 5.f, 0, C_INK, "TEXTUR") + 5.f;
@@ -1242,35 +1288,40 @@ static void draw_top(txg_t *g, frui_canvas *c)
     else snprintf(name, sizeof name, "NO SCENE");
     /* (the name's room: from the code to the caret; the code, the name and "*" at their widest must fit it. The lane count
      * is LANES' own, beside it) */
-    nr = bx1 - 26.f;
-    need = 12.f + fmaxf(fmaxf(tag_w(g, "F000"), tag_w(g, "U00")), tag_w(g, "L00")) + 12.f + pname_widest(g) + 6.f +
-           TW(g, 13.f, 500.f, 0.f, 0, "*");
-    fit &= bx0 + need <= nr;
-    clipL(g, c, bx0, y, nr - bx0, h);
-    x = bx0 + 12.f;
-    if (tag[0]) x += TX(g, c, x, yc + CAP(g, 13.f) * 0.5f, 13.f, 500.f, 0.4f, FRUI_TNUM, C_RED, tag) + 12.f;
-    {   /* (a name wider than its room, as a user preset can be: cut with "...", "*" after it) */
-        char nm[32];
-        float sw = g->sn.ui.edited ? 6.f + TW(g, 13.f, 500.f, 0.f, 0, "*") : 0.f;
-        ell(g, nm, sizeof nm, name, nr - x - sw, 13.f, 500.f, 0.6f);
-        x += TX(g, c, x, yc + CAP(g, 13.f) * 0.5f, 13.f, 500.f, 0.6f, 0, C_INK, nm);
+    nr = bx1 - 22.f;                     /* (4 px before the caret) */
+    {
+        float fs = PN_FS0, sg;
+        need = pn_need(g, PN_FS1, pname_widest(g));   /* (every name whole at the smallest size) */
+        while (fs > PN_FS1 && pn_need(g, fs, pn_w(g, fs, name)) > nr - bx0) fs -= 0.5f;   /* (this one: as large as fits) */
+        sg = fs < PN_FS0 ? 4.f : 6.f;
+        fit &= bx0 + need <= nr;
+        clipL(g, c, bx0, y, nr - bx0, h);
+        x = bx0 + 12.f;
+        if (tag[0]) x += TX(g, c, x, yc + CAP(g, 13.f) * 0.5f, 13.f, 500.f, 0.4f, FRUI_TNUM, C_RED, tag) + (fs < PN_FS0 ? 8.f : 12.f);
+        {   /* (a name wider than its room, as a user preset can be: cut with "...", "*" after it) */
+            char nm[32];
+            float sw = g->sn.ui.edited ? sg + TW(g, fs, 500.f, 0.f, 0, "*") : 0.f;
+            ell(g, nm, sizeof nm, name, nr - x - sw, fs, 500.f, 0.6f);
+            x += TX(g, c, x, yc + CAP(g, fs) * 0.5f, fs, 500.f, 0.6f, 0, C_INK, nm);
+        }
+        if (g->sn.ui.edited) TX(g, c, x + sg, yc + CAP(g, fs) * 0.5f, fs, 500.f, 0.f, 0, C_DIM, "*");
     }
-    if (g->sn.ui.edited) TX(g, c, x + 6.f, yc + CAP(g, 13.f) * 0.5f, 13.f, 500.f, 0.f, 0, C_DIM, "*");
     frui_clip_reset(c);
     caret(g, c, bx1 - 14.f, yc, C_DIM);
     /* (the buttons' labels in their boxes, LANES before its minus: the rest of top_fit; HELP's is measured, help_w) */
-    fit &= LBLW(g, 11.f, "SAVE") + 16.f <= 60.f && LBLW(g, 11.f, "UNDO") + 16.f <= 60.f;
+    fit &= LBLW(g, 11.f, "SAVE") + 16.f <= 50.f && LBLW(g, 11.f, "UNDO") + 16.f <= UNDO_W;
     fit &= LBLW(g, 11.f, "LANES") + 6.f <= 54.f && xl + 54.f + 56.f + 24.f + 8.f <= meter_x(g);
     g->top_fit = fit;
     g->top_need = need; g->top_room = nr - bx0;
     /* SAVE, UNDO, PLAY ALL / STOP ALL (the FM-1's REC: all stopped is plain to see) */
     g->sv_x = xs;
-    RR(g, c, xs, y, 60.f, h, 3.f, g->ov == OV_SAVE ? C_SEG : C_BTN); RRS(g, c, xs, y, 60.f, h, 3.f, g->ov == OV_SAVE ? C_DIM : C_LINE);
-    LBL(g, c, xs + (60.f - LBLW(g, 11.f, "SAVE")) * 0.5f, yc + CAP(g, 11.f) * 0.5f, 11.f, C_INK, "SAVE");
-    wid_add(g, TXG_W_SAVE, -1, xs, y, 60.f, h);
-    RR(g, c, xu, y, 60.f, h, 3.f, C_BTN); RRS(g, c, xu, y, 60.f, h, 3.f, C_LINE);
-    LBL(g, c, xu + (60.f - LBLW(g, 11.f, "UNDO")) * 0.5f, yc + CAP(g, 11.f) * 0.5f, 11.f, g->sn.ui.undo || g->lh_n ? C_INK : C_FAINT, "UNDO");
-    wid_add(g, TXG_W_UNDO, -1, xu, y, 60.f, h);
+    RR(g, c, xs, y, 50.f, h, 3.f, g->ov == OV_SAVE ? C_SEG : C_BTN); RRS(g, c, xs, y, 50.f, h, 3.f, g->ov == OV_SAVE ? C_DIM : C_LINE);
+    LBL(g, c, xs + (50.f - LBLW(g, 11.f, "SAVE")) * 0.5f, yc + CAP(g, 11.f) * 0.5f, 11.f, C_INK, "SAVE");
+    wid_add(g, TXG_W_SAVE, -1, xs, y, 50.f, h);
+    RR(g, c, xu, y, UNDO_W, h, 3.f, C_BTN); RRS(g, c, xu, y, UNDO_W, h, 3.f, C_LINE);
+    LBL(g, c, xu + (UNDO_W - LBLW(g, 11.f, "UNDO")) * 0.5f, yc + CAP(g, 11.f) * 0.5f, 11.f, g->sn.ui.undo || g->lh_n ? C_INK : C_FAINT, "UNDO");
+    wid_add(g, TXG_W_UNDO, -1, xu, y, UNDO_W, h);
+    tempo_key(g, c, xt, y, h);
     {
         int run = g->sn.ui.any_run, stopped = !run && any_used(g);
         const char *rt = run ? "STOP ALL" : "PLAY ALL";
@@ -2000,13 +2051,16 @@ static void draw_drawer(txg_t *g, frui_canvas *c)
             pcell(g, c, xx, yy, cw, ch, TXP_ID_LANE(k, TXP_PL_CARD0 + i), cd->lab[i], card_hint(l->snd, cd->lab[i]));
         }
     }
-    /* the lane's own: PAN, DIST, LEVEL, GROOVE's PART and CYCLE */
+    /* the lane's own: PAN, LEVEL, GROOVE (its role: PART and CYCLE in one list, as the FM-1's GROOVE LANES) and its
+     * pulse under it */
     {
-        float xx = x1 - 182.f, yy = y0 + 12.f, w = 166.f, h = 24.f;   /* (DIST: a card, there with its hint) */
+        float xx = x1 - 182.f, yy = y0 + 12.f, w = 166.f, h = 24.f, rw = 96.f;   /* (DIST: a card, there with its hint) */
         pcell(g, c, xx, yy, w, h, TXP_ID_LANE(k, TXP_PL_PAN), "PAN", 0); yy += 32.f;
         pcell(g, c, xx, yy, w, h, TXP_ID_LANE(k, TXP_PL_LEVEL), "LEVEL", 0); yy += 32.f;
-        pcell(g, c, xx, yy, w, h, TXP_ID_LANE(k, 48), "GROOVE PART", 0); yy += 32.f;
-        pcell(g, c, xx, yy, w, h, TXP_ID_LANE(k, 49), "CYCLE", 0);
+        LBL(g, c, xx + 9.f, yy + 12.f + CAP(g, 10.5f) * 0.5f, 10.5f, C_INK, "GROOVE");
+        ZFIT(9.f + LBLW(g, 10.5f, "GROOVE") + 4.f <= w - 4.f - rw);
+        role_box(g, c, k, xx + w - 4.f - rw, yy + 1.f, rw, 22.f, C_SNDSEG, 0u);
+        pulse_strip(g, c, k, xx + 9.f, yy + 28.f, w - 13.f, y0 + DR_H - 8.f - (yy + 28.f), 100 + k);
     }
     g->zone = 0;
 }
@@ -2253,6 +2307,51 @@ static void ms_mono(txg_t *g, frui_canvas *c, float x, float y, float w, float h
     wid_add2(g, TXG_W_PARAM, (int)ID_MSMONO, ID_MSMONO, 0, x, y, w, h);
 }
 static float hz_x(float v127) { return v127 / 127.f; }   /* the FILTER's steps are log Hz already (params.c F_HZ_*) */
+/* the FILTER's response for its pictures (engines/tx_fx_mfilter.c): a high-pass then a low-pass, each off at its open end
+ * (HIGH PASS 0, LOW PASS 127), each a state-variable edge with its own RESONANCE (Q 0.707 .. ~4) and SLOPE 12, 18 or 24
+ * dB an octave (18: a one-pole stage more, 24: a second stage, Butterworth with the first at RESONANCE 0); the cutoff
+ * is 20 Hz .. 20 kHz on the knob's log law. In dB at f Hz */
+#define FR_TOP 12.f                      /* (the pictures' range, dB) */
+#define FR_BOT (-36.f)
+static float fr_q(int res, float q0) { return q0 + (4.f - 0.707f) * (float)res / 127.f; }
+static float fr_db(float f, int hp, int lp, int hr, int lr, int sl)
+{
+    float m = 1.f;
+    int ord = sl == 1 ? 24 : sl == 2 ? 18 : 12;
+    float q0 = ord == 24 ? 0.541f : ord == 18 ? 1.f : 0.707f;
+    if (hp > 0) {
+        float fc = 20.f * powf(1000.f, (float)hp / 127.f), a = f / fc, q = fr_q(hr, q0);
+        m *= a * a / sqrtf((1.f - a * a) * (1.f - a * a) + (a / q) * (a / q));
+        if (ord == 24) m *= a * a / sqrtf((1.f - a * a) * (1.f - a * a) + (a / 1.307f) * (a / 1.307f));
+        if (ord == 18) m *= a / sqrtf(1.f + a * a);
+    }
+    if (lp < 127) {
+        float fc = 20.f * powf(1000.f, (float)lp / 127.f), b = f / fc, q = fr_q(lr, q0);
+        m *= 1.f / sqrtf((1.f - b * b) * (1.f - b * b) + (b / q) * (b / q));
+        if (ord == 24) m *= 1.f / sqrtf((1.f - b * b) * (1.f - b * b) + (b / 1.307f) * (b / 1.307f));
+        if (ord == 18) m *= 1.f / sqrtf(1.f + b * b);
+    }
+    return 20.f * log10f(m < 1e-9f ? 1e-9f : m);
+}
+/* the curve over x .. x + w (20 Hz .. 20 kHz), FR_TOP .. FR_BOT dB over y .. y + h; fill (alpha) under it; pk: the two
+ * edges' places on it (x, y at the high pass's cutoff, then the low pass's) */
+static void fr_curve(txg_t *g, frui_canvas *c, float x, float y, float w, float h, float lw, uint32_t col, float fill, float pk[4])
+{
+    int hp = txp_ui_get(g->c, ID_FHP), lp = txp_ui_get(g->c, ID_FLP), hr = txp_ui_get(g->c, ID_FHRES), lr = txp_ui_get(g->c, ID_FRES),
+        sl = txp_ui_get(g->c, ID_FSLOPE), n = (int)(w * g->S / 2.f);
+    float px = 0.f, py = 0.f;
+#define FR_Y(db) (y + (FR_TOP - fminf(fmaxf((db), FR_BOT), FR_TOP)) / (FR_TOP - FR_BOT) * h)
+    n = n < 48 ? 48 : n > 400 ? 400 : n;
+    for (int i = 0; i <= n; i++) {
+        float a = (float)i / (float)n, xx = x + a * w, yy = FR_Y(fr_db(20.f * powf(1000.f, a), hp, lp, hr, lr, sl));
+        if (fill > 0.f && i) R(g, c, px, yy, xx - px, y + h - yy, frui_alpha(col, fill));
+        if (i) LN(g, c, px, py, xx, yy, lw, col);
+        px = xx; py = yy;
+    }
+    pk[0] = x + w * hz_x((float)hp); pk[1] = FR_Y(fr_db(20.f * powf(1000.f, (float)hp / 127.f), hp, lp, hr, lr, sl));
+    pk[2] = x + w * hz_x((float)lp); pk[3] = FR_Y(fr_db(20.f * powf(1000.f, (float)lp / 127.f), hp, lp, hr, lr, sl));
+#undef FR_Y
+}
 static void viz(txg_t *g, frui_canvas *c, int sec, float x, float y, float w, float h, int on)
 {
     uint32_t ink = on ? C_INK : C_FAINT;
@@ -2268,23 +2367,16 @@ static void viz(txg_t *g, frui_canvas *c, int sec, float x, float y, float w, fl
             px = xx; py = yy;
         }
         LN(g, c, x, y + h * 0.5f, x + w, y + h * 0.5f, lw1(g), C_FAINT);
-    } else if (sec == SEC_FILTER) {       /* the response: HIGH PASS then LOW PASS (their marks dashed; red: moved) */
-        int hp = txp_ui_get(g->c, ID_FHP), lp = txp_ui_get(g->c, ID_FLP), sl = txp_ui_get(g->c, ID_FSLOPE), live;
-        int mh = pmod(g, ID_FHP, &live), ml = pmod(g, ID_FLP, &live);
-        float xh = x + w * hz_x((float)hp), xl = x + w * hz_x((float)lp), st = 0.10f + 0.06f * (float)sl;
-        for (int i = 0; i <= 64; i++) {
-            float a = (float)i / 64.f, xx = x + a * w, att = 0.f, yy;
-            if (hp > 0 && a < hz_x((float)hp)) att += (hz_x((float)hp) - a) / st;
-            if (lp < 127 && a > hz_x((float)lp)) att += (a - hz_x((float)lp)) / st;
-            att = att > 1.f ? 1.f : att;
-            yy = y + 8.f + att * (h - 12.f);
-            if (i) LN(g, c, px, py, xx, yy, lw2, C_INK);
-            px = xx; py = yy;
-        }
-        if (hp > 0) dashed(g, c, xh, y + 2.f, y + h - 2.f, mh ? C_RED : C_DIM);
-        if (lp < 127) dashed(g, c, xl, y + 2.f, y + h - 2.f, ml ? C_RED : C_DIM);
-        TX(g, c, x, y + h - 4.f, 8.5f, 450.f, 0.f, 0, C_FAINT, "20");
-        TX(g, c, x + w - TW(g, 8.5f, 450.f, 0.f, 0, "20k"), y + h - 4.f, 8.5f, 450.f, 0.f, 0, C_FAINT, "20k");
+    } else if (sec == SEC_FILTER) {       /* the response: HIGH PASS then LOW PASS, a peak at each edge its RESONANCE
+                                          * lifts (as the drawer's; a mark under an edge a source moves: red) */
+        int live, mh = pmod(g, ID_FHP, &live) || pmod(g, ID_FHRES, &live), ml = pmod(g, ID_FLP, &live) || pmod(g, ID_FRES, &live);
+        float pk[4];
+        fr_curve(g, c, x, y + 2.f, w, h - 4.f, lw2, on ? C_INK : C_DIM, 0.f, pk);
+        wid_add(g, TXG_W_FPEAK, 5, x, y + 2.f + (h - 4.f) * FR_TOP / (FR_TOP - FR_BOT), w, 1.f);
+        if (txp_ui_get(g->c, ID_FHP) > 0) wid_add(g, TXG_W_FPEAK, 3, pk[0] - 3.f, pk[1] - 3.f, 6.f, 6.f);
+        if (txp_ui_get(g->c, ID_FLP) < 127) wid_add(g, TXG_W_FPEAK, 4, pk[2] - 3.f, pk[3] - 3.f, 6.f, 6.f);
+        if (mh && txp_ui_get(g->c, ID_FHP) > 0) R(g, c, pk[0] - 0.5f, y + h - 5.f, 1.f, 4.f, C_RED);
+        if (ml && txp_ui_get(g->c, ID_FLP) < 127) R(g, c, pk[2] - 0.5f, y + h - 5.f, 1.f, 4.f, C_RED);
     } else if (sec == SEC_DELAY) {        /* the echoes: spaced by TIME, fading by FEEDBACK */
         float tm = (float)txp_ui_get(g->c, ID_GTIME) / 133.f, fb = (float)txp_ui_get(g->c, ID_GFB) / 127.f,
               mix = (float)txp_ui_get(g->c, ID_GMIX) / 127.f, sp = 6.f + tm * 26.f, a = 1.f;
@@ -2493,6 +2585,207 @@ static void draw_bin(txg_t *g, frui_canvas *c)
     (void)wrapn(g, c, x + pad, yy, iw, BIN_HOW, nh, lh, 11.5f, C_DIM);
     (void)wrapn(g, c, x + pad, yy + lh * (float)nh, iw, BIN_KEPT, nk, lh, 11.5f, C_FAINT + 0x00303030u);
     ZFIT(y >= TOP_H);
+}
+/* ---- GROOVE as the FM-1's GROOVE LANES page shows it (firmware/src/ui.c draw_groove_row): a lane's ROLE (its PART and
+ * CYCLE in one list: FREE, AUTO, PULSE, OFFBEAT, FILL, then its own cycle of 2 .. 9 pulses over the TYPE's span), read
+ * by what it does ("AUTO: PULSE", "5 PER 4 BEATS"); its pulse: the span's beats as ticks, the slots (the strong ones
+ * larger), a red cursor sweeping it with the song position; a sound the groove leaves alone: FLOWS FREE */
+static const char *const GR_PN[5] = { "AUTO", "PULSE", "OFFBEAT", "FILL", "FREE" };
+static void role_text(const txp_ui_lane_t *l, char *t, size_t n)
+{
+    int r = l->grole;
+    if (r == 0) snprintf(t, n, "FREE");
+    else if (r >= 5) snprintf(t, n, "%d PER %d BEATS", r - 3, l->gbeats ? l->gbeats : 4);
+    else if (r == 1 && l->gwl && l->gpart && l->gpart < 4) snprintf(t, n, "AUTO: %s", GR_PN[l->gpart]);
+    else snprintf(t, n, "%s", r == 1 ? "AUTO" : GR_PN[r - 1]);
+}
+static void role_set(txg_t *g, int k, int d)   /* the role list stepped (its ends kept): PART and CYCLE as ui.c sets them */
+{
+    int r = g->sn.ui.lane[k].grole + d;
+    r = r < 0 ? 0 : r > (int)TXP_GROLE_N - 1 ? (int)TXP_GROLE_N - 1 : r;
+    if (r == g->sn.ui.lane[k].grole) return;
+    set_param(g, TXP_ID_LANE(k, 48), r == 0 ? 4 : r <= 4 ? r - 1 : 0);
+    set_param(g, TXP_ID_LANE(k, 49), r > 4 ? r - 4 : 0);
+    g->sn.ui.lane[k].grole = (uint8_t)r;   /* (shown at once; the app's next publication confirms it) */
+}
+/* the role's stepper, < AUTO: PULSE >, w wide: a click on it the next, on an arrow that way; its text a size down when
+ * long (never cut: zone_fit) */
+static void role_box(txg_t *g, frui_canvas *c, int k, float x, float y, float w, float h, uint32_t seg, uint32_t panel)
+{
+    char t[32];
+    float fs = 12.f, tw;
+    role_text(&g->sn.ui.lane[k], t, sizeof t);
+    while (fs > 9.5f && TW(g, fs, 500.f, 0.f, FRUI_TNUM, t) > w - 26.f) fs -= 0.5f;
+    tw = TW(g, fs, 500.f, 0.f, FRUI_TNUM, t);
+    ZFIT(tw <= w - 26.f);
+    RR(g, c, x, y, w, h, 3.f, seg);
+    chevron(g, c, x + 7.f, y + h * 0.5f, -1, C_DIM);
+    chevron(g, c, x + w - 7.f, y + h * 0.5f, 1, C_DIM);
+    TX(g, c, x + (w - tw) * 0.5f, y + h * 0.5f + CAP(g, fs) * 0.5f, fs, 500.f, 0.f, FRUI_TNUM, C_INK, t);
+    wid_add2(g, TXG_W_GROLE, k, panel, 1, x, y, w, h);   /* (id 1: the panel's, 0: the drawer's) */
+    wid_add2(g, TXG_W_GROLE, k, panel, -1, x, y, 18.f, h);
+    wid_add2(g, TXG_W_GROLE, k, panel, 1, x + w - 18.f, y, 18.f, h);
+}
+static void pulse_strip(txg_t *g, frui_canvas *c, int k, float x, float y, float w, float h, int tag)
+{
+    const txp_ui_lane_t *l = &g->sn.ui.lane[k];
+    int beats = l->gbeats ? l->gbeats : 4;
+    float cy = roundf(y + h * 0.5f);
+    uint32_t col = lane_col(g, k);
+    for (int j = 0; j <= beats && j <= 32; j++) R(g, c, roundf(x + w * (float)j / (float)beats) - 0.5f, cy + 5.f, 1.f, 4.f, C_FAINT);
+    R(g, c, x, cy, w, 1.f, C_MSTRK);
+    if (!l->gwl || !l->gns) {            /* (no pulse: what it means over the flat line) */
+        const char *m = !l->gwl ? "FLOWS FREE" : "NO PULSE";
+        LBL(g, c, x + (w - LBLW(g, 9.f, m)) * 0.5f, cy - 5.f, 9.f, C_DIM, m);
+        ZFIT(LBLW(g, 9.f, m) <= w);
+    } else {
+        for (int j = 0; j < l->gns && j < (int)TXP_GSLOT_N; j++) {
+            float sz = l->gw[j] >= 28u ? 6.f : l->gw[j] >= 8u ? 3.5f : 0.f, sx = x + w * (float)l->gpos[j] / 256.f;
+            if (sz > 0.f) RR(g, c, sx - sz * 0.5f, cy - sz * 0.5f, sz, sz, 1.f, col);
+        }
+        if (l->gcur >= 0) R(g, c, x + w * (float)l->gcur / 256.f - 0.5f, cy - 8.f, 1.f, 16.f, C_RED);
+    }
+    wid_add(g, TXG_W_GPULSE, tag, x, y, w, h);
+}
+/* the tempo key's panel, under the key (a click outside closes it): TEMPO (- the tempo +, TAP, FOLLOW OWN | HOST and,
+ * HOST chosen, what comes in), then GROOVE (TYPE, AMOUNT, SHIFT; each lane in use: its number and sound, its role, its
+ * pulse; more lanes than fit: the wheel scrolls them). Following the host: - + TAP off (the host sets the tempo) */
+#define TP_W 640.f
+#define TP_P 14.f
+#define TP_TW 212.f                      /* (TEMPO's column) */
+#define TP_RH 50.f                       /* (a lane's row) */
+#define TP_GH 82.f                       /* (GROOVE's head: its name, TYPE AMOUNT SHIFT, the line) */
+static int tp_own(const wid_t *w)        /* a control of the tempo key's panel */
+{
+    return w->kind == TXG_W_TSTEP || w->kind == TXG_W_TWELL || w->kind == TXG_W_TAP || w->kind == TXG_W_FOLLOW ||
+           (w->kind == TXG_W_GROLE && w->id == 1u) ||
+           ((w->kind == TXG_W_PARAM || w->kind == TXG_W_STEP) &&
+            (w->id == TXP_ID_GLOB(TXP_PG_GTYPE) || w->id == TXP_ID_GLOB(TXP_PG_GAMOUNT) || w->id == TXP_ID_GLOB(TXP_PG_GSHIFT)));
+}
+static void tp_key(txg_t *g, frui_canvas *c, float x, float y, float w, float h, const char *t, int off, int kind, int lane)
+{
+    RR(g, c, x, y, w, h, 3.f, C_BTN); RRS(g, c, x, y, w, h, 3.f, C_LINE);
+    if (t[0]) LBL(g, c, x + (w - LBLW(g, 11.f, t)) * 0.5f, y + h * 0.5f + CAP(g, 11.f) * 0.5f, 11.f, off ? C_FAINT : C_INK, t);
+    if (!off) wid_add(g, kind, lane, x, y, w, h);
+}
+static int tp_rows_fit(const txg_t *g, float y)   /* the GROOVE rows that fit under the panel's top y */
+{
+    int n = (int)((g->H - 12.f - y - 2.f * TP_P - TP_GH + 6.f) / TP_RH);
+    return n < 1 ? 1 : n;
+}
+static void draw_tempo(txg_t *g, frui_canvas *c)
+{
+    static const char *const SRC[2] = { "OWN", "HOST" };
+    const txp_snap_t *sn = &g->sn;
+    int sync = sn->synced, fit = tp_rows_fit(g, TOP_H - 4.f), nr = g->nlane < fit ? g->nlane : fit;
+    float kc = g->tk_x + TK_W * 0.5f, x = fminf(fmaxf(kc - 120.f, 16.f), g->W - 16.f - TP_W), y = TOP_H - 4.f;
+    float th = 20.f + 36.f + 44.f + 18.f + 24.f + (sn->follow ? 24.f : 0.f), gh = TP_GH + TP_RH * (float)nr - 6.f;
+    float h = fmaxf(th, gh) + 2.f * TP_P, tx = x + TP_P, tw = TP_TW, yy, gx = x + TP_P + TP_TW + 24.f, gw = TP_W - (gx - x) - TP_P;
+    char t[48];
+    uint32_t kc2 = sync ? C_FAINT : C_INK;
+    if (g->gr_top > g->nlane - nr) g->gr_top = g->nlane - nr;
+    if (g->gr_top < 0) g->gr_top = 0;
+    wid_add(g, TXG_W_PICKER, -6, x, y, TP_W, h);
+    g->tp_r[0] = x; g->tp_r[1] = y; g->tp_r[2] = TP_W; g->tp_r[3] = h;
+    frui_rrect_shadow(c, x * g->S, y * g->S, TP_W * g->S, h * g->S, 4.f * g->S, 16.f * g->S, 0xAA000000u);
+    RR(g, c, x, y, TP_W, h, 4.f, C_PANEL); RRS(g, c, x, y, TP_W, h, 4.f, 0xFF34312Fu);
+    for (int i = 1; i < 7; i++) R(g, c, kc - (float)i, y - 7.f + (float)i, 2.f * (float)i, 1.f, C_PANEL);   /* (its arrow to the key) */
+    /* TEMPO */
+    yy = y + TP_P;
+    LBL(g, c, tx, yy + 9.f, 10.5f, C_DIM, "TEMPO");
+    yy += 20.f;
+    tp_key(g, c, tx, yy, 28.f, 28.f, "", sync, TXG_W_TSTEP, -1);
+    LN(g, c, tx + 9.f, yy + 14.f, tx + 19.f, yy + 14.f, 1.4f, kc2);
+    tp_key(g, c, tx + tw - 28.f, yy, 28.f, 28.f, "", sync, TXG_W_TSTEP, 1);
+    LN(g, c, tx + tw - 19.f, yy + 14.f, tx + tw - 9.f, yy + 14.f, 1.4f, kc2);
+    LN(g, c, tx + tw - 14.f, yy + 9.f, tx + tw - 14.f, yy + 19.f, 1.4f, kc2);
+    {
+        float fx = tx + 34.f, fw = tw - 68.f, vv, uw = LBLW(g, 10.5f, "BPM"), vx;
+        tempo_text(t, sizeof t, sync ? sn->tempo10 : sn->own10);
+        vv = TW(g, 15.f, 500.f, 0.f, FRUI_TNUM, t);
+        vx = fx + (fw - vv - 6.f - uw) * 0.5f;
+        RR(g, c, fx, yy, fw, 28.f, 3.f, C_WELL); RRS(g, c, fx, yy, fw, 28.f, 3.f, C_LINE);
+        TX(g, c, vx, yy + 14.f + CAP(g, 15.f) * 0.5f, 15.f, 500.f, 0.f, FRUI_TNUM, C_INK, t);
+        LBL(g, c, vx + vv + 6.f, yy + 14.f + CAP(g, 10.5f) * 0.5f, 10.5f, C_DIM, "BPM");
+        ZFIT(vv + 6.f + uw <= fw - 8.f);
+        if (!sync) wid_add(g, TXG_W_TWELL, -1, fx, yy, fw, 28.f);
+    }
+    yy += 36.f;
+    tp_key(g, c, tx, yy, tw, 28.f, "TAP", sync, TXG_W_TAP, -1);
+    yy += 44.f;
+    LBL(g, c, tx, yy + 9.f, 10.5f, C_DIM, "FOLLOW");
+    yy += 18.f;
+    for (int i = 0; i < 2; i++) {        /* (SETTINGS' segments) */
+        float sw = tw * 0.5f, sx = tx + (float)i * sw;
+        int on = i == (sn->follow ? 1 : 0);
+        RR(g, c, sx, yy, sw - 4.f, 24.f, 3.f, on ? C_SEG : C_BTN);
+        LBL(g, c, sx + (sw - 4.f - LBLW(g, 11.f, SRC[i])) * 0.5f, yy + 12.f + CAP(g, 11.f) * 0.5f, 11.f, on ? C_INK : C_DIM, SRC[i]);
+        if (on) R(g, c, sx + 6.f, yy + 22.f, sw - 16.f, 2.f, C_RED);
+        wid_add(g, TXG_W_FOLLOW, i, sx, yy, sw - 4.f, 24.f);
+    }
+    yy += 24.f;
+    if (sn->follow) {                    /* (HOST: what comes in) */
+        if (sync) snprintf(t, sizeof t, "HOST %d.%d BPM", sn->host10 / 10, sn->host10 % 10);
+        else snprintf(t, sizeof t, "NO HOST TEMPO: OWN PLAYS");
+        yy += 14.f;
+        if (sync) { CI(g, c, tx + 3.f, yy + 5.f, 5.f, frui_alpha(C_RED, 0.25f)); CI(g, c, tx + 3.f, yy + 5.f, 3.f, C_RED); }
+        else RI(g, c, tx + 3.f, yy + 5.f, 3.f, 1.f, C_DIM);
+        LBL(g, c, tx + 12.f, yy + 5.f + CAP(g, 10.5f) * 0.5f, 10.5f, sync ? C_INK : C_DIM, t);
+        ZFIT(12.f + LBLW(g, 10.5f, t) <= tw + TP_P);
+    }
+    /* GROOVE */
+    R(g, c, gx - 12.f, y + TP_P, 1.f, h - 2.f * TP_P, C_LINE);
+    yy = y + TP_P;
+    LBL(g, c, gx, yy + 9.f, 10.5f, C_DIM, "GROOVE");
+    if (nr < g->nlane) {                 /* (scrolled: which lanes show) */
+        snprintf(t, sizeof t, "LANES %d-%d OF %d", g->gr_top + 1, g->gr_top + nr, g->nlane);
+        LBL(g, c, gx + gw - LBLW(g, 9.f, t), yy + 9.f, 9.f, C_FAINT, t);
+    }
+    yy += 20.f;
+    {   /* TYPE (a choice), AMOUNT (a fader), SHIFT (a number: drag, wheel) */
+        uint32_t ti = TXP_ID_GLOB(TXP_PG_GTYPE), ai = TXP_ID_GLOB(TXP_PG_GAMOUNT), si = TXP_ID_GLOB(TXP_PG_GSHIFT);
+        int av = txp_ui_get(g->c, ai), ahi = txp_ui_hi(ai), live, am = pmod(g, ai, &live);
+        float bx = gx + 70.f, bw = 110.f, fw = gw - 200.f, f = ahi > 0 ? (float)av / (float)ahi : 0.f;
+        LBL(g, c, gx, yy + 11.f + CAP(g, 11.f) * 0.5f, 11.f, C_INK, "TYPE");
+        vtext(g, ti, t, sizeof t);
+        RR(g, c, bx, yy, bw, 22.f, 3.f, C_SEG);
+        chevron(g, c, bx + 7.f, yy + 11.f, -1, C_DIM); chevron(g, c, bx + bw - 7.f, yy + 11.f, 1, C_DIM);
+        TX(g, c, bx + (bw - TW(g, 12.f, 500.f, 0.f, FRUI_TNUM, t)) * 0.5f, yy + 11.f + CAP(g, 12.f) * 0.5f, 12.f, 500.f, 0.f, FRUI_TNUM, C_INK, t);
+        ZFIT(TW(g, 12.f, 500.f, 0.f, FRUI_TNUM, t) <= bw - 28.f);
+        wid_add2(g, TXG_W_PARAM, (int)ti, ti, 0, bx, yy, bw, 22.f);
+        wid_add2(g, TXG_W_STEP, (int)ti, ti, -1, bx, yy, 18.f, 22.f);
+        wid_add2(g, TXG_W_STEP, (int)ti, ti, 1, bx + bw - 18.f, yy, 18.f, 22.f);
+        LBL(g, c, gx + 200.f, yy + 11.f + CAP(g, 11.f) * 0.5f, 11.f, am ? C_RED : C_INK, "AMOUNT");
+        snprintf(t, sizeof t, "%d", av);
+        TX(g, c, gx + gw - TW(g, 12.f, 500.f, 0.f, FRUI_TNUM, t), yy + 11.f + CAP(g, 12.f) * 0.5f, 12.f, 500.f, 0.f, FRUI_TNUM, C_INK, t);
+        yy += 28.f;
+        fader(g, c, gx + 200.f, yy + 1.f, fw, f, 0.f, am && live >= 0 && ahi > 0 ? (float)live / (float)ahi : -1.f, 0, 1.f, 0.f, -1.f);
+        wid_add2(g, TXG_W_PARAM, (int)ai, ai, 0, gx + 196.f, yy - 30.f, fw + 4.f, 40.f);
+        wid_track(g, gx + 200.f, fw);
+        LBL(g, c, gx, yy + 4.f + CAP(g, 11.f) * 0.5f, 11.f, C_INK, "SHIFT");
+        snprintf(t, sizeof t, "%d", txp_ui_get(g->c, si));
+        TX(g, c, gx + 180.f - TW(g, 12.f, 500.f, 0.f, FRUI_TNUM, t), yy + 4.f + CAP(g, 12.f) * 0.5f, 12.f, 500.f, 0.f, FRUI_TNUM, C_INK, t);
+        wid_add2(g, TXG_W_PARAM, (int)si, si, 0, gx, yy - 6.f, 184.f, 20.f);
+        wid_track(g, gx, 184.f);
+        yy += 24.f;
+    }
+    R(g, c, gx, yy, gw, 1.f, C_LINE);
+    yy += 10.f;
+    for (int i = 0; i < nr; i++) {
+        int k = g->gr_top + i;
+        const txp_ui_lane_t *l = &g->sn.ui.lane[k];
+        float ry = yy + (float)i * TP_RH;
+        char nm[40];
+        snprintf(t, sizeof t, "%d", k + 1);
+        TX(g, c, gx, ry + 14.f, 12.f, 500.f, 0.f, FRUI_TNUM, C_DIM, t);
+        if (!used(g, k)) { TX(g, c, gx + 16.f, ry + 14.f, 13.f, 600.f, 0.f, 0, C_FAINT, "Empty"); continue; }
+        cap_name(nm, l->snd, sizeof nm);
+        ell(g, t, sizeof t, nm, 130.f, 13.f, 600.f, 0.f);   /* (to the pulse's start) */
+        TX(g, c, gx + 16.f, ry + 14.f, 13.f, 600.f, 0.f, 0, l->gwl ? C_INK : C_DIM, t);
+        role_box(g, c, k, gx + 16.f, ry + 22.f, 118.f, 22.f, C_SEG, 1u);
+        pulse_strip(g, c, k, gx + 150.f, ry + 4.f, gw - 150.f, 40.f, k);
+    }
+    ZFIT(y + h <= g->H);
 }
 /* the strip, the EFFECTS zone: the whole mix, after all lanes, sunk under SOUND; a dark gap over it, its band (a title
  * bar: what it is, set as SOUND's tag; OUTPUT at its right end: out_switch), then its sections, each on its own ground, a small arrow between
@@ -3104,7 +3397,7 @@ static void draw_settings(txg_t *g, frui_canvas *c)
     (void)field(g, c, x, y, iw, "Transpose", TXP_ID_GLOB(TXP_PG_TRANS));
     /* TIMING */
     x = 2.f * gw + pad; y = OV_Y0 + 8.f;
-    group(g, c, x, y, "TIMING", "The host's tempo leads when it gives one.");
+    group(g, c, x, y, "TIMING", "FOLLOW (the tempo key): the host's or the own.");
     y += 58.f;
     y = tempo_field(g, c, x, y, iw, "Tempo", 10);
     y = tempo_field(g, c, x, y, iw, "Fine (0.1 BPM)", 1);
@@ -3241,8 +3534,9 @@ static void groups(txg_t *g, frui_canvas *c, const grp_t *gr, int ng, int rows, 
         float gw = cw * (float)gc + 6.f * (float)(gc - 1);
         LBL(g, c, xx, y + 9.f, 9.5f, C_DIM, gr[i].t);
         R(g, c, xx + LBLW(g, 9.5f, gr[i].t) + 8.f, y + 5.f, fmaxf(gw - LBLW(g, 9.5f, gr[i].t) - 8.f, 0.f), 1.f, C_LINE);
-        for (int j = 0; j < gr[i].n; j++)
-            pcell(g, c, xx + (cw + 6.f) * (float)(j / rows), y + 16.f + (ch + 6.f) * (float)(j % rows), cw, ch, gr[i].id[j], 0, 0);
+        for (int j = 0; j < gr[i].n; j++)   /* (the FILTER's resonances by their whole name: HP RESONANCE, LP RESONANCE) */
+            pcell(g, c, xx + (cw + 6.f) * (float)(j / rows), y + 16.f + (ch + 6.f) * (float)(j % rows), cw, ch, gr[i].id[j],
+                  gr[i].id[j] == ID_FHRES ? "HP RESONANCE" : gr[i].id[j] == ID_FRES ? "LP RESONANCE" : 0, 0);
         xx += gw + 18.f;
     }
 }
@@ -3287,47 +3581,39 @@ static void graph_big(txg_t *g, frui_canvas *c, int sec, float x, float y, float
         return;
     }
     RR(g, c, x, y, w, h, 2.f, C_WELL);
-    if (sec == SEC_FILTER) {             /* the response: HIGH PASS then LOW PASS, each its RESONANCE at its cutoff, in Hz */
-        static const float GF[4] = { 100.f, 1000.f, 10000.f, 0.f };
+    if (sec == SEC_FILTER) {             /* the response: HIGH PASS then LOW PASS, each its RESONANCE at its cutoff, in Hz;
+                                          * a dot at each peak with its cutoff and resonance ("176 Hz  64"; red: moved) */
+        static const float GF[3] = { 100.f, 1000.f, 10000.f };
         static const char *const GN[3] = { "100", "1k", "10k" };
-        int hp = txp_ui_get(g->c, ID_FHP), lp = txp_ui_get(g->c, ID_FLP), sl = txp_ui_get(g->c, ID_FSLOPE), live;
-        int mh = pmod(g, ID_FHP, &live), ml = pmod(g, ID_FLP, &live);
-        float res = (float)txp_ui_get(g->c, ID_FRES) / 127.f, hres = (float)txp_ui_get(g->c, ID_FHRES) / 127.f,
-              st = 0.10f + 0.06f * (float)sl, ix = x + 8.f, iw = w - 16.f,
-              iy = y + 18.f, ih = h - 34.f, xh = ix + iw * hz_x((float)hp), xl = ix + iw * hz_x((float)lp);
-        for (int i = 0; i < 3; i++) {    /* (the decades: 20 Hz .. 20 kHz, log) */
+        int hp = txp_ui_get(g->c, ID_FHP), lp = txp_ui_get(g->c, ID_FLP), live;
+        int mh = pmod(g, ID_FHP, &live) || pmod(g, ID_FHRES, &live), ml = pmod(g, ID_FLP, &live) || pmod(g, ID_FRES, &live);
+        float ix = x + 8.f, iw = w - 16.f, iy = y + 22.f, ih = h - 38.f, pk[4];
+        char rv[16];
+        for (int i = 0; i < 3; i++) {    /* (the decades: 20 Hz .. 20 kHz, log; 0 dB) */
             float gx = ix + iw * log10f(GF[i] / 20.f) / 3.f;
             R(g, c, gx, iy, 1.f, ih, C_LINE);
             TX(g, c, gx - TW(g, 8.5f, 450.f, 0.f, 0, GN[i]) * 0.5f, y + h - 5.f, 8.5f, 450.f, 0.f, 0, C_FAINT, GN[i]);
         }
+        R(g, c, ix, iy + ih * FR_TOP / (FR_TOP - FR_BOT), iw, 1.f, C_LINE);
         TX(g, c, ix, y + h - 5.f, 8.5f, 450.f, 0.f, 0, C_FAINT, "20");
         TX(g, c, ix + iw - TW(g, 8.5f, 450.f, 0.f, 0, "20k"), y + h - 5.f, 8.5f, 450.f, 0.f, 0, C_FAINT, "20k");
-        for (int i = 0; i <= 96; i++) {
-            float a = (float)i / 96.f, att = 0.f, bump = 0.f, yy;
-            if (hp > 0) {
-                float d = hz_x((float)hp) - a;
-                if (d > 0.f) att += d / st;
-                bump += hres * expf(-d * d * 900.f);
-            }
-            if (lp < 127) {
-                float d = a - hz_x((float)lp);
-                if (d > 0.f) att += d / st;
-                bump += res * expf(-d * d * 900.f);
-            }
-            att = att > 1.f ? 1.f : att;
-            yy = iy + ih * 0.22f + att * ih * 0.78f - bump * ih * 0.2f;
-            if (i) LN(g, c, px, py, ix + a * iw, yy, lw2, C_INK);
-            px = ix + a * iw; py = yy;
-        }
+        fr_curve(g, c, ix, iy, iw, ih, lw2, on ? C_INK : C_DIM, 0.06f, pk);
+        wid_add(g, TXG_W_FPEAK, 2, ix, iy + ih * FR_TOP / (FR_TOP - FR_BOT), iw, 1.f);
+        if (hp > 0) wid_add(g, TXG_W_FPEAK, 0, pk[0] - 3.f, pk[1] - 3.f, 6.f, 6.f);
+        if (lp < 127) wid_add(g, TXG_W_FPEAK, 1, pk[2] - 3.f, pk[3] - 3.f, 6.f, 6.f);
         if (hp > 0) {
-            dashed(g, c, xh, iy, iy + ih, mh ? C_RED : C_DIM);
-            vtext(g, ID_FHP, t, sizeof t);
-            TX(g, c, fminf(xh + 4.f, ix + iw - TW(g, 9.5f, 500.f, 0.f, FRUI_TNUM, t)), y + 12.f, 9.5f, 500.f, 0.f, FRUI_TNUM, mh ? C_RED : C_INK, t);
+            vtext(g, ID_FHP, t, sizeof t); vtext(g, ID_FHRES, rv, sizeof rv);
+            snprintf(t + strlen(t), sizeof t - strlen(t), "  %s", rv);
+            CI(g, c, pk[0], pk[1], 3.f, mh ? C_RED : C_INK);
+            TX(g, c, fminf(pk[0] + 8.f, ix + iw - TW(g, 9.5f, 500.f, 0.f, FRUI_TNUM, t)), fmaxf(pk[1] - 4.f, y + 12.f), 9.5f, 500.f, 0.f,
+               FRUI_TNUM, mh ? C_RED : C_DIM, t);
         }
         if (lp < 127) {
-            dashed(g, c, xl, iy, iy + ih, ml ? C_RED : C_DIM);
-            vtext(g, ID_FLP, t, sizeof t);
-            TX(g, c, fmaxf(xl - 4.f - TW(g, 9.5f, 500.f, 0.f, FRUI_TNUM, t), ix), y + 12.f, 9.5f, 500.f, 0.f, FRUI_TNUM, ml ? C_RED : C_INK, t);
+            vtext(g, ID_FLP, t, sizeof t); vtext(g, ID_FRES, rv, sizeof rv);
+            snprintf(t + strlen(t), sizeof t - strlen(t), "  %s", rv);
+            CI(g, c, pk[2], pk[3], 3.f, ml ? C_RED : C_INK);
+            TX(g, c, fmaxf(pk[2] - 8.f - TW(g, 9.5f, 500.f, 0.f, FRUI_TNUM, t), ix), fmaxf(pk[3] - 4.f, y + 12.f), 9.5f, 500.f, 0.f,
+               FRUI_TNUM, ml ? C_RED : C_DIM, t);
         }
         if (hp <= 0 && lp >= 127) TX(g, c, ix, y + 12.f, 9.5f, 450.f, 0.f, 0, C_DIM, "Both open: the mix passes as it is.");
     } else if (sec == SEC_DELAY) {       /* the echoes: spaced by TIME, fading by FEEDBACK, each a cloud of GRAINS */
@@ -3488,12 +3774,12 @@ static void draw_fxd(txg_t *g, frui_canvas *c)
         static const grp_t G[5][4] = {
             { { "LEVEL", 2, { ID_CTHR, G_ID(31) } }, { "TIME", 2, { G_ID(28), G_ID(29) } }, { "SHAPE", 2, { ID_CRATIO, ID_CON } } },
             { { "AMOUNT", 2, { ID_DAMT, ID_DMIX } }, { "COLOUR", 2, { ID_DTONE, ID_DTYPE } } },
-            { { "HIGH PASS", 2, { ID_FHP, ID_FHRES } }, { "LOW PASS", 2, { ID_FLP, ID_FRES } }, { "SLOPE", 1, { ID_FSLOPE } } },
+            { { "CUTOFF", 2, { ID_FHP, ID_FLP } }, { "SHAPE", 3, { ID_FHRES, ID_FRES, ID_FSLOPE } } },
             { { "TIME", 4, { ID_GTIME, ID_GFB, G_ID(12), G_ID(11) } }, { "GRAINS", 5, { G_ID(3), G_ID(4), G_ID(5), G_ID(8), G_ID(7) } },
               { "COLOUR", 6, { G_ID(6), G_ID(15), G_ID(9), G_ID(10), G_ID(13), G_ID(14) } }, { "MIX", 1, { ID_GMIX } } },
             { { "SPACE", 3, { G_ID(21), ID_RDECAY, G_ID(20) } }, { "COLOUR", 5, { G_ID(19), G_ID(23), G_ID(24), G_ID(25), G_ID(22) } },
               { "TYPE \xC2\xB7 MIX", 2, { ID_RTYPE, ID_RMIX } } } };
-        static const int NG[5] = { 3, 2, 3, 4, 3 }, ROWS[5] = { 2, 2, 2, 3, 3 };
+        static const int NG[5] = { 3, 2, 2, 4, 3 }, ROWS[5] = { 2, 2, 2, 3, 3 };
         fxd_title(g, c, 16.f, by + 12.f, gw, SEC_NAME[tab], C_INK, WHY[tab]);
         graph_big(g, c, tab, 16.f, by + 38.f, gw, y1 - 12.f - (by + 38.f), sec_on(g, tab));
         groups(g, c, G[tab], NG[tab], ROWS[tab], gw + 40.f, by + 12.f, x1 - gw - 56.f, y1 - 12.f - (by + 12.f));
@@ -4069,6 +4355,7 @@ static void draw_all(txg_t *g, frui_canvas *c)
         if (g->ov == OV_SAVE) draw_save(g, c);
         if (g->ov == OV_RND) draw_rnd(g, c);
         if (g->ov == OV_BIN) draw_bin(g, c);
+        if (g->ov == OV_TEMPO) draw_tempo(g, c);
                 if (g->menu_on) draw_menu(g, c);
     }
     hint_tip(g, c);
@@ -4186,7 +4473,8 @@ int txg_tick(txg_t *g)
         memset(u.envf, 0, sizeof u.envf);
         u.comp_gr10 = u.comp_in10 = u.comp_out10 = 0; u.out_db10 = 0;
         memset(u.ms_db10, 0, sizeof u.ms_db10); u.ms_corr = 0; memset(u.gon, 0, sizeof u.gon); u.gon_blk = 0;
-        for (k = 0; k < (int)TXP_LANES; k++) u.lane[k].cnt = 0;
+        for (k = 0; k < (int)TXP_LANES; k++) { u.lane[k].cnt = 0; u.lane[k].gcur = 0; }   /* (the pulses' cursors:
+                                          * with the activity) */
         h = fnv(h, &u, sizeof u);
     }
     h = fnv(h, g->sn.pv, sizeof g->sn.pv);
@@ -4199,6 +4487,12 @@ int txg_tick(txg_t *g)
     h = fnv(h, &g->hover_kind, sizeof g->hover_kind); h = fnv(h, &g->hover_lane, sizeof g->hover_lane);
     h = fnv(h, &g->drag, sizeof g->drag); h = fnv(h, &g->rtop, sizeof g->rtop); h = fnv(h, &g->fx_tab, sizeof g->fx_tab);
     h = fnv(h, &g->sn.tempo10, sizeof g->sn.tempo10);
+    {
+        int v[5] = { g->sn.own10, g->sn.host10, g->sn.follow, g->sn.synced, g->gr_top };
+        h = fnv(h, v, sizeof v);
+    }
+    for (k = 0; k < (int)TXP_LANES; k++)   /* (a pulse's cursor moved: a repaint with the activity) */
+        if (g->sn.ui.lane[k].gcur != g->gcur_drawn[k]) g->cm_dirty = 1;
     {
         int v[15] = { g->sb_fam, g->sb_cf << 8 | g->sb_ci, g->sb_top, g->pb_bank, g->pb_cur, g->pb_top, g->sv_slot, g->sv_wait > 0, txp_ui_win_w(g->c),
                       g->pv_on, g->pv_cnt, g->pv_act, g->pv_user, g->ov, txp_ui_dice(g->c) };
@@ -4258,8 +4552,8 @@ static int paint_into(txg_t *g, frui_canvas *c)
     } else if (moved && g->ov == OV_SND && g->pick < 0) {   /* (the engine browser: its preview's event line, meter) */
         region(g, c, g->W - OV_PREV + 1.f, OV_Y0, g->W, g->H);
         frui_clip_base(c, 0, 0, c->w, c->h);
-    } else if (moved && (g->ov == OV_NONE || g->ov == OV_SAVE || g->ov == OV_RND || g->ov == OV_BIN || g->ov == OV_FX) &&
-               g->pick < 0) {
+    } else if (moved && (g->ov == OV_NONE || g->ov == OV_SAVE || g->ov == OV_RND || g->ov == OV_BIN || g->ov == OV_FX ||
+                         g->ov == OV_TEMPO) && g->pick < 0) {
         rcol_t rc = rcols(g);
         top_r_t tr = top_r(g);
         region(g, c, 0, g->ct, g->PW, g->dr_y);
@@ -4267,11 +4561,14 @@ static int paint_into(txg_t *g, frui_canvas *c)
         region(g, c, rc.many - 4.f, g->ct + HDR_H, rc.ms - 2.f, g->dr_y);   /* (the rows' values: their live red marks) */
         region(g, c, 0, g->dr_y, g->W, g->H);
         region(g, c, tr.mx - 2.f, 0, tr.mx + tr.mw + 4.f, TOP_H - 1.f);
+        if (g->ov == OV_TEMPO) region(g, c, g->tp_r[0], g->tp_r[1], g->tp_r[0] + g->tp_r[2], g->tp_r[1] + g->tp_r[3]);   /* (its
+                                          * pulses' cursors) */
         frui_clip_base(c, 0, 0, c->w, c->h);
     } else { g->actn_drawn = g->actn; g->cm_dirty = 0; return 0; }
     g->cm_drawn[0] = g->cm_in; g->cm_drawn[1] = g->cm_out; g->cm_drawn[2] = g->cm_gr; g->cm_drawn[3] = g->cm_pk;
     for (int i = 0; i < 4; i++) g->ms_drawn[i] = g->ms_db[i];
     g->ms_drawn[4] = g->ms_c;
+    for (int k = 0; k < (int)TXP_LANES; k++) g->gcur_drawn[k] = g->sn.ui.lane[k].gcur;
     g->cm_dirty = 0;
     g->drawn = 1;
     g->last_px = c->px; g->last_w = c->w; g->last_h = c->h;
@@ -4330,7 +4627,7 @@ static const wid_t *hit(const txg_t *g, float x, float y)   /* the last-drawn co
         }
         return best;
     }
-    if (g->pick >= 0 || g->ov == OV_SAVE || g->ov == OV_RND || g->ov == OV_BIN) {
+    if (g->pick >= 0 || g->ov == OV_SAVE || g->ov == OV_RND || g->ov == OV_BIN || g->ov == OV_TEMPO) {
         for (int i = g->nw - 1; i >= 0; i--) {
             const wid_t *w = &g->w[i];
             int panel = w->kind == TXG_W_PICKER;
@@ -4341,10 +4638,11 @@ static const wid_t *hit(const txg_t *g, float x, float y)   /* the last-drawn co
                 if (g->ov == OV_RND && g->pick < 0 && (w->kind == TXG_W_RNDTICK || w->kind == TXG_W_RNDGO ||
                                                        (w->kind == TXG_W_CLOSE && w->lane == -3))) return w;
                 if (g->ov == OV_BIN && g->pick < 0 && bin_own(w)) return w;
+                if (g->ov == OV_TEMPO && g->pick < 0 && tp_own(w)) return w;
                 if (panel && !best) best = w;
             }
         }
-        if (best && (g->ov != OV_BIN || best->lane == -5)) return best;
+        if (best && (g->ov != OV_BIN || best->lane == -5) && (g->ov != OV_TEMPO || best->lane == -6)) return best;
         best = 0;
         if (g->pick >= 0) return 0;
     }
@@ -4359,7 +4657,8 @@ static const wid_t *hit(const txg_t *g, float x, float y)   /* the last-drawn co
         const wid_t *w = &g->w[i];
         if (w->kind == TXG_W_DOT || w->kind == TXG_W_PLACE || w->kind == TXG_W_MAPR || w->kind == TXG_W_CMETER || w->kind == TXG_W_TIP ||
             w->kind == TXG_W_FXD || w->kind == TXG_W_MBAR || w->kind == TXG_W_MSG || w->kind == TXG_W_NOMOVE || w->kind == TXG_W_MENU ||
-            w->kind == TXG_W_MSM || w->kind == TXG_W_LVL || w->kind == TXG_W_LOGO || w->kind == TXG_W_TOURLIT) continue;
+            w->kind == TXG_W_MSM || w->kind == TXG_W_LVL || w->kind == TXG_W_LOGO || w->kind == TXG_W_TOURLIT ||
+            w->kind == TXG_W_GPULSE || w->kind == TXG_W_FPEAK) continue;
         if (x >= w->r[0] && x < w->r[0] + w->r[2] && y >= w->r[1] && y < w->r[1] + w->r[3]) {
             if (w->kind == TXG_W_ROW || w->kind == TXG_W_ROWS) { if (!best || best->kind == TXG_W_ROWS) best = w; continue; }   /* (a row:
                                           * only when nothing in it is hit) */
@@ -4640,10 +4939,31 @@ static void list_move(txg_t *g, int d)   /* a browser's cursor, d items on (no w
     if (g->ov == OV_SND) sb_cursor(g, g->items[cur] >> 4, g->items[cur] & 15, 0);
     else g->pb_cur = g->items[cur];
 }
-static void tempo_step(txg_t *g, int d)
+static void tempo_step(txg_t *g, int d)   /* (the own tempo: the host's, while it plays, is the host's to set) */
 {
-    int b = g->sn.tempo10 + d;
-    txp_ui_tempo(g->c, b < 400 ? 400 : b > 2400 ? 2400 : b);
+    int b = (g->sn.synced ? g->sn.own10 : g->sn.tempo10) + d;
+    b = b < 400 ? 400 : b > 2400 ? 2400 : b;
+    txp_ui_tempo(g->c, b);
+    if (!g->sn.synced) g->sn.tempo10 = (uint16_t)b;
+    g->sn.own10 = (uint16_t)b;
+}
+static double now_s(void)                /* the window's clock (TAP's), seconds */
+{
+    struct timespec ts;
+    if (!timespec_get(&ts, TIME_UTC)) return 0.0;
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+}
+/* TAP as the FM-1's PLAY (tempo.c tempo_tap): the last four taps, the tempo from the third; two seconds apart: anew */
+static void tempo_tap(txg_t *g)
+{
+    double t = now_s();
+    if (g->tap_n && t - g->tap_t[g->tap_n - 1] > 2.0) g->tap_n = 0;
+    if (g->tap_n == 4) { memmove(g->tap_t, g->tap_t + 1, 3 * sizeof g->tap_t[0]); g->tap_n = 3; }
+    g->tap_t[g->tap_n++] = t;
+    if (g->tap_n >= 3 && g->tap_t[g->tap_n - 1] > g->tap_t[0]) {
+        int b = (int)lround(600.0 * (double)(g->tap_n - 1) / (g->tap_t[g->tap_n - 1] - g->tap_t[0]));
+        tempo_step(g, (b < 400 ? 400 : b > 2400 ? 2400 : b) - (g->sn.synced ? g->sn.own10 : g->sn.tempo10));
+    }
 }
 static int ov_key(txg_t *g, const frg_input *e)   /* the keys while an overlay is open */
 {
@@ -4667,7 +4987,7 @@ static int ov_key(txg_t *g, const frg_input *e)   /* the keys while an overlay i
         }
         return 0;
     }
-    if (g->ov == OV_SET || g->ov == OV_RND || g->ov == OV_BIN) return 0;
+    if (g->ov == OV_SET || g->ov == OV_RND || g->ov == OV_BIN || g->ov == OV_TEMPO) return 0;
     if (e->key == FRK_UP || e->key == FRK_DOWN) { list_move(g, e->key == FRK_UP ? -1 : 1); return 3; }
     if (e->key == FRK_PGUP || e->key == FRK_PGDN) { list_move(g, e->key == FRK_PGUP ? -10 : 10); return 3; }
     if ((e->key == FRK_LEFT || e->key == FRK_RIGHT) && !g->q[0]) {   /* the next family / bank */
@@ -4857,6 +5177,11 @@ static int input_(txg_t *g, const frg_input *e)
             g->ov = OV_NONE;
             if (w && w->kind == TXG_W_BINMENU) return 3;
         }
+        if (g->ov == OV_TEMPO && (!w || !(tp_own(w) || (w->kind == TXG_W_PICKER && w->lane == -6)))) {   /* (outside
+                                          * the tempo key's panel: it closes; on the key: closed) */
+            g->ov = OV_NONE;
+            if (w && w->kind == TXG_W_TKEY) return 3;
+        }
         if (g->ov == OV_RND && (!w || (w->kind != TXG_W_RNDTICK && w->kind != TXG_W_RNDGO && w->kind != TXG_W_CLOSE &&
                                        !(w->kind == TXG_W_PICKER && w->lane == -3)))) {   /* (outside RANDOM's list: it
                                           * closes, but on the dice (a roll, the list kept); on the arrow: closed) */
@@ -4882,6 +5207,11 @@ static int input_(txg_t *g, const frg_input *e)
         case TXG_W_SAVE: if (g->ov == OV_SND) sb_close(g, 0); mode_set(g, 0); save_open(g); break;
         case TXG_W_RNDMENU: if (g->ov == OV_SND) sb_close(g, 0); mode_set(g, 0); g->ov = OV_RND; g->pick = -1; break;
         case TXG_W_BINMENU: if (g->ov == OV_SND) sb_close(g, 0); mode_set(g, 0); g->ov = OV_BIN; g->pick = -1; break;
+        case TXG_W_TKEY: if (g->ov == OV_SND) sb_close(g, 0); mode_set(g, 0); g->ov = OV_TEMPO; g->pick = -1; g->q[0] = 0; break;
+        case TXG_W_TSTEP: tempo_step(g, k * ((e->mods & FRG_SHIFT) ? 1 : 10)); break;
+        case TXG_W_TAP: tempo_tap(g); break;
+        case TXG_W_FOLLOW: txp_ui_follow(g->c, k); g->sn.follow = (uint8_t)k; break;
+        case TXG_W_GROLE: if (used(g, k)) { if (!w->id) select_lane(g, k); role_set(g, k, w->v); } break;
         case TXG_W_RNDTICK: if (k >= 0 && k < 4) txp_ui_dice_set(g->c, txp_ui_dice(g->c) ^ 1 << k); break;
         case TXG_W_HELP: txg_tour_start(g, 0); break;
         case TXG_W_RND: case TXG_W_RNDGO:
@@ -5085,7 +5415,7 @@ static int input_(txg_t *g, const frg_input *e)
                       w->kind == TXG_W_GRIP || w->kind == TXG_W_MENU || w->kind == TXG_W_CLRALL || w->kind == TXG_W_MDONE ||
                       w->kind == TXG_W_MCLEAR || w->kind == TXG_W_DICE || w->kind == TXG_W_EDICE || w->kind == TXG_W_SDICE || w->kind == TXG_W_RND || w->kind == TXG_W_RNDTICK ||
                       w->kind == TXG_W_RNDGO || (w->kind == TXG_W_CLOSE && w->lane == -3) || w->kind == TXG_W_HELP ||
-                      w->kind == TXG_W_RNDMENU)) {
+                      w->kind == TXG_W_RNDMENU || w->kind == TXG_W_TKEY)) {
                 hk = w->kind == TXG_W_GRIP ? TXG_W_SRC : w->kind; hl = w->lane;   /* (the grip lights its tile) */
             }
             else if (w && w->kind == TXG_W_PARAM && txg_find(g, TXG_W_TIP, w->lane, r) && e->x >= r[0] && e->x < r[0] + r[2] &&
@@ -5168,6 +5498,14 @@ static int input_(txg_t *g, const frg_input *e)
             return 3;
         }
         if (w && w->kind == TXG_W_TEMPO) { tempo_step(g, (e->wheel > 0.f ? 1 : -1) * w->v); return 3; }
+        if (w && w->kind == TXG_W_TWELL) { tempo_step(g, (e->wheel > 0.f ? 1 : -1) * ((e->mods & FRG_SHIFT) ? 1 : 10)); return 3; }
+        if (w && w->kind == TXG_W_GROLE) { if (used(g, w->lane)) role_set(g, w->lane, e->wheel > 0.f ? 1 : -1); return 3; }
+        if (g->ov == OV_TEMPO && w && w->kind == TXG_W_PICKER && w->lane == -6) {   /* (the GROOVE rows: scrolled) */
+            int t0 = g->gr_top;
+            g->gr_top += e->wheel > 0.f ? -1 : 1;
+            if (g->gr_top < 0) g->gr_top = 0;   /* (draw_tempo keeps it under the last) */
+            return t0 != g->gr_top ? 3 : 2;
+        }
         if (w && w->kind == TXG_W_VOL) {
             uint32_t id = TXP_ID_LANE(w->lane, TXP_PL_LEVEL);
             int d = (int)lroundf(e->wheel * 2.f);

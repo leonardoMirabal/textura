@@ -29,8 +29,8 @@
  * WIDTH (the sides after SIDE: its own, none of the three moves another) and MONO; then OUTPUT (HEADPHONES, the plugin's
  * default: the mix's binaural pan; SPEAKERS: its level pan), its BINAURAL AMOUNT (0 .. 100 %, 100 at first) and HEAD
  * SIZE (SMALL MEDIUM LARGE, MEDIUM at first), settings: in the state, never a preset's nor the dice's.
- * The FM-1's tempo, clock, screen and status settings are not host parameters: the host's tempo leads (step 6) when it
- * gives one.
+ * The FM-1's tempo, clock, screen and status settings are not host parameters: the tempo key's FOLLOW (the window's,
+ * saved in the state) says whether the host's tempo leads (step 6, sb_tempo) when it gives one, or the app's own.
  *
  * The state: what a user scene keeps (scenes.c scn_capture: the landscape, LANES, each lane's sound, HOW MANY, HOW
  * ACTIVE, level, pan, mute and cards, the effects, the modulation, GROOVE, the tempo), the scene loaded last, and the
@@ -79,6 +79,7 @@
 #define SB_SCN_V1_HEX (2u * sizeof(scn_v1_t))   /* (a state of before: the FM-1's four-lane scene record) */
 #define SB_USER_HEX (SCN_NU * 2u * sizeof(scn_t))   /* the user scenes, all sixteen saved */
 _Static_assert(SB_SCN_HEX + SB_USER_HEX + 2048u < TXP_STATE_MAX, "the state fits bridge.h TXP_STATE_MAX");
+#define SB_NOBEAT 0xFFFFFFFFu            /* (sbx.beat_q8: none) */
 #define SB_KEY0 53u                      /* KEYS: F3, the FM-1's first key (notes.c) */
 
 typedef struct { uint8_t kind, x; uint32_t at, a; int32_t v; } sb_ev_t;   /* x: at is an app frame x 256 (exact) */
@@ -115,7 +116,13 @@ static struct {
     int16_t cap_set[SB_NSET];
     uint32_t rev, pub_rev, pub_n;
     uint8_t last_fact;                   /* the last factory scene (PRESET's value) */
-    _Atomic uint32_t tempo10;
+    _Atomic uint32_t tempo10;            /* the host's tempo as it comes (0: none) */
+    _Atomic uint32_t beat_q8;            /* the host's song position to set (beats x 256; SB_NOBEAT none): sb_tempo */
+    /* FOLLOW (sb_tempo): 1 HOST, 0 OWN; the host's tempo plays now; the own tempo (the one OWN plays, kept while the
+     * host's plays: a load or the window sets it then too) and the host's as set last; the state's (-1 none) */
+    uint8_t follow, synced, cap_follow;
+    int8_t st_follow;
+    uint16_t own10, hset;
     txp_stats_t st;
     txp_param_t tab[TXP_NPARAM_MAX];
     uint32_t ntab;
@@ -538,6 +545,16 @@ static void sb_ui(txp_ui_snap_t *u)       /* what the window shows (the app's th
                 if (mod_live(id, &v)) { cd->mod |= (uint8_t)(1u << i); cd->live[i] = sb_card127(id, v); }
             }
         }
+        {   /* GROOVE: its role (ui.c ui_role: PART and CYCLE in one list), its pulse (ui.c draw_groove_row's) */
+            uint32_t gp = gr_set[0][k], gc = gr_set[1][k];
+            unsigned beats = 4u;
+            l->grole = (uint8_t)(gp == TX_GRP_FREE ? 0u : gc ? 4u + gc : gp + 1u);
+            l->gpart = gr_lane[GR_K(k)].part;
+            l->gwl = (uint8_t)gr_wl(k);
+            l->gns = (uint8_t)tx_groove_slots(&gr_lane[GR_K(k)], gr_type, l->gpos, l->gw, TXP_GSLOT_N, &beats);
+            l->gbeats = (uint8_t)(beats > 255u ? 255u : beats);
+            l->gcur = (int16_t)(l->gns ? gr_cursor(k) : -1);
+        }
         l->lpan = sc.pan[k];
         if (mod_live(PID(ls, PL_PAN), &v)) { l->modm |= TXP_MOD_PAN; l->lpan = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
         if (mod_holds(PID(ls, PL_LEVEL))) l->modm |= TXP_MOD_LEVEL;
@@ -582,6 +599,13 @@ static void sb_publish(void)
     sbx.pub.scene = scn_cur;
     sbx.pub.settled = (uint8_t)sb_is_settled();
     sbx.pub.tempo10 = (uint16_t)tempo_bpm10();
+    sbx.pub.own10 = sbx.synced ? sbx.own10 : (uint16_t)tempo_bpm10();
+    {
+        uint32_t h = atomic_load_explicit(&sbx.tempo10, memory_order_relaxed);
+        sbx.pub.host10 = (uint16_t)(h < 200u || h > 9990u ? 0u : h < 400u ? 400u : h > 2400u ? 2400u : h);
+    }
+    sbx.pub.follow = sbx.follow;
+    sbx.pub.synced = sbx.synced;
     sbx.pub.rev = sbx.rev;
     atomic_store_explicit(&sbx.pub_seq, q + 2u, memory_order_release);
     sbx.pub_rev = sbx.rev;
@@ -632,6 +656,10 @@ static void sb_capture(void)             /* the state as it plays now, for sb_st
     atomic_thread_fence(memory_order_release);
     scn_capture(&sbx.cap_scn);
     sb_capture_pv(&sbx.cap_scn);
+    if (sbx.synced)                      /* (the host's tempo plays: the scene keeps the own one) */
+        for (i = 0; i < sbx.cap_scn.nrec; i++)
+            if (sbx.cap_scn.r[i].id == PID(P_GLOBAL, PG_FINE)) sbx.cap_scn.r[i].v = (int32_t)sbx.own10 - 400;
+    sbx.cap_follow = sbx.follow;
     sbx.cap_cur = scn_cur;
     sbx.cap_solo = sbx.solo;
     sbx.cap_keys = sbx.keys;
@@ -643,10 +671,11 @@ static void sb_capture(void)             /* the state as it plays now, for sb_st
     atomic_store_explicit(&sbx.cap_seq, q + 2u, memory_order_release);
 }
 
-/* ---- the state: {"textura":"2","cur":"N","set":"I=V,...","solo":"M","keys":"K","sel":"S","umask":"U",
+/* ---- the state: {"textura":"2","cur":"N","set":"I=V,...","solo":"M","keys":"K","sel":"S","follow":"F","umask":"U",
  * "user":"<scn_t, hex, each saved one in order>","scene":"<scn_t, hex>"} (M: the SOLO's lanes, a mask, absent in a
- * state of before: none; K KEYS, S the selected lane, U the user scenes saved, a mask: absent, the defaults and no user
- * scene; the scene record as the user bank
+ * state of before: none; K KEYS, S the selected lane, F the tempo's FOLLOW, 1 HOST 0 OWN (absent: HOST), U the user
+ * scenes saved, a mask: absent, the defaults and no user scene; the scene's tempo the own one, the host's never; the
+ * scene record as the user bank
  * keeps it, scenes.c scn_t: version 2, SC_N lanes and LANES; a later firmware's records load as a scene of before
  * does). A state of before, "textura":"1" (the four-lane plugin's: its scene the FM-1's record, version 1), loads
  * into lanes 1 .. 4, the others empty (scenes.c scn_from_v1) */
@@ -672,7 +701,7 @@ static char *sb_hex_put(char *o, const void *p, uint32_t n)
 static int sb_state_get(char *buf, int n, int fresh)   /* fresh: ask the audio side for a capture first (processing) */
 {
     scn_t s;
-    uint8_t cur, keys, sel;
+    uint8_t cur, keys, sel, fol;
     uint16_t solo, um;
     int16_t set[SB_NSET];
     char *o = buf;
@@ -689,7 +718,7 @@ static int sb_state_get(char *buf, int n, int fresh)   /* fresh: ask the audio s
         uint32_t q1 = atomic_load_explicit(&sbx.cap_seq, memory_order_acquire), q2;
         if (q1 & 1u) continue;
         s = sbx.cap_scn; cur = sbx.cap_cur; solo = sbx.cap_solo; memcpy(set, sbx.cap_set, sizeof set);
-        keys = sbx.cap_keys; sel = sbx.cap_sel; um = sbx.cap_umask;
+        keys = sbx.cap_keys; sel = sbx.cap_sel; um = sbx.cap_umask; fol = sbx.cap_follow;
         for (i = 0; i < SCN_NU; i++) if (um >> i & 1u) user[i] = sbx.cap_user[i];
         atomic_thread_fence(memory_order_acquire);
         q2 = atomic_load_explicit(&sbx.cap_seq, memory_order_relaxed);
@@ -697,8 +726,8 @@ static int sb_state_get(char *buf, int n, int fresh)   /* fresh: ask the audio s
     }
     o += sprintf(o, "{\"textura\":\"2\",\"cur\":\"%u\",\"nf\":\"%u\",\"set\":\"", (unsigned)cur, (unsigned)SCN_NF);
     for (i = 0; i < SB_NSET; i++) o += sprintf(o, "%s%u=%d", i ? "," : "", (unsigned)PID(P_GLOBAL, SB_SET_IDX[i]), set[i]);
-    o += sprintf(o, "\",\"solo\":\"%u\",\"keys\":\"%u\",\"sel\":\"%u\",\"umask\":\"%u\",\"user\":\"", (unsigned)solo,
-                 (unsigned)keys, (unsigned)sel, (unsigned)um);
+    o += sprintf(o, "\",\"solo\":\"%u\",\"keys\":\"%u\",\"sel\":\"%u\",\"follow\":\"%u\",\"umask\":\"%u\",\"user\":\"",
+                 (unsigned)solo, (unsigned)keys, (unsigned)sel, (unsigned)fol, (unsigned)um);
     for (i = 0; i < SCN_NU; i++) if (um >> i & 1u) o = sb_hex_put(o, &user[i], sizeof user[i]);
     o += sprintf(o, "\",\"scene\":\"");
     o = sb_hex_put(o, &s, sizeof s);
@@ -762,6 +791,7 @@ static int sb_state_set(const char *j)   /* into the mailbox; sb_state_apply app
         sbx.st_umask = um;
         for (i = 0; i < SCN_NU; i++) if (m >> i & 1u) sbx.st_user[i] = ux[i];
         sbx.st_keys = (int8_t)(sb_json_num(j, "keys", -1) == 1 ? 1 : sb_json_num(j, "keys", -1) == 0 ? 0 : -1);
+        sbx.st_follow = (int8_t)(sb_json_num(j, "follow", -1) == 0 ? 0 : sb_json_num(j, "follow", -1) == 1 ? 1 : -1);
         {
             int32_t se = sb_json_num(j, "sel", -1);
             sbx.st_sel = (int8_t)(se >= 0 && se < (int32_t)SC_N ? se : -1);
@@ -827,6 +857,7 @@ static void sb_state_apply(void)
     for (i = 0; i < SB_NSET; i++) if (sbx.st_set[i] >= 0) p_set(PID(P_GLOBAL, SB_SET_IDX[i]), sbx.st_set[i]);
     sb_user_put(sbx.st_umask > 0 ? (uint32_t)sbx.st_umask : 0u);
     if ((sbx.st_keys == 1) != sbx.keys) { sbx.koff |= sbx.kmask; sbx.keys = sbx.st_keys == 1; }
+    sbx.follow = (uint8_t)(sbx.st_follow != 0);   /* (a state of before has none: HOST, as the plugin always followed) */
     sbx.ap_scn = sbx.st_scn;
     scn_cand = 0xFF;                     /* (a program change still waiting: the state comes after it) */
     scn_fx_force = 1;                    /* (its effects too, whatever EFFECTS ON LOAD says) */
@@ -1103,7 +1134,10 @@ static void sb_events(int timed)
                 memset(sbx.save_nm, 0, sizeof sbx.save_nm);
             }
             sbx.rev++;
-        } else if (e->kind == TXP_EV_TEMPO) {   /* (the app's own: the host's leads, sb_tempo) */
+        } else if (e->kind == TXP_EV_FOLLOW) {   /* (the tempo key's FOLLOW: sb_tempo takes it at once) */
+            sbx.follow = (uint8_t)(e->v != 0);
+            sbx.rev++;
+        } else if (e->kind == TXP_EV_TEMPO) {   /* (the app's own: the host's leads while it plays, sb_tempo) */
             if (e->v >= 400 && e->v <= 2400) { (void)tempo_set10((uint32_t)e->v); scn_touch(); }
             sbx.rev++;
         } else if (e->kind == TXP_EV_PREVIEW) {   /* (the sound browser's preview, sb_pv_play / sb_pv_end) */
@@ -1117,12 +1151,33 @@ static void sb_events(int timed)
         atomic_store_explicit(&sbx.qr, r + 1u, memory_order_release);
     }
 }
-static void sb_tempo(void)               /* the host's tempo leads (none given: the app's own) */
+/* FOLLOW: HOST (the default) plays the host's tempo while it gives one, OWN the app's own; a MIDI clock that leads
+ * (CLOCK FOLLOW, AUTO with a clock in) leads both. The own tempo is kept while the host's plays (a scene's load or the
+ * window setting the tempo then sets it), and plays again when the host gives none or OWN is chosen. The host's
+ * transport (txp_inst_transport): at its start and its jumps the app's beat goes where the host's song position is
+ * (as a MIDI clock's START and Song Position do: tempo.c), so GROOVE's pulse and the LFOs' bars sit on its beats */
+static void sb_tempo(void)
 {
-    uint32_t h = atomic_load_explicit(&sbx.tempo10, memory_order_relaxed);
-    if (h < 200u || h > 9990u) return;
-    h = h < 400u ? 400u : h > 2400u ? 2400u : h;
-    if (tm.clock != CLK_FOLLOW && !clk_follows() && tempo_bpm10() != h) (void)tempo_set10(h);
+    uint32_t h = atomic_load_explicit(&sbx.tempo10, memory_order_relaxed), b;
+    int ext = tm.clock == CLK_FOLLOW || clk_follows();
+    if (!sbx.follow || h < 200u || h > 9990u || ext) {
+        if (sbx.synced) { sbx.synced = 0; if (!ext && sbx.own10 >= 400u) (void)tempo_set10(sbx.own10); sbx.rev++; }
+        sbx.own10 = (uint16_t)tempo_bpm10();
+    } else {
+        if (sbx.synced && tempo_bpm10() != sbx.hset) sbx.own10 = (uint16_t)tempo_bpm10();
+        h = h < 400u ? 400u : h > 2400u ? 2400u : h;
+        if (tempo_bpm10() != h) (void)tempo_set10(h);
+        sbx.hset = (uint16_t)tempo_bpm10();
+        if (!sbx.synced) { sbx.synced = 1; sbx.rev++; }
+    }
+    b = atomic_exchange_explicit(&sbx.beat_q8, SB_NOBEAT, memory_order_relaxed);
+    if (b != SB_NOBEAT && sbx.synced) {   /* (the host's beat: bar 1 where its song started; the groove snaps there) */
+        uint32_t bm = beat_ms ? beat_ms : 500u;
+        beat_k0 = (b >> 8) % 0x01000000u * 24u;
+        beat_t0 = fm1_ms - (b & 255u) * bm / 256u;
+        gr_rephase = 1;
+        tm.run = 1;
+    }
 }
 /* the SOLO: while lanes are soloed, every other lane is shut at the mix (lanes.c ln_gate, as a mute), the soloed ones
  * open unless muted; the app's own mute (scape.c sc_sync) sends its gate only when the mute changes, so after any
@@ -1263,6 +1318,8 @@ static int sb_boot(void)
     if (!sbx.ntab) sb_tab_make();
     sb_eng_list();
     sbx.last_fact = 0;
+    sbx.follow = 1;                      /* (FOLLOW: HOST at first) */
+    atomic_store(&sbx.beat_q8, SB_NOBEAT);
     coro_init(&sbx.co, sbx.stack, SB_STACK, sb_entry, 0);
     coro_resume(&sbx.co);                 /* app_main up to its first poll */
     sbx.booted = 1;
@@ -1304,4 +1361,5 @@ static void sb_read(int32_t *lr, uint32_t n)
 }
 static uint32_t sb_now(void) { return sbx.ms; }
 static void sb_set_tempo(uint32_t bpm10) { atomic_store_explicit(&sbx.tempo10, bpm10, memory_order_relaxed); }
+static void sb_set_beat(uint32_t beat_q8) { atomic_store_explicit(&sbx.beat_q8, beat_q8, memory_order_relaxed); }
 static void sb_stats(txp_stats_t *out) { *out = sbx.st; out->ms = sbx.ms; }

@@ -403,6 +403,12 @@ static clap_process_status pl_process(const clap_plugin_t *plugin, const clap_pr
     float *l, *r;
     if (pr->transport && (pr->transport->flags & CLAP_TRANSPORT_HAS_TEMPO) && pr->transport->tempo > 0.0)
         tempo10 = (uint32_t)lround(pr->transport->tempo * 10.0);
+    if (pr->transport)                   /* (its start and jumps: the app's beat there, bridge.c; VST3 and AU through
+                                          * clap-wrapper's transport, the same fields) */
+        txp_inst_transport(p->in, (pr->transport->flags & CLAP_TRANSPORT_IS_PLAYING) != 0,
+                           (pr->transport->flags & CLAP_TRANSPORT_HAS_BEATS_TIMELINE) ?
+                               (double)pr->transport->song_pos_beats / (double)CLAP_BEATTIME_FACTOR : -1.0,
+                           tempo10 / 10.0, pr->frames_count, p->rate);
     uq_drain(p, pr->out_events, 1);
     for (k = 0; k < n; k++) {
         const clap_event_header_t *h = ev->get(ev, k);
@@ -840,6 +846,11 @@ void txp_ui_tempo(txp_core *c, int bpm10)
 {
     if (bpm10 < 400 || bpm10 > 2400) return;
     uq_put(c, UQ_EV + TXP_EV_TEMPO, 0, bpm10);
+    ui_dirty(c);
+}
+void txp_ui_follow(txp_core *c, int host)
+{
+    uq_put(c, UQ_EV + TXP_EV_FOLLOW, 0, host != 0);
     ui_dirty(c);
 }
 

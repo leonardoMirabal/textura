@@ -67,7 +67,9 @@ enum { TXP_EV_MIDI = 1, TXP_EV_PARAM, TXP_EV_RESET, TXP_EV_RELEASE,
                                           * RANDOM's roll */
        TXP_EV_SDICE,                     /* the SOUND zone's dice (dice.c dice_lane_snd): lane a's cards rolled, its
                                           * engine and the rest kept (v the seed); UNDO takes it back */
-       TXP_EV_MUTEALL };                 /* the window's M header: MUTE ALL on / off (scape.c sc_mute_all, as F#5) */
+       TXP_EV_MUTEALL,                   /* the window's M header: MUTE ALL on / off (scape.c sc_mute_all, as F#5) */
+       TXP_EV_FOLLOW };                  /* the tempo key's FOLLOW: v 0 OWN (the app's own tempo), 1 HOST (the host's
+                                          * tempo leads while it gives one; none given: the own plays) */
 #define TXP_DICE_ALL 0x100
 #define TXP_SND_KEEP 0x1000
 #define TXP_PV_PLAY 0x1000000
@@ -89,6 +91,8 @@ typedef struct {
     char module[24];
 } txp_param_t;
 
+#define TXP_GSLOT_N 32u                  /* a lane's groove slots shown at most (ui.c draw_groove_row's) */
+#define TXP_GROLE_N 13u                  /* GROOVE's roles: FREE AUTO PULSE OFFBEAT FILL, 2 .. 9 PER the span */
 /* what the window shows of a lane and of the slot (published with the values, txp_snap_t) */
 typedef struct {
     uint8_t used;                        /* a sound is set */
@@ -104,6 +108,14 @@ typedef struct {
     uint8_t lpan, ldist;                 /* PAN and DIST as the modulation has them now (0 .. 127) */
     uint8_t mcnt, mact;                  /* stopped by STOP ALL: the HOW MANY and HOW ACTIVE PLAY ALL brings back
                                           * (0: none remembered) */
+    /* GROOVE (firmware/src/groove.c, as the FM-1's GROOVE LANES page shows it): the lane's ROLE (0 FREE, 1 AUTO, 2 PULSE,
+     * 3 OFFBEAT, 4 FILL, 5 .. 12 its own cycle of 2 .. 9 pulses: its PART and CYCLE in one list), the part it plays
+     * now (tx_groove.h TX_GRP_*: AUTO's pick), its sound's weight (0: the groove leaves it, it flows free), the TYPE's
+     * span in beats, its slots over the span (gpos 0 .. 255, gw their weight 0 .. 40; gns of them, 0: no pulse) and
+     * where it is in the span now (gcur 0 .. 255, the sweep cursor with the song position; -1 none) */
+    uint8_t grole, gpart, gwl, gbeats, gns;
+    int16_t gcur;
+    uint8_t gpos[TXP_GSLOT_N], gw[TXP_GSLOT_N];
     char snd[24];                        /* the sound's name ("campfire"), "" none */
     char fam[16];                        /* its family ("Fire") */
 } txp_ui_lane_t;
@@ -197,6 +209,10 @@ typedef struct {
     uint8_t scene;                       /* the scene loaded last (scenes.c scn_cur; 0xFF none) */
     uint8_t settled;                     /* no load, glide or engine switch under way */
     uint16_t tempo10;                    /* the app's tempo (BPM x 10) */
+    uint16_t own10;                      /* its own tempo (the one OWN plays, the tempo key's - + TAP set) */
+    uint16_t host10;                     /* the host's tempo as it comes now (BPM x 10; 0: none comes) */
+    uint8_t follow;                      /* FOLLOW: 0 OWN, 1 HOST (saved with the project) */
+    uint8_t synced;                      /* the host's tempo plays now (HOST, and the host gives one) */
     txp_ui_snap_t ui;
     /* each host parameter's value as the app shows it now (its page's text: "4.2 kHz", "L12", "1/8", "LFO 2"; a card
      * in its sound's own unit), the table's order; refreshed as the values change (all of them every 32nd time) */
@@ -225,6 +241,8 @@ typedef struct {
     int (*state_get)(char *buf, int n, int fresh);   /* fresh: the audio side captures it first (processing) */
     int (*state_set)(const char *json);  /* into the mailbox (the next step or drain applies it); -1 unreadable */
     void (*set_tempo)(uint32_t bpm10);   /* the host's tempo (0: none) */
+    void (*set_beat)(uint32_t beat_q8);  /* the host's song position at its transport's start or a jump (beats x 256):
+                                          * the app's beat set there (while it follows the host) */
     void (*stats)(txp_stats_t *out);
     uint32_t (*params)(txp_param_t *tab, uint32_t max);   /* the host parameters (constant tables only) */
     int (*text)(uint32_t id, int32_t v, char *buf, uint32_t n);   /* v's text (constant tables only); -1: a number */
@@ -269,4 +287,7 @@ int txp_inst_state_set(txp_inst_t *in, const char *json);
 uint32_t txp_inst_rev(const txp_inst_t *in);
 void txp_inst_stats(const txp_inst_t *in, txp_stats_t *st, uint32_t *late);
 void txp_inst_render(txp_inst_t *in, float *l, float *r, uint32_t n, uint32_t tempo_bpm10);
+/* the host's transport at the block's start (playing, its song position in beats; beats < 0: none): its start and its
+ * jumps (a loop, a locate) set the app's beat there, so GROOVE's pulse and the LFOs' bars sit on the host's beats */
+void txp_inst_transport(txp_inst_t *in, int playing, double beats, double bpm, uint32_t frames, double rate);
 #endif

@@ -347,6 +347,24 @@ static int s_fits(const clap_plugin_t *plugin, int what)
     txg_clap_t *c = GUI(plugin);
     return c && c->core ? txg_fits(c->core, what) : -1;
 }
+static bool s_tempo(const clap_plugin_t *plugin, int t[5])
+{
+    txg_clap_t *c = GUI(plugin);
+    txp_snap_t sn;
+    if (!c || txp_ui_snap(c->pc, &sn)) return false;
+    t[0] = sn.tempo10; t[1] = sn.own10; t[2] = sn.host10; t[3] = sn.follow; t[4] = sn.synced;
+    return true;
+}
+static bool s_groove(const clap_plugin_t *plugin, int k, int gv[6])
+{
+    txg_clap_t *c = GUI(plugin);
+    txp_snap_t sn;
+    const txp_ui_lane_t *l;
+    if (!c || k < 0 || k >= (int)TXP_LANES || txp_ui_snap(c->pc, &sn) || !sn.ui.lane[k].used) return false;
+    l = &sn.ui.lane[k];
+    gv[0] = l->grole; gv[1] = l->gpart; gv[2] = l->gwl; gv[3] = l->gbeats; gv[4] = l->gns; gv[5] = l->gcur;
+    return true;
+}
 static const txg_gui_shot_t EXT_SHOT = { s_tick, s_grab, s_input, s_headless, s_find, s_masks, s_lane, s_sel, s_comp, s_run, s_ms,
-                                         s_save, s_first_run, s_tour_dir, s_fits };
+                                         s_save, s_first_run, s_tour_dir, s_fits, s_tempo, s_groove };
 const void *txg_clap_shot_ext(void) { return &EXT_SHOT; }

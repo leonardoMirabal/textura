@@ -5,7 +5,7 @@
  *
  *   txp_clap_render PLUGIN.clap SCRIPT OUT.wav [--rate HZ] [--block N] [--keep-latency] [--state-check] [--cpu-from MS]
  *                   [--fuzz SEED] [--inactive] [--state-in FILE] [--state-out FILE] [--shot OUT.png] [--shot-w PX]
- *                   [--gui-test]
+ *                   [--gui-test] [--transport BPM] [--tempo]
  *
  * --rate     the host's rate (44100 by default); --block  frames a process call (512)
  * --fuzz SEED  before the activation, every automatable parameter at a random value (one flush)
@@ -19,6 +19,8 @@
  *            window and off the part it lights; NEXT, BACK, DONE, SKIP, the keys; the first-run flag), their pictures
  * --gui-test  with --shot, after it: clicks and drags in the window (M, S, VOL, a map dot, LANES +, a row), checked
  *            against the parameters, the host's events, the masks and the saved state (exit 5 when one fails)
+ * --transport BPM  a host transport in every process call: playing from frame 0 at BPM, 4/4, its beats and seconds
+ * --tempo    after the render: the tempo as the app published it (playing, own, the host's, FOLLOW, synced; BPM x 10)
  * --state-check  after the render: save the state, load it into a second instance, check every parameter reads
  *            back the same (exit 3 when not) and that it saves the same text again (exit 4 when not: both kept as
  *            OUT.wav.state1, .state2)
@@ -221,7 +223,7 @@ enum { W_ROW = 1, W_VOL, W_MUTE, W_SOLO, W_DOT, W_LUP = 9, W_SET = 10, W_VMAP = 
        W_SAVEGO, W_NAME, W_TEMPO, W_ROWS, W_PLACE, W_MAPR, W_SELDOT, W_STEP, W_CMETER, W_TIP, W_PREVIEW, W_PVSTEP, W_FXD, W_SWAP, W_LRUN, W_DRUN,
        W_SRC, W_GRIP, W_TAG, W_MBAR, W_MCLEAR, W_MDONE, W_MENU, W_CLRALL, W_CLRYES, W_CLRNO, W_MSG, W_NOMOVE, W_MAMT, W_MSM,
        W_DICE, W_RND, W_RNDTICK, W_RNDGO, W_LVL, W_NAMEDICE, W_HELP, W_RNDMENU, W_TOUR, W_TOURLIT, W_TOURBTN, W_LOGO, W_VMS, W_BINMENU,
-       W_SDICE, W_MUTEALL, W_EDICE };
+       W_SDICE, W_MUTEALL, W_EDICE, W_TKEY, W_TSTEP, W_TWELL, W_TAP, W_FOLLOW, W_GROLE, W_GPULSE, W_FPEAK };
 enum { W_PREV = 6, W_NEXT = 7, W_LDN = 8, W_CLOSE = 11, W_PICKER = 20, W_LIST = 23, W_KEEP = 24 };
 #define ID_KEYS 0x10001u                 /* (bridge.h TXP_ID_KEYS) */
 static int gui_hit(const clap_plugin_t *p, const txg_gui_shot_t *xs, int kind, int lane)   /* a click on a control */
@@ -554,7 +556,6 @@ static int gui_test5(const clap_plugin_t *p, const txg_gui_shot_t *xs)   /* step
     gui_drag(p, xs, r[0] + r[2] * 0.5f, r[1] + r[3] * 0.5f, 0.f, 0.f, 1);
     printf("gui card 1: %g -> %g -> %g (double-click)\n", v0, v1, gui_value(p, LANE_ID(0, 8)));
     if (v1 == v0 || gui_value(p, LANE_ID(0, 8)) != v0) { fprintf(stderr, "gui: the drawer's card\n"); bad = 1; }
-    bad |= gui_param_wheel(p, xs, LANE_ID(0, 48), 1.f, "GROOVE PART");
     /* the strip: FILTER's HIGH PASS; expanded: DELAY's SPRAY, LFO 1's RATE, MOD 1's SOURCE, ENV 1's ATTACK */
     bad |= gui_param_wheel(p, xs, 4u << 8 | 52u, 1.f, "HIGH PASS");
     if (!gui_hit(p, xs, W_FXOPEN, 3)) return 5;
@@ -1466,18 +1467,19 @@ static int gui_test_output(const clap_plugin_t *p, const txg_gui_shot_t *xs)
     bad |= gui_test_binaural(p, xs);
     return bad;
 }
-/* the top bar's items, left to right: TEXTURA, HELP, the previous scene, the scene's box, the next, SAVE, UNDO, PLAY ALL,
+/* the top bar's items, left to right: TEXTURA, HELP, the previous scene, the scene's box, the next, SAVE, UNDO, the tempo
+ * key, PLAY ALL,
  * LANES' minus and plus, LEVEL, the dice and its arrow, SETTINGS: in order, apart, inside the bar; every text inside its box at its
  * widest (gui_core.c draw_top's own measure: the box at the widest scene name and lane count) */
 static int gui_topbar(const clap_plugin_t *p, const txg_gui_shot_t *xs, int pw, int ph)
 {
-    static const int K[14] = { W_LOGO, W_HELP, W_PREV, W_PRESET, W_NEXT, W_SAVE, W_UNDO, W_REC, W_LDN, W_LUP, W_LVL, W_RND, W_RNDMENU,
-                               W_SET };
-    float a[14][4], s = fminf((float)pw / 1200.f, (float)ph / 720.f), W = (float)pw / s;
+    static const int K[15] = { W_LOGO, W_HELP, W_PREV, W_PRESET, W_NEXT, W_SAVE, W_UNDO, W_TKEY, W_REC, W_LDN, W_LUP, W_LVL, W_RND,
+                               W_RNDMENU, W_SET };
+    float a[15][4], s = fminf((float)pw / 1200.f, (float)ph / 720.f), W = (float)pw / s;
     int bad = 0, fit;
     xs->tick(p);
-    for (int i = 0; i < 14; i++) if (!xs->find(p, K[i], -1, a[i])) { fprintf(stderr, "gui top bar: no control %d\n", K[i]); return 5; }
-    for (int i = 0; i < 14; i++) {
+    for (int i = 0; i < 15; i++) if (!xs->find(p, K[i], -1, a[i])) { fprintf(stderr, "gui top bar: no control %d\n", K[i]); return 5; }
+    for (int i = 0; i < 15; i++) {
         if (a[i][0] < 0.f || a[i][0] + a[i][2] > W || a[i][1] < 0.f || a[i][1] + a[i][3] > 52.f) {
             fprintf(stderr, "gui top bar: control %d outside the bar\n", K[i]); bad = 1;
         }
@@ -1851,6 +1853,170 @@ static int gui_mstab(const clap_plugin_t *p, const txg_gui_shot_t *xs, const cha
     if (!gui_hit(p, xs, W_VMAP, -1)) return 5;
     return bad;
 }
+/* the FILTER's response as gui_core.c fr_db draws it (dB at f Hz): what the peaks' places are checked against */
+static float tf_db(float f, int hp, int lp, int hr, int lr, int sl)
+{
+    float m = 1.f, q0 = sl == 1 ? 0.541f : sl == 2 ? 1.f : 0.707f;
+    if (hp > 0) {
+        float fc = 20.f * powf(1000.f, (float)hp / 127.f), a = f / fc, q = q0 + (4.f - 0.707f) * (float)hr / 127.f;
+        m *= a * a / sqrtf((1.f - a * a) * (1.f - a * a) + (a / q) * (a / q));
+        if (sl == 1) m *= a * a / sqrtf((1.f - a * a) * (1.f - a * a) + (a / 1.307f) * (a / 1.307f));
+        if (sl == 2) m *= a / sqrtf(1.f + a * a);
+    }
+    if (lp < 127) {
+        float fc = 20.f * powf(1000.f, (float)lp / 127.f), b = f / fc, q = q0 + (4.f - 0.707f) * (float)lr / 127.f;
+        m *= 1.f / sqrtf((1.f - b * b) * (1.f - b * b) + (b / q) * (b / q));
+        if (sl == 1) m *= 1.f / sqrtf((1.f - b * b) * (1.f - b * b) + (b / 1.307f) * (b / 1.307f));
+        if (sl == 2) m *= 1.f / sqrtf(1.f + b * b);
+    }
+    return 20.f * log10f(m < 1e-9f ? 1e-9f : m);
+}
+/* FILTER at this size: the strip card's curve and the drawer's graph each show both edges (HIGH PASS on, LOW PASS not
+ * open) at their own heights, over the 0 dB line where the response peaks (RESONANCE) and under it where it dips; the
+ * drawer's cells CUTOFF (HIGH PASS, LOW PASS) | SHAPE (HP RESONANCE over LP RESONANCE, SLOPE beside); its texts whole */
+static int gui_filter(const clap_plugin_t *p, const txg_gui_shot_t *xs)
+{
+    static const char *const NM[2] = { "HIGH PASS", "LOW PASS" };
+    const uint32_t ID[5] = { 4u << 8 | 52u, 4u << 8 | 53u, 4u << 8 | 100u, 4u << 8 | 54u, 4u << 8 | 55u };
+    const int hp = (int)gui_value(p, ID[0]), lp = (int)gui_value(p, ID[1]), hr = (int)gui_value(p, ID[2]),
+              lr = (int)gui_value(p, ID[3]), sl = (int)gui_value(p, ID[4]);
+    const float e[2] = { tf_db(20.f * powf(1000.f, (float)hp / 127.f), hp, lp, hr, lr, sl),
+                         tf_db(20.f * powf(1000.f, (float)lp / 127.f), hp, lp, hr, lr, sl) };
+    float a[6][4], c[5][4];
+    int got[6], bad = 0, fit, pass;
+    for (pass = 0; pass < 2; pass++) {   /* (the card in the strip, then the drawer open) */
+        int o = pass ? 0 : 3;
+        if (pass && !gui_hit(p, xs, W_FXOPEN, 2)) return 5;
+        xs->tick(p);
+        for (int i = 0; i < 3; i++) got[o + i] = xs->find(p, W_FPEAK, o + i, a[o + i]);
+        if (!got[o + 2]) { fprintf(stderr, "gui filter: no 0 dB line on the %s\n", pass ? "drawer's graph" : "card"); bad = 1; continue; }
+        for (int j = 0; j < 2; j++) {
+            int on = j ? lp < 127 : hp > 0;
+            float cy, ly = a[o + 2][1];
+            if (!on) continue;
+            if (!got[o + j]) { fprintf(stderr, "gui filter: no %s peak on the %s\n", NM[j], pass ? "drawer's graph" : "card"); bad = 1; continue; }
+            cy = a[o + j][1] + a[o + j][3] * 0.5f;
+            if ((e[j] > 1.f && cy > ly - 0.25f) || (e[j] < -1.f && cy < ly + 0.25f)) {
+                fprintf(stderr, "gui filter: the %s's %s at %.1f dB drawn %s the 0 dB line\n", pass ? "drawer" : "card", NM[j],
+                        e[j], cy < ly ? "over" : "under");
+                bad = 1;
+            }
+        }
+    }
+    for (int i = 0; i < 5; i++)
+        if (!xs->find(p, W_PARAM, (int)ID[i], c[i])) { fprintf(stderr, "gui filter: no cell %#x in the drawer\n", ID[i]); bad = 1; }
+    if (!bad && (c[0][0] + c[0][2] > c[2][0] || c[1][0] + c[1][2] > c[2][0] || fabsf(c[2][0] - c[3][0]) > 0.5f ||
+                 c[2][1] + c[2][3] > c[3][1] || c[4][0] < c[2][0] + c[2][2])) {
+        fprintf(stderr, "gui filter: the drawer's cells not CUTOFF | HP RES over LP RES, SLOPE beside\n");
+        bad = 1;
+    }
+    fit = xs->fits(p, 5);
+    printf("gui filter: HIGH PASS %d (%+.1f dB), LOW PASS %d (%+.1f dB), HP RES %d, LP RES %d, SLOPE %d; both peaks on the card "
+           "and the graph %s; texts %s\n", hp, e[0], lp, e[1], hr, lr, sl, bad ? "WRONG" : "right", fit == 1 ? "whole" : "CUT");
+    if (fit != 1) { fprintf(stderr, "gui filter: a text does not fit its room\n"); bad = 1; }
+    gui_key(p, xs, FRK_ESCAPE);
+    return bad;
+}
+static int role_of(const clap_plugin_t *p, int k)   /* lane k's GROOVE role from its PART and CYCLE (ui.c ui_role) */
+{
+    int part = (int)gui_value(p, LANE_ID(k, 48)), cyc = (int)gui_value(p, LANE_ID(k, 49));
+    return part == 4 ? 0 : cyc ? 4 + cyc : part + 1;
+}
+/* the tempo key's panel at this size: under the key, inside the window; FOLLOW's OWN and HOST, - + TAP while the own
+ * tempo plays; GROOVE: each lane in use as the app published it (its role the one its PART and CYCLE make), the rows
+ * shown inside the panel with their role and pulse; every text whole */
+static int gui_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs, const char *png, int pw, int ph)
+{
+    float s = fminf((float)pw / 1200.f, (float)ph / 720.f), W = (float)pw / s, H = (float)ph / s, kr[4], pr[4], r[4];
+    int t[5], gv[6], bad = 0, k, sel = xs->sel(p), lanes = 0, rows = 0, fit;
+    xs->tick(p);
+    if (!xs->find(p, W_TKEY, -1, kr) || !gui_hit(p, xs, W_TKEY, -1)) return 5;
+    xs->tick(p);
+    if (!xs->find(p, W_PICKER, -6, pr) || !xs->tempo(p, t)) { fprintf(stderr, "gui tempo: no panel\n"); return 5; }
+    if (pr[0] < 0.f || pr[0] + pr[2] > W || pr[1] + pr[3] > H || pr[1] < kr[1] + kr[3] - 8.f) {
+        fprintf(stderr, "gui tempo: the panel (%.0f %.0f %.0f x %.0f) not under its key inside the window\n", pr[0], pr[1], pr[2], pr[3]);
+        bad = 1;
+    }
+    for (int i = 0; i < 2; i++)
+        if (!xs->find(p, W_FOLLOW, i, r) || r[0] < pr[0] || r[0] + r[2] > pr[0] + pr[2]) { fprintf(stderr, "gui tempo: no FOLLOW %d\n", i); bad = 1; }
+    if (!t[4] && (!xs->find(p, W_TSTEP, -1, r) || !xs->find(p, W_TSTEP, 1, r) || !xs->find(p, W_TAP, -1, r))) {
+        fprintf(stderr, "gui tempo: the own tempo plays and no - + TAP\n");
+        bad = 1;
+    }
+    if (t[4] && (xs->find(p, W_TSTEP, 1, r) || xs->find(p, W_TAP, -1, r))) { fprintf(stderr, "gui tempo: + or TAP live while the host leads\n"); bad = 1; }
+    if (t[4] != (t[3] && t[2] > 0) || (t[4] && t[0] != t[2]) || (!t[4] && t[0] != t[1])) {
+        fprintf(stderr, "gui tempo: playing %d, own %d, host %d, FOLLOW %d, synced %d: not as FOLLOW says\n", t[0], t[1], t[2], t[3], t[4]);
+        bad = 1;
+    }
+    for (k = 0; k < 16; k++) {
+        if (!xs->groove(p, k, gv)) continue;
+        lanes++;
+        if (gv[0] != role_of(p, k) || gv[4] > 32) {
+            fprintf(stderr, "gui tempo: lane %d's GROOVE role %d, its PART and CYCLE make %d\n", k + 1, gv[0], role_of(p, k));
+            bad = 1;
+        }
+        if (k != sel && xs->find(p, W_GROLE, k, r)) {   /* (the selected lane's: its drawer's found first) */
+            float q[4];
+            rows++;
+            if (r[0] < pr[0] || r[0] + r[2] > pr[0] + pr[2] || r[1] < pr[1] || r[1] + r[3] > pr[1] + pr[3] ||
+                !xs->find(p, W_GPULSE, k, q) || q[0] + q[2] > pr[0] + pr[2] || q[1] + q[3] > pr[1] + pr[3]) {
+                fprintf(stderr, "gui tempo: lane %d's row not inside the panel with its role and pulse\n", k + 1);
+                bad = 1;
+            }
+        }
+    }
+    if (!lanes) { fprintf(stderr, "gui tempo: no lane's GROOVE published\n"); bad = 1; }
+    fit = xs->fits(p, 5);
+    printf("gui tempo: playing %d.%d BPM, own %d.%d, host %s%d.%d, FOLLOW %s, %s; panel %.0f x %.0f; GROOVE %d lanes as the "
+           "app has them, %d rows; texts %s\n", t[0] / 10, t[0] % 10, t[1] / 10, t[1] % 10, t[2] ? "" : "none ", t[2] / 10,
+           t[2] % 10, t[3] ? "HOST" : "OWN", t[4] ? "synced" : "not synced", pr[2], pr[3], lanes, rows, fit == 1 ? "whole" : "CUT");
+    if (fit != 1) { fprintf(stderr, "gui tempo: a text does not fit its room\n"); bad = 1; }
+    if (png) bad |= gui_png(p, xs, png, "tempo") != 0;
+    gui_key(p, xs, FRK_ESCAPE);
+    xs->tick(p);
+    if (xs->find(p, W_PICKER, -6, r)) { fprintf(stderr, "gui tempo: the panel stayed after ESC\n"); bad = 1; }
+    return bad;
+}
+/* the tempo key's panel used: OWN (the own tempo plays, - + move it), HOST again (the host's plays when it sends one);
+ * a lane's GROOVE role stepped in the panel and in the drawer: its PART and CYCLE as the FM-1's GROOVE page sets them,
+ * the app's groove follows */
+static int gui_test_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs)
+{
+    int t0[5], t1[5], t2[5], t3[5], g0[6], g1[6], bad = 0, k, sel = xs->sel(p), d;
+    float r[4];
+    if (!gui_hit(p, xs, W_TKEY, -1)) return 5;
+    xs->tempo(p, t0);
+    if (!gui_hit(p, xs, W_FOLLOW, 0)) return 5;
+    xs->tempo(p, t1);
+    if (!gui_hit(p, xs, W_TSTEP, 1)) return 5;
+    xs->tempo(p, t2);
+    if (!gui_hit(p, xs, W_FOLLOW, 1)) return 5;
+    xs->tempo(p, t3);
+    printf("gui tempo: FOLLOW %s %d -> OWN %d, + %d -> HOST %d (%s)\n", t0[3] ? "HOST" : "OWN", t0[0], t1[0], t2[0], t3[0],
+           t3[4] ? "synced" : "not synced");
+    if (t1[3] || t1[4] || t1[0] != t1[1]) { fprintf(stderr, "gui tempo: OWN did not give the own tempo\n"); bad = 1; }
+    if (t2[0] != (t1[0] + 10 > 2400 ? 2400 : t1[0] + 10)) { fprintf(stderr, "gui tempo: + did not move the own tempo\n"); bad = 1; }
+    if (!t3[3] || t3[4] != (t3[2] > 0) || t3[0] != (t3[4] ? t3[2] : t2[0])) { fprintf(stderr, "gui tempo: HOST again\n"); bad = 1; }
+    for (k = 0; k < 16; k++) if (k != sel && xs->groove(p, k, g0) && xs->find(p, W_GROLE, k, r)) break;
+    if (k == 16) { fprintf(stderr, "gui tempo: no lane's role in the panel\n"); return 5; }
+    d = g0[0] < 12 ? 1 : -1;
+    gui_click(p, xs, d > 0 ? r[0] + r[2] - 9.f : r[0] + 9.f, r[1] + r[3] * 0.5f, 0);
+    gui_wait(); gui_flush(p); xs->tick(p);
+    xs->groove(p, k, g1);
+    printf("gui GROOVE: lane %d's role %d -> %d (PART %g, CYCLE %g; %d slots over %d beats)\n", k + 1, g0[0], g1[0],
+           gui_value(p, LANE_ID(k, 48)), gui_value(p, LANE_ID(k, 49)), g1[4], g1[3]);
+    if (g1[0] != g0[0] + d || role_of(p, k) != g1[0]) { fprintf(stderr, "gui GROOVE: the panel's role stepper\n"); bad = 1; }
+    gui_key(p, xs, FRK_ESCAPE);
+    if (sel >= 0 && xs->groove(p, sel, g0) && xs->find(p, W_GROLE, sel, r)) {   /* the drawer's */
+        d = g0[0] < 12 ? 1 : -1;
+        gui_click(p, xs, d > 0 ? r[0] + r[2] - 9.f : r[0] + 9.f, r[1] + r[3] * 0.5f, 0);
+        gui_wait(); gui_flush(p); xs->tick(p);
+        xs->groove(p, sel, g1);
+        printf("gui GROOVE: the drawer's, lane %d's role %d -> %d\n", sel + 1, g0[0], g1[0]);
+        if (g1[0] != g0[0] + d || role_of(p, sel) != g1[0]) { fprintf(stderr, "gui GROOVE: the drawer's role stepper\n"); bad = 1; }
+    } else { fprintf(stderr, "gui GROOVE: no role stepper in the drawer\n"); bad = 1; }
+    return bad;
+}
 static int gui_shot(const clap_plugin_t *p, const char *png, int pw, int ph, int test)
 {
     const txg_gui_shot_t *xs = p->get_extension(p, TXG_EXT_GUI_SHOT);
@@ -1909,6 +2075,8 @@ static int gui_shot(const clap_plugin_t *p, const char *png, int pw, int ph, int
     if (gui_zones(p, xs, pw, ph)) bad = 1;
     if (gui_tour(p, xs, png, pw, ph)) bad = 1;
     if (gui_mstab(p, xs, png)) bad = 1;
+    if (gui_tempo(p, xs, png, pw, ph)) bad = 1;
+    if (gui_filter(p, xs)) bad = 1;
     png_shot = png;
     if (png && gui_views(p, xs, png)) return 5;
     if (test) {                          /* the controls do what they say (inactive: each write applied at its flush) */
@@ -1952,6 +2120,7 @@ static int gui_shot(const clap_plugin_t *p, const char *png, int pw, int ph, int
         if (lanes0 < 15u && v1 != lanes0 + 1.0) { fprintf(stderr, "gui: LANES +\n"); bad = 1; }
         if (gui_test3b(p, xs)) bad = 1;
         if (gui_test5(p, xs)) bad = 1;
+        if (gui_test_tempo(p, xs)) bad = 1;
         if (gui_test5b(p, xs)) bad = 1;
         if (gui_test5c_drawer(p, xs)) bad = 1;
         if (gui_test5h_ms(p, xs)) bad = 1;
@@ -1991,7 +2160,8 @@ int main(int argc, char **argv)
     double rate = 44100.0;
     uint32_t block = 512, keep = 0, state_check = 0, i, lat, total, nproc = 0, ei = 0, cpu_from = 0, fuzz = 0, inactive = 0;
     const char *state_in = 0, *state_out = 0, *shot = 0;
-    int shot_w = 1200, shot_h = 0, gui_test = 0, list = 0;
+    int shot_w = 1200, shot_h = 0, gui_test = 0, list = 0, tempo_out = 0;
+    double tp_bpm = 0.0;                 /* (--transport: the host's tempo, playing from frame 0) */
     uint32_t set_id[16], np_set = 0, get_id[16], n_get = 0;
     double set_v[16];
     char bin[1024];
@@ -2022,6 +2192,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--state-check")) state_check = 1;
         else if (!strcmp(argv[i], "--shot-h") && i + 1 < (uint32_t)argc) shot_h = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--list")) list = 1;
+        else if (!strcmp(argv[i], "--transport") && i + 1 < (uint32_t)argc) tp_bpm = atof(argv[++i]);
+        else if (!strcmp(argv[i], "--tempo")) tempo_out = 1;
         else if (!strcmp(argv[i], "--get") && i + 1 < (uint32_t)argc && n_get < 16u) get_id[n_get++] = (uint32_t)strtoul(argv[++i], 0, 0);
         else if (!strcmp(argv[i], "--param") && i + 1 < (uint32_t)argc && np_set < 16u) {
             char *eq = strchr(argv[++i], '=');
@@ -2040,14 +2212,14 @@ int main(int argc, char **argv)
 #else
     snprintf(bin, sizeof bin, "%s", plug);
 #endif
-    if (shot) {                          /* (the plugin offers its test extension only so; set before
+    if (shot || tempo_out) {             /* (the plugin offers its test extension only so; set before
                                           * the load: a Windows DLL's static CRT copies the environment then) */
 #ifdef _WIN32
         _putenv_s("TEXTURA_PLUGIN_GUI_SHOT", "1");
 #else
         setenv("TEXTURA_PLUGIN_GUI_SHOT", "1", 1);
 #endif
-        if (shot_w < 400 || shot_w > 4800) shot_w = 1200;
+        if (shot && (shot_w < 400 || shot_w > 4800)) shot_w = 1200;
     }
     if (!(so = dlopen(bin, RTLD_NOW | RTLD_LOCAL))) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 2; }
     entry = dlsym(so, "clap_entry");
@@ -2147,6 +2319,18 @@ int main(int argc, char **argv)
         pr.steady_time = at; pr.frames_count = n;
         pr.audio_outputs = &ob; pr.audio_outputs_count = 1;
         pr.in_events = &in; pr.out_events = &on;
+        if (tp_bpm > 0.0) {              /* a host's transport: playing, tempo, the beat at this block's first frame */
+            static clap_event_transport_t tr;
+            memset(&tr, 0, sizeof tr);
+            tr.header.size = sizeof tr; tr.header.space_id = CLAP_CORE_EVENT_SPACE_ID; tr.header.type = CLAP_EVENT_TRANSPORT;
+            tr.flags = CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE | CLAP_TRANSPORT_HAS_SECONDS_TIMELINE |
+                       CLAP_TRANSPORT_HAS_TIME_SIGNATURE | CLAP_TRANSPORT_IS_PLAYING;
+            tr.tempo = tp_bpm;
+            tr.song_pos_beats = (clap_beattime)llround((double)at / rate * tp_bpm / 60.0 * (double)CLAP_BEATTIME_FACTOR);
+            tr.song_pos_seconds = (clap_sectime)llround((double)at / rate * (double)CLAP_SECTIME_FACTOR);
+            tr.tsig_num = 4; tr.tsig_denom = 4;
+            pr.transport = &tr;
+        }
         t0 = now_us();
         if (p->process(p, &pr) == CLAP_PROCESS_ERROR) { fprintf(stderr, "process error\n"); return 2; }
         t0 = now_us() - t0;
@@ -2182,6 +2366,12 @@ states:
         }
         if (rc) { p->destroy(p); return rc; }
         printf("gui ok\n");
+    }
+    if (tempo_out) {                     /* --tempo: the tempo as the app has it at the end */
+        const txg_gui_shot_t *xs = p->get_extension(p, TXG_EXT_GUI_SHOT);
+        int t[5];
+        if (!xs || !xs->headless(p, 1200, 720) || !xs->tempo(p, t)) { fprintf(stderr, "tempo: not published\n"); return 5; }
+        printf("tempo %d own %d host %d follow %d synced %d\n", t[0], t[1], t[2], t[3], t[4]);
     }
     for (i = 0; i < n_get; i++) printf("param %#x = %g\n", get_id[i], gui_value(p, get_id[i]));   /* --get ID: a value at the end */
     if (state_out) {

@@ -8,8 +8,9 @@
  * smaller of width / TXG_W and height / TXG_H, and the rest to the lanes, so the MAP stays round):
  *   top bar     TEXTURA, HELP (?: the tour, the manual), the scene loaded last with its previous / next (PRESET; a click on
  *               it: the presets browser),
- *               SAVE (into a user scene, named), UNDO, PLAY ALL / STOP ALL (the FM-1's REC), LANES, the output's
- *               peak, SETTINGS
+ *               SAVE (into a user scene, named), UNDO, the tempo key (its panel: TEMPO with - + TAP and FOLLOW OWN |
+ *               HOST, GROOVE with TYPE AMOUNT SHIFT and every lane's role and pulse), PLAY ALL / STOP ALL (the FM-1's
+ *               REC), LANES, the output's peak, SETTINGS
  *   place       (left) MAP: the place seen from above, you at the centre of a half circle: each lane a dot, its angle
  *               the lane's PAN, its distance the card named DIST of its engine (an engine without one: the middle ring,
  *               a hollow dot); a dot glows with its lane's events; drag one to move it (PAN, DIST); lanes on one spot
@@ -19,7 +20,7 @@
  *               browser), its event line, HOW MANY (six blocks) and HOW ACTIVE (nine), PAN, its MIDI channel, VOL, M
  *               and S and a square ENGINE button; ADD LANE under the last. A click anywhere on a row selects its lane (its controls too).
  *   drawer      the selected lane: its engine (CHANGE ENGINE), every card (name, value, hint; DIST among them), PAN,
- *               LEVEL, GROOVE PART, CYCLE
+ *               LEVEL, GROOVE (its role: PART and CYCLE in one list) and its pulse
  *   strip       COMP, DRIVE, FILTER, DELAY, REVERB, M/S (each a picture and its main values) and the movement (two sources);
  *               a section's header opens its drawer, which rises from the strip over the lane's drawer (the place
  *               and the rows stay, the rows scroll): a large live picture and every parameter of the effect in
@@ -86,7 +87,15 @@ enum { TXG_W_NONE, TXG_W_ROW, TXG_W_VOL, TXG_W_MUTE, TXG_W_SOLO, TXG_W_DOT, TXG_
        TXG_W_BINMENU,
        TXG_W_SDICE,   /* (the SOUND zone's dice: the selected lane's cards rolled) */
        TXG_W_MUTEALL,   /* (the rows' M header: MUTE ALL, the FM-1's F#5) */
-       TXG_W_EDICE };   /* (the SOUND zone's dice beside an empty lane's SOUND key: a random engine on it) */
+       TXG_W_EDICE,     /* (the SOUND zone's dice beside an empty lane's SOUND key: a random engine on it) */
+       /* the tempo key between UNDO and STOP ALL (its panel: TEMPO and GROOVE; its area TXG_W_PICKER, -6): the key, the
+        * panel's - and + (lane -1, +1: 1 BPM; shift 0.1), the tempo's well (never clicked: the wheel), TAP, FOLLOW's
+        * OWN and HOST (lane 0, 1), a lane's GROOVE role stepper (lane k; v -1 the previous, +1 the next; the panel's
+        * rows and the drawer's), a lane's pulse strip (never hit; lane k: in the panel, TXG_W_GPULSE + the drawer's
+        * as lane 100 + k) */
+       TXG_W_TKEY, TXG_W_TSTEP, TXG_W_TWELL, TXG_W_TAP, TXG_W_FOLLOW, TXG_W_GROLE, TXG_W_GPULSE,
+       TXG_W_FPEAK };   /* (never hit, for the tests: the FILTER's peaks on its curves, a 6 px box round each: the drawer's
+                         * HIGH PASS 0, LOW PASS 1, its 0 dB line 2; the strip card's 3, 4, its 0 dB 5) */
 
 typedef struct txg txg_t;
 txg_t *txg_new(txp_core *c);             /* NULL: out of memory or the font did not load */

@@ -490,6 +490,36 @@ def check_two_reso(exe, bundle, tmp):
     return good
 
 
+def check_tempo(exe, bundle, tmp):
+    """the tempo key's FOLLOW: HOST (the default) with a host transport at 96 BPM plays 96, the own tempo kept (the
+    state's scene keeps the own, not the host's); no transport: the own plays; FOLLOW goes with the state and comes back;
+    a state with FOLLOW OWN plays the own tempo though the host sends 96"""
+    end = os.path.join(tmp, "end3000.txt")
+    with open(end, "w") as f:
+        f.write("3000 end\n")
+
+    def tempo(extra):
+        r = plug_render(exe, bundle, end, os.path.join(tmp, "plug-tempo.wav"), 48000, test=False, extra=list(extra) + ["--tempo"])
+        m = re.search(r"tempo (\d+) own (\d+) host (\d+) follow (\d+) synced (\d+)", r.stdout)
+        return tuple(int(x) for x in m.groups()) if m and r.returncode == 0 else None
+    st, st0, st1 = (os.path.join(tmp, "plug-tempo-%s.json" % n) for n in ("host", "own", "own2"))
+    a = tempo(["--transport", "96", "--state-out", st])
+    b = tempo([])
+    c = tempo(["--state-in", st])
+    txt = open(st).read() if os.path.exists(st) else ""
+    with open(st0, "w") as f:
+        f.write(txt.replace('"follow":"1"', '"follow":"0"'))
+    d = tempo(["--state-in", st0, "--transport", "96", "--state-out", st1])
+    txt1 = open(st1).read() if os.path.exists(st1) else ""
+    own = b[0] if b else -1
+    good = (a == (960, own, 960, 1, 1) and b == (own, own, 0, 1, 0) and c is not None and c[0] == own and not c[4] and
+            '"follow":"1"' in txt and d == (own, own, 960, 0, 0) and '"follow":"0"' in txt1)
+    print("%s  tempo FOLLOW: HOST + transport 96 %s; no transport %s; its state %s (FOLLOW %s); OWN from a state + 96 %s "
+          "(saved again: FOLLOW %s)" % ("ok  " if good else "FAIL", a, b, c, "HOST" if '"follow":"1"' in txt else "?", d,
+                                        "OWN" if '"follow":"0"' in txt1 else "?"))
+    return good
+
+
 def check_muteall(exe, bundle, tmp):
     """MUTE ALL (the FM-1's F#5, no parameter): F#5 over MIDI with FM-1 KEYS mutes every lane, a preset's load keeps
     it (the output silent), F#5 again brings them back; the state never saves it, and a state with a "muteall" key
@@ -594,11 +624,15 @@ GUI_COMP = ["--param", "0x41a=1", "--param", "0x41b=127", "--param", "0x41e=4", 
 #                                         are fed); EFFECTS ON LOAD NEVER, so the script's preset keeps them
 
 
+GUI_FILTER = ["--param", "0x434=40", "--param", "0x435=90", "--param", "0x464=64", "--param", "0x436=100"]   # FILTER:
+#                                         HIGH PASS 40, LOW PASS 90, HP RESONANCE 64, LP RESONANCE 100 (both peaks)
+
+
 GUI_VIEWS = ("", "space", "ms-tab", "sounds", "presets", "settings", "colour", "mode", "drag", "links", "menu", "fx", "comp", "filter", "reverb", "ms", "lfo",
-             "env", "matrix", "save", "random-list", "stopped", "preview", "replay", "rows", "lane-stopped", "rain") + tuple("tour-%d" % i for i in range(1, 9))   # clap_render
+             "env", "matrix", "tempo", "save", "random-list", "stopped", "preview", "replay", "rows", "lane-stopped", "rain") + tuple("tour-%d" % i for i in range(1, 9))   # clap_render
 #                                        --shot: x.png, x-space.png, x-ms-tab.png ... (the movement: LFO 1's mode, a drag in it, the
 #                                        links at rest, the right-click menu; the effects' drawers: DELAY, COMP, FILTER, REVERB, M/S,
-#                                        MOVEMENT's LFO 1, ENV, the matrix; STOP ALL, the sound browser's preview on a
+#                                        MOVEMENT's LFO 1, ENV, the matrix; the tempo key's panel; STOP ALL, the sound browser's preview on a
 #                                        stopped lane, PLAY ALL; the rows with lane 3 selected; a lane stopped by its own
 #                                        button; Rain on a roof's drawer; RANDOM's list, the top bar's dice's arrow; the
 #                                        tour's eight steps, HELP's one click)
@@ -642,6 +676,22 @@ def check_gui(args, exe, bundle, tmp):
         if good and args.shots:
             os.makedirs(args.shots, exist_ok=True)
             shutil.copy(png, os.path.join(args.shots, "textura-window-%dx%d.png" % (w, h)))
+    # a host's tempo (FOLLOW HOST, synced: the key's red LED, the panel's HOST line) and FILTER's two peaks (HIGH PASS
+    # 40 at HP RESONANCE 64, LOW PASS 90 at LP RESONANCE 100): the tempo panel, the FILTER card and drawer as they show them
+    png = os.path.join(tmp, "host96.png")
+    r = plug_render(exe, bundle, GUI[0][1], os.path.join(tmp, "host96.wav"), 44100, test=False,
+                    extra=GUI_COMP + ["--transport", "96"] + GUI_FILTER + ["--shot", png])
+    mt, mf = re.search(r"gui tempo: .*", r.stdout), re.search(r"gui filter: .*", r.stdout)
+    good = (r.returncode == 0 and mt is not None and ", synced" in mt.group(0) and "host 96.0" in mt.group(0) and
+            mf is not None and "right" in mf.group(0))
+    print("%s  gui with a host at 96 BPM: %s; %s" % ("ok  " if good else "FAIL", mt.group(0)[4:] if mt else "?",
+                                                     mf.group(0)[4:] if mf else (r.stdout + r.stderr)[-300:]))
+    ok = ok and good
+    if good and args.shots:
+        os.makedirs(args.shots, exist_ok=True)
+        for view in ("", "tempo", "filter"):
+            shutil.copy(os.path.join(tmp, "host96" + ("-" + view if view else "") + ".png"),
+                        os.path.join(args.shots, "textura-window-host96%s.png" % ("-" + view if view else "")))
     for name, script in GUI:
         shas = []
         for run_i in range(2):
@@ -758,6 +808,7 @@ def main():
         ok = check_output(exe, bundle, tmp) and ok
         ok = check_two_reso(exe, bundle, tmp) and ok
         ok = check_muteall(exe, bundle, tmp) and ok
+        ok = check_tempo(exe, bundle, tmp) and ok
     if "gui" in only:
         ok = check_gui(args, exe, bundle, tmp) and ok
     if "cpu" in only:
