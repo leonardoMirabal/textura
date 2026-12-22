@@ -95,7 +95,7 @@ test_wine() {
     local shots="$ROOT/build/plugin/shots-win-x86_64"
     rm -rf "$shots"
     in_wine "set -e; echo '== coroutine'; wine '$B/txp_test_coro.exe'
-        echo '== gate (wine)'; python3 -I tools/plugin_gate.py --wine --build '${B#"$ROOT"/}' --shots '$shots' ${GATE_ARGS:-}"
+        echo '== gate (wine)'; python3 -I tools/plugin_gate.py --wine --build '${B#"$ROOT"/}' --shots '$shots' --freeze ${GATE_ARGS:-}"
     bash "$ROOT/tools/plugin_linux.sh" shots "$shots"
 }
 

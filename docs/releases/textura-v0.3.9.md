@@ -9,6 +9,8 @@ synthesizer for ambient music.
 - Plugin: controls linked from VELOCITY, MOD WHEEL, AFTERTOUCH, CC, ACTIVE or RANDOM draw their live value, as LFO,
   ENV and FOLLOW links already did. ACTIVE follows the lane's HOW ACTIVE (a global control: the selected lane's).
 - Plugin: a MIDI program change that loads a scene ends SOLO, as other loads do.
+- Plugin tests: the window's pictures from Windows and Linux now match macOS's exactly; what the sound draws
+  (EVENTS, meters, scope) is held empty in them.
 - Plugin: a state that follows MIDI clock lights its tempo source in the tempo panel.
 - New descriptions in the README, the manuals and the plugin: Textura builds the sounds of field recordings from
   physical models and shapes them through its own effects.

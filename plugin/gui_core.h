@@ -129,6 +129,9 @@ int txg_fits(const txg_t *g, int what);
  * AUTO lights HOST; CLOCK (a MIDI clock in, from a state: the window offers only OWN and HOST) lights OWN, the line under
  * them saying what plays (the clock's tempo, or the own while none comes) */
 int txg_follow_lit(int follow);
+/* on: the parts the audio draws (EVENTS, the meters, the goniometer, FOLLOW's traces) held empty, so the window's
+ * pictures are the same on every system (tests: TEXTURA_PLUGIN_SHOT_FREEZE, tools/plugin_gate.py --freeze) */
+void txg_freeze(txg_t *g, int on);
 /* a control's live place on its fader as pcell draws it (0 .. 1): 1 when the app or a link moves it (tests) */
 int txg_live_of(const txg_t *g, uint32_t id, float *f);
 #endif

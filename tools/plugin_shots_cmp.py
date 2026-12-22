@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """The plugin window's pictures from another system (tools/plugin_linux.sh, tools/plugin_win.sh test) against macOS's
-(make plugin-shots): each byte-identical, or within 2 levels on at most 0.1 % of its pixels. The window's drawing is
+(make plugin-shots): each byte-identical, or within 2 levels on at most 0.01 % of its pixels. The window's drawing is
 the same C on every system, but the C library's sinf, powf, atan2f ... may differ in the last bit between systems, which
-can move an edge pixel by one level.
+can move an edge pixel by one level. What the audio draws (EVENTS, the meters, the goniometer) is held empty in these
+pictures (tools/plugin_gate.py --freeze): the sound's own last bits would move whole bars.
 
     python3 -I tools/plugin_shots_cmp.py DIR MACDIR"""
 import os
@@ -61,7 +62,7 @@ def main():
                 top = max(top, abs(ra[i] - rb[i]))
                 y, x = divmod(i, s)
                 px.add((y, (x - 1) // ch))
-        if top <= 2 and len(px) <= w * h // 1000:
+        if top <= 2 and len(px) <= w * h // 10000:
             near += 1
             print("info  %s: %d pixels differ from macOS's, by at most %d levels" % (f, len(px), top))
         else:

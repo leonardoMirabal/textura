@@ -514,7 +514,7 @@ plugin-all: plugin plugin-win plugin-linux   ## macOS, Windows and Linux bundles
 
 plugin-shots: plugin       ## the macOS window pictures the other systems' are compared with: build/plugin/shots-macos
 	rm -rf $(PLUGIN_BUILD)/shots-macos
-	python3 -I tools/plugin_gate.py --build $(PLUGIN_BUILD) --only gui --shots $(PLUGIN_BUILD)/shots-macos
+	python3 -I tools/plugin_gate.py --build $(PLUGIN_BUILD) --only gui --shots $(PLUGIN_BUILD)/shots-macos --freeze
 
 # The plugin's user manual (docs/PLUGIN-MANUAL.md) as a PDF: pandoc (or python3 markdown) and a headless Chromium
 # (.local/playwright, else Chrome). plugin-manual-shots remakes its pictures (docs/plugin/img) from the gate's.

@@ -183,6 +183,7 @@ struct txg {
     int gon_at, gon_n;
     uint32_t gon_blk;
     int drawn;                           /* the canvas holds a whole draw */
+    int freeze;                          /* the parts the audio draws held still (txg_freeze: the systems' pictures) */
     /* the colour picker (over anything): the engine it colours, -1 closed; where it opens */
     int pick, pick_x, pick_y;
     /* the engine browser: its lane, the family shown, the cursor (family, sound), the lane's kept sound, the search, an
@@ -4465,6 +4466,15 @@ int txg_tick(txg_t *g)
         g->dist[k] = l->dist != 0xFF ? txp_ui_get(g->c, TXP_ID_LANE(k, TXP_PL_CARD0 + l->dist)) : -1;
     }
     g->actn = txp_ui_act(g->c, g->ev, g->pk, NBLK);
+    if (g->freeze) {                     /* (what the sound itself draws: the events and their peaks, the meters, the
+                                          * goniometer, the followers; the C library's last bits differ between
+                                          * systems, and an event's threshold can turn one bit into a bar) */
+        memset(g->ev, 0, sizeof g->ev); memset(g->pk, 0, sizeof g->pk);
+        g->sn.ui.comp_gr10 = 0; g->sn.ui.comp_in10 = g->sn.ui.comp_out10 = g->sn.ui.out_db10 = -900;
+        for (int i = 0; i < 4; i++) g->sn.ui.ms_db10[i] = -900;
+        g->sn.ui.ms_corr = 0; memset(g->sn.ui.gon, 0, sizeof g->sn.ui.gon); g->sn.ui.gon_blk = 0;
+        g->sn.ui.envf[2] = g->sn.ui.envf[3] = 0;
+    }
     if (g->actn != actn0 || !g->drawn)   /* the sources' traces: a value a tick while the app plays */
         for (int n = 0; n < SRC_N; n++) {
             int16_t v = n < 8 ? g->sn.ui.lfo[n] : g->sn.ui.envf[n - 8];
@@ -5666,6 +5676,15 @@ void txg_fit_size(uint32_t *w, uint32_t *h)   /* any aspect: the width and the h
 {
     *w = *w < TXG_MIN_W ? TXG_MIN_W : *w > TXG_MAX_W ? TXG_MAX_W : *w;
     *h = *h < TXG_MIN_H ? TXG_MIN_H : *h > TXG_MAX_H ? TXG_MAX_H : *h;
+}
+void txg_freeze(txg_t *g, int on)
+{
+    if (!g) return;
+    g->freeze = on != 0;
+    if (g->freeze) {                     /* (what the ticks before gathered: gone, the meters set again from the next) */
+        g->gon_n = g->gon_at = 0; g->gon_blk = 0;
+        g->drawn = 0;
+    }
 }
 txg_t *txg_new(txp_core *c)
 {

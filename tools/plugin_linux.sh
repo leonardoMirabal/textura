@@ -103,7 +103,7 @@ test_linux() {
     local shots="$ROOT/build/plugin/shots-linux-$ARCH"
     rm -rf "$shots"
     in_docker "$IMG" "set -e; echo '== coroutine'; '$B/txp_test_coro'
-        echo '== gate'; CC=clang-12 python3 -I tools/plugin_gate.py --build '${B#"$ROOT"/}' --shots '$shots' ${GATE_ARGS:-}"
+        echo '== gate'; CC=clang-12 python3 -I tools/plugin_gate.py --build '${B#"$ROOT"/}' --shots '$shots' --freeze ${GATE_ARGS:-}"
     compare_shots "$shots"
 }
 

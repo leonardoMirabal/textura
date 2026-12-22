@@ -521,8 +521,10 @@ is about 15 MB for the 16); more play silence and say so in the host's log.
 On Linux and Windows the same gate runs on that system's CLAP (`make test-plugin-linux`, `make test-plugin-win`;
 Windows under wine, which is not Windows: a pass there is a smoke test). The window pictures are then compared with
 macOS's (`make plugin-shots` makes those, `tools/plugin_shots_cmp.py` compares): each must be byte-identical, or at
-most 2 levels apart on at most 0.1 % of its pixels, since each system's C library may round `sinf` or `powf` in the
-last bit.
+most 2 levels apart on at most 0.01 % of its pixels, since each system's C library may round `sinf` or `powf` in the
+last bit. These pictures are taken with `--freeze` (`TEXTURA_PLUGIN_SHOT_FREEZE`, `gui_core.h` `txg_freeze`): what
+the audio draws (EVENTS, the meters, the goniometer, FOLLOW's traces) is held empty, since the sound's own last bits
+differ between systems too.
 
 The headless host is `build/plugin/txp_clap_render PLUGIN.clap SCRIPT OUT.wav [--rate HZ] [--block N]
 [--state-check] [--fuzz SEED] [--inactive] [--cpu-from MS] [--state-in FILE] [--state-out FILE] [--shot OUT.png]

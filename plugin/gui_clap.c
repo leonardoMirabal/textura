@@ -108,6 +108,7 @@ static bool g_create(const clap_plugin_t *plugin, const char *api, bool is_float
     saved_size(c);
     c->core = txg_new(c->pc);
     if (!c->core) return false;
+    if (getenv("TEXTURA_PLUGIN_SHOT_FREEZE")) txg_freeze(c->core, 1);   /* (the systems' pictures compared) */
     {   /* the window's first open ever (per user: a flag in the window's own folder, never in a project; never in a test
          * run): the tour */
         char dir[1024];
@@ -278,6 +279,7 @@ static bool s_headless(const clap_plugin_t *plugin, int pw, int ph)
     txg_clap_t *c = GUI(plugin);
     if (!c || c->core) return false;
     c->core = txg_new(c->pc);
+    if (c->core && getenv("TEXTURA_PLUGIN_SHOT_FREEZE")) txg_freeze(c->core, 1);   /* (the systems' pictures compared) */
     return c->core && txg_resize(c->core, pw, ph) == 0;
 }
 static bool s_find(const clap_plugin_t *plugin, int kind, int lane, float r[4])

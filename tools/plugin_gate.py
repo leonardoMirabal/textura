@@ -38,6 +38,10 @@ FM-1's app: the 16-lane plugin plays it sample for sample), sixteen-lane content
           the two pictures there.
 
   tools/plugin_gate.py [--build build/plugin] [--quick] [--only equal,hq,rates,state,cpu,gui] [--shots DIR] [--wine]
+                       [--freeze]
+--freeze: the window's pictures with what the audio draws held empty (EVENTS, the meters, the goniometer, FOLLOW's
+traces: gui_core.h txg_freeze), so the systems' pictures compare exactly (make plugin-shots, the Windows and Linux
+tests).
 --wine: the Windows build under wine (tools/plugin_win.sh test, in its container): BUILD/txp_clap_render.exe and
 BUILD/bundles/CLAP/Textura.clap, every path handed to them as Z:/... (the host build stays native).
 Exit 0 when every check passes. Needs numpy and scipy for the rates (skipped without them)."""
@@ -115,6 +119,7 @@ def host_render(host, script, out):
 
 
 WINE = False   # (--wine: the Windows test host under wine, its paths as Z:/...)
+FREEZE = False   # (--freeze: the window's pictures with the parts the audio draws held empty, gui_core.h txg_freeze)
 
 
 def plug_render(exe, bundle, script, out, rate, test=True, extra=()):
@@ -123,6 +128,8 @@ def plug_render(exe, bundle, script, out, rate, test=True, extra=()):
         env["TEXTURA_PLUGIN_TEST"] = "ms"
     else:
         env.pop("TEXTURA_PLUGIN_TEST", None)
+    if FREEZE and "--shot" in extra:
+        env["TEXTURA_PLUGIN_SHOT_FREEZE"] = "1"
     cmd = [exe, bundle, os.path.join(ROOT, script), out, "--rate", str(rate)] + list(extra)
     if WINE:   # (wine passes the environment on: TEXTURA_PLUGIN_TEST reaches the plugin)
         cmd = ["wine"] + [("Z:" + a) if a.startswith("/") else a for a in cmd]
@@ -917,16 +924,18 @@ def check_cpu(args, exe, bundle, tmp):
 
 
 def main():
-    global args_quick, WINE
+    global args_quick, WINE, FREEZE
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", default="build/plugin")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--only", default="equal,hq,rates,state,cpu,gui")
     ap.add_argument("--shots", default="")
+    ap.add_argument("--freeze", action="store_true")
     ap.add_argument("--wine", action="store_true")
     args = ap.parse_args()
     args_quick = args.quick
     WINE = args.wine
+    FREEZE = args.freeze
     build = os.path.join(ROOT, args.build)
     exe = os.path.join(build, "txp_clap_render" + (".exe" if WINE else ""))
     bundle = os.path.join(build, "bundles", "CLAP" if WINE else "", "Textura.clap")
