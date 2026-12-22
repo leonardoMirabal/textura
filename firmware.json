@@ -1,15 +1,15 @@
 {
- "version": "0.3.6",
+ "version": "0.3.7",
  "identity": "FM-1_959",
  "file": "textura.fwsc",
  "size": 612224,
- "sha256": "581b74667a888d49a2b80c4ed9c741c5d7dda3360bae63ee68565cc38771d4bc",
+ "sha256": "0a56cfd982a56f2b897467f986a82dd2c26e488b0a76a682b30b6c268c51f5d3",
  "packages": [
   {
    "identity": "FM-1_959",
    "file": "textura.fwsc",
    "size": 612224,
-   "sha256": "581b74667a888d49a2b80c4ed9c741c5d7dda3360bae63ee68565cc38771d4bc"
+   "sha256": "0a56cfd982a56f2b897467f986a82dd2c26e488b0a76a682b30b6c268c51f5d3"
   }
  ]
 }
