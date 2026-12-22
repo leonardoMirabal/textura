@@ -53,7 +53,7 @@ static const clap_plugin_descriptor_t DESC = {
     .manual_url = "https://github.com/leonardoMirabal/textura/blob/main/docs/PLUGIN.md",
     .support_url = "https://github.com/leonardoMirabal/textura/issues",
     .version = TXP_VERSION,
-    .description = "Physically modelled nature sounds: water, rain, fire, wind, insects",
+    .description = "Foley machine for ambient music: nature sounds from physical models",
     .features = FEATURES,
 };
 

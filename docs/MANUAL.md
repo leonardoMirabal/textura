@@ -1,18 +1,20 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Textura: user manual
 
-**A texture synthesizer for the M-VAVE FM-1: rain, streams, fire, sand and stones, ice, wood, wind, storms, insects
-and birds, computed live.**
+**A foley machine for ambient music on the M-VAVE FM-1: rain, streams, fire, sand and stones, ice, wood, wind,
+storms, insects and birds, computed live and shaped through its own effects.**
 
-Textura is free firmware that turns the M-VAVE FM-1 into a synthesizer for the sounds of nature. Nothing is played
-back from recordings: every drop, crackle, grain and chirp is calculated as it sounds, from how the real source
-works. A drop hits water and rings a bubble. A log splits and spits. A pebble knocks and rolls.
+Textura is free firmware that turns the M-VAVE FM-1 into a foley machine for ambient music and sound design: it makes
+the sounds a field recording brings home, and nothing is played back from recordings. Every drop, crackle, grain and
+chirp is calculated as it sounds, from how the real source works. A drop hits water and rings a bubble. A log splits
+and spits. A pebble knocks and rolls.
 
 Each sound plays as a cloud of these small events. You say how many sources there are and how busy they are, and the
 cloud never repeats itself: no two drops, knocks or calls are ever quite the same. Four sounds play at once, one on
 each of four lanes, and together they make a place: a beach at dusk, a forest after rain, a campfire on a cold night.
-Around the lanes is an effects chain (compressor, drive, filter, grain delay, reverb), and for movement there are LFOs,
-envelopes, envelope followers, a modulation matrix and a gentle groove.
+Then the sound goes through an effects chain, as a recording would on its way into a piece: compressor, drive,
+filter, grain delay, reverb. For movement there are LFOs, envelopes, envelope followers, a modulation matrix and a
+gentle groove.
 
 Textura is an independent open-source project, not affiliated with or endorsed by M-VAVE. It comes with no warranty:
 install it at your own risk. The firmware you had before can always be put back

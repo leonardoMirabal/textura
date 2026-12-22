@@ -1,11 +1,13 @@
 # Textura
 
-**A texture synthesizer for the M-VAVE FM-1: rain, streams, fire, sand and stones, ice, wood, wind, storms, insects
-and birds, computed live, placed binaurally on headphones.**
+**A foley machine for ambient music, on the M-VAVE FM-1 and in your DAW: rain, streams, fire, sand and stones, ice,
+wood, wind, storms, insects and birds, computed live and shaped through its own effects.**
 
-No samples. Every drop, crackle, grain and chirp is calculated as it sounds, from how the real source works: a drop
-hits water and rings a bubble, a log splits and spits, a pebble knocks and rolls. Each sound plays as a cloud of
-these small events from the FM-1's keys: say how many and how busy, and the cloud never repeats itself.
+Textura makes what a field recording brings home, without the microphone. No samples: every drop, crackle, grain and
+chirp is calculated as it sounds, from how the real source works: a drop hits water and rings a bubble, a log splits
+and spits, a pebble knocks and rolls. Each sound plays as a cloud of these small events from the FM-1's keys: say how
+many and how busy, and the cloud never repeats itself. Then treat it as you would a recording: compressor, drive,
+filter, grain delay and reverb, placed binaurally on headphones.
 
 Textura is free. If you enjoy it, you can [buy me a coffee](https://ko-fi.com/leomirabal).
 

@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Textura: desktop plugin manual
 
-**Textura as an instrument in your DAW: rain, streams, fire, sand and stones, ice, wood, wind, storms, insects and
-birds, computed live, on up to 16 lanes.**
+**Textura in your DAW: a foley machine for ambient music. Rain, streams, fire, sand and stones, ice, wood, wind,
+storms, insects and birds, computed live on up to 16 lanes and shaped through its own effects.**
 
-The Textura plugin is the FM-1 firmware running inside your music software. It plays the same 103 engines, the same
-presets and landscapes, and the same effects and modulation as the FM-1, from MIDI tracks, with a window of its own.
-It comes as CLAP, VST3 and Audio Unit for macOS, and as CLAP and VST3 for Windows and Linux.
+The Textura plugin is the FM-1 firmware running inside your music software: field-recording sounds made from
+physical models, to sit under a track or to be one. It plays the same 103 engines, the same presets and landscapes,
+and the same effects and modulation as the FM-1, from MIDI tracks, with a window of its own. It comes as CLAP, VST3
+and Audio Unit for macOS, and as CLAP and VST3 for Windows and Linux.
 
 This manual covers what is new or different in the plugin. The engines, the effects and the modulation work as on the
 FM-1: for them it links to the [FM-1 user manual](MANUAL.md).
