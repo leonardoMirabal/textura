@@ -67,7 +67,7 @@ enum { TXG_W_NONE, TXG_W_ROW, TXG_W_VOL, TXG_W_MUTE, TXG_W_SOLO, TXG_W_DOT, TXG_
        /* step 5g, the movement: a source's tile (lane: its matrix SOURCE, mod.c MS_*: LFO 1 .. 8 = 1 .. 8, ENV 1 .. 2 = 16,
         * 17, FOLLOW 1 .. 2 = 18, 19), its grip (dragged onto a control: a link), a control's tag (lane: the control's id,
         * v the source), the source mode's bar (never hit; lane: the source), its CLEAR and DONE, the right-click menu
-        * (lane: its item, 0 .. 11 the sources in tile order, 12 Remove movement, -1 its panel), CLEAR ALL LFO LINKS, its
+        * (lane: its item, 0 .. 11 the sources in tile order, 12 Remove LFO link, -1 its panel), CLEAR ALL LFO LINKS, its
         * CLEAR and KEEP, the message line (never hit), a control the mode's source cannot move (never hit; lane: its id) */
        TXG_W_SRC, TXG_W_GRIP, TXG_W_TAG, TXG_W_MBAR, TXG_W_MCLEAR, TXG_W_MDONE, TXG_W_MENU, TXG_W_CLRALL, TXG_W_CLRYES,
        TXG_W_CLRNO, TXG_W_MSG, TXG_W_NOMOVE, TXG_W_MAMT,

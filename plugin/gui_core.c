@@ -76,7 +76,7 @@ static const char *const PAL_N[TXP_COL_N] = { "BONE", "EMBER", "AMBER", "SAND", 
 #define HDR_H 26.f                       /* the rows' column names */
 #define ROW_H 40.f                       /* a lane's row */
 #define DR_H 150.f                       /* the drawer: the selected lane's cards */
-#define FX_H 150.f                       /* the strip: the effects in signal order, the movement */
+#define FX_H 150.f                       /* the strip: the effects in signal order, LFO */
 #define FX_GAP 6.f                       /* (its top: a dark gap, then its band, then the sections) */
 #define FX_BAND 20.f
 #define FX_SY (FX_GAP + FX_BAND + 2.f)     /* (a section's top under the strip's) */
@@ -3734,7 +3734,7 @@ static void draw_fxd(txg_t *g, frui_canvas *c)
             wid_add(g, TXG_W_FXTAB, i, x, y0 + 8.f, w, 22.f);
             x += w + 4.f;
         }
-        {   /* CLEAR ALL MOVEMENT (at the right; MATRIX: left of MOD CC), asked first */
+        {   /* CLEAR ALL LFO LINKS (at the right; MATRIX: left of MOD CC), asked first */
             int na = all_links(g);
             float rx = tab == TAB_MAT ? x1 - 16.f - 200.f - 12.f : x1 - 16.f, bh = 22.f, by0 = y0 + 8.f, lx;
             if (g->clr_ask && na) {
@@ -4000,7 +4000,7 @@ static void dice_tip(txg_t *g, frui_canvas *c)
         s2 = "  \xC2\xB7  what the arrow has ticked; UNDO takes it back";
     } else if (g->hover_kind == TXG_W_RNDMENU && g->ov != OV_RND && txg_find(g, TXG_W_RNDMENU, -1, r)) {
         snprintf(t, sizeof t, "What a roll changes");
-        s2 = "  \xC2\xB7  engines, sound, effects, movement";
+        s2 = "  \xC2\xB7  engines, sound, effects, LFO";
     } else return;
     w = TW(g, 11.5f, 450.f, 0.f, 0, t) + TW(g, 11.5f, 450.f, 0.f, 0, s2) + 18.f;
     x = r[0]; y = r[1] + r[3] + 6.f;
@@ -4137,7 +4137,7 @@ static void draw_menu(txg_t *g, frui_canvas *c)
         for (int i = 0; i < nl; i++) own += !lk[i].all;
         R(g, c, x + 8.f, sy, MN_W - 16.f, 1.f, C_LINE);
         if (hot && own) RR(g, c, x + 4.f, iy, MN_W - 8.f, MN_IH, 3.f, 0xFF34312Fu);
-        TX(g, c, x + 14.f, iy + MN_IH * 0.5f + CAP(g, 11.5f) * 0.5f, 11.5f, 500.f, 0.f, 0, own ? C_INK : C_FAINT, "Remove movement");
+        TX(g, c, x + 14.f, iy + MN_IH * 0.5f + CAP(g, 11.5f) * 0.5f, 11.5f, 500.f, 0.f, 0, own ? C_INK : C_FAINT, "Remove LFO link");
         if (own) wid_add(g, TXG_W_MENU, SRC_N, x + 4.f, iy, MN_W - 8.f, MN_IH);
     }
     frui_clip_reset(c);
@@ -4180,7 +4180,7 @@ static const char *const TOUR_T[TOUR_N] = { "Start from a place", "Lanes: one so
                                             "Roll the dice", "Help is here" };
 static const char *const TOUR_P[TOUR_N] = {
     "Pick a preset with the arrows or the list. Each is a whole place: up to sixteen lanes of sound, the effects and the "
-    "movement.",
+    "LFOs.",
     "Every lane plays one sound source. HOW MANY: how many play at once. HOW ACTIVE: how busy they are. VOL, PAN, M and "
     "S as on a mixer.",
     "Drag a lane's dot: left and right, near and far. Far sounds are quieter and darker, as outdoors.",
@@ -5130,8 +5130,8 @@ static int input_(txg_t *g, const frg_input *e)
                 lh_push(g);
                 for (int i = 0; i < nl; i++) { if (lk[i].all) all++; else slot_clear(g, lk[i].slot); }
                 ctl_name(g, g->menu_id, nm, sizeof nm);
-                if (all) snprintf(t, sizeof t, "%s: movement removed (ALL LANES links stay: MATRIX tab).", nm);
-                else snprintf(t, sizeof t, "%s: movement removed.", nm);
+                if (all) snprintf(t, sizeof t, "%s: LFO link removed (ALL LANES links stay: MATRIX tab).", nm);
+                else snprintf(t, sizeof t, "%s: LFO link removed.", nm);
                 say(g, t);
             }
             return 3;
@@ -5258,7 +5258,7 @@ static int input_(txg_t *g, const frg_input *e)
             lh_push(g);
             for (int s = 0; s < MX_N; s++) if (mx(g, s, 0) || mx(g, s, 1) || mx(g, s, 2) != 100) slot_clear(g, s);
             g->clr_ask = 0;
-            say(g, "All movement cleared. UNDO brings it back.");
+            say(g, "All LFO links cleared. UNDO brings them back.");
             break;
         case TXG_W_REC: txp_ui_rec(g->c); break;
         case TXG_W_SLOT: if (k >= 0 && k < (int)TXP_USER_N) { g->sv_slot = k; save_name(g); } if (e->kind == FRG_DOUBLE) save_go(g); break;

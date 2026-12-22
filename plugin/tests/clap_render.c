@@ -1082,7 +1082,7 @@ static int gui_test5g(const clap_plugin_t *p, const txg_gui_shot_t *xs)
     CHECK(gui_mode(p, xs) == 0, "MAP again did not disarm");
     gui_mat_clear(p);
     gui_wait(); gui_flush(p); xs->tick(p);
-    /* B10: the right-click menu: Move with LFO 1 (+25 %, its mode), then Remove movement */
+    /* B10: the right-click menu: Move with LFO 1 (+25 %, its mode), then Remove LFO link */
     if (!xs->find(p, W_PARAM, (int)lev, r)) return 5;
     gui_rclick(p, xs, r[0] + r[2] * 0.5f, r[1] + r[3] * 0.5f);
     if (!gui_hit(p, xs, W_MENU, 0)) return 5;
@@ -1097,8 +1097,8 @@ static int gui_test5g(const clap_plugin_t *p, const txg_gui_shot_t *xs)
     if (!xs->find(p, W_PARAM, (int)lev, r)) return 5;
     gui_rclick(p, xs, r[0] + r[2] * 0.5f, r[1] + r[3] * 0.5f);
     if (!gui_hit(p, xs, W_MENU, 12)) return 5;
-    printf("gui 5g: menu Remove movement: links %d\n", gui_links(p));
-    CHECK(gui_links(p) == 0, "the menu's Remove movement");
+    printf("gui 5g: menu Remove LFO link: links %d\n", gui_links(p));
+    CHECK(gui_links(p) == 0, "the menu's Remove LFO link");
     /* B9: LFO 2's grip dropped on LEVEL: +25 %, LFO 2's mode */
     if (!xs->find(p, W_GRIP, 2, g) || !xs->find(p, W_PARAM, (int)lev, r)) { fprintf(stderr, "gui 5g: no grip for LFO 2\n"); return 5; }
     gui_ev(p, xs, FRG_DOWN, g[0] + g[2] * 0.5f, g[1] + g[3] * 0.5f);
