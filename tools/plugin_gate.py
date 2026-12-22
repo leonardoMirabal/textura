@@ -593,6 +593,42 @@ def check_restart(exe, bundle, tmp):
     return good
 
 
+def check_transport_edges(exe, bundle, tmp):
+    """the host's transport edges (bridge.c txp_inst_transport, slot_bridge.h sb_tempo): a host playing without a song
+    position for a while (no beats timeline) is not a stop, the app's transport runs on; a stop and a start inside one
+    app pass (64-frame blocks, stopped for one of them) still restart LFO 1 (RESTART ON START): at the end it is where
+    it is about 2 s after a start, not 3 s; FOLLOW set to OWN while the host plays, then the host stopping: the own
+    transport runs on (the host's stop no longer the app's)"""
+    sp = os.path.join(tmp, "te-3000.txt")
+    with open(sp, "w") as f:
+        f.write("3000 end\n")
+
+    def tempo(extra):
+        r = plug_render(exe, bundle, sp, os.path.join(tmp, "plug-te.wav"), 48000, test=False, extra=extra + ["--tempo"])
+        m = re.search(r"follow (\d+) synced \d+ lit \d+ run (\d)", r.stdout)
+        return (int(m.group(1)), int(m.group(2))) if m and r.returncode == 0 else None
+
+    def lfo1(end, extra):
+        p2 = os.path.join(tmp, "te-l%d.txt" % end)
+        with open(p2, "w") as f:
+            f.write("%d end\n" % end)
+        r = plug_render(exe, bundle, p2, os.path.join(tmp, "plug-te.wav"), 48000, test=False,
+                        extra=["--block", "64", "--param", "0x500=0", "--param", "0x501=87", "--param", "0x502=0",
+                               "--param", "0x508=1", "--transport", "120", "--lfo"] + extra)
+        m = re.search(r"lfo (-?\d+)", r.stdout)
+        return int(m.group(1)) if m and r.returncode == 0 else None
+    nob = tempo(["--transport", "120", "--transport-nobeats", "1000:4000"])
+    one = [lfo1(3000, ["--transport-stop", "%s:%s" % (a, a + 1)]) for a in (1000, 1004, 1008)]
+    ref, never = lfo1(1999, []), lfo1(3000, [])
+    own = tempo(["--transport", "120", "--follow-at", "1000:1", "--transport-stop", "2000:5000"])
+    good = (nob == (0, 1) and None not in one + [ref, never] and all(abs(x - ref) < 2000 for x in one) and
+            abs(ref - never) > 8000 and own == (1, 1))
+    print("%s  host transport edges: playing without beats, the transport runs %s; stopped for one 64-frame block: LFO 1 "
+          "at the end %s, 2 s after a start %s, never stopped %s; FOLLOW OWN then the host stopped: (FOLLOW, run) %s" % (
+              "ok  " if good else "FAIL", nob and nob[1], one, ref, never, own))
+    return good
+
+
 def check_live(exe, bundle, tmp):
     """the lanes' LEVEL, HOW MANY and HOW ACTIVE as the modulation has them now, published per lane (bridge.h
     txp_ui_lane_t llevel, lcnt, lact): LFO 1 (sine, fast) on ALL LANES' three at -50 %, the four lanes started over MIDI;
@@ -912,6 +948,7 @@ def main():
         ok = check_tempo(exe, bundle, tmp) and ok
         ok = check_live(exe, bundle, tmp) and ok
         ok = check_restart(exe, bundle, tmp) and ok
+        ok = check_transport_edges(exe, bundle, tmp) and ok
         ok = check_solo_pc(exe, bundle, tmp) and ok
     if "gui" in only:
         ok = check_gui(args, exe, bundle, tmp) and ok

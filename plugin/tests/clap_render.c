@@ -5,7 +5,8 @@
  *
  *   txp_clap_render PLUGIN.clap SCRIPT OUT.wav [--rate HZ] [--block N] [--keep-latency] [--state-check] [--cpu-from MS]
  *                   [--fuzz SEED] [--inactive] [--state-in FILE] [--state-out FILE] [--shot OUT.png] [--shot-w PX]
- *                   [--gui-test] [--transport BPM] [--transport-stop A:B] [--tempo] [--live] [--lfo]
+ *                   [--gui-test] [--transport BPM] [--transport-stop A:B] [--transport-nobeats A:B] [--follow-at MS:SRC]
+ *                   [--tempo] [--live] [--lfo]
  *
  * --rate     the host's rate (44100 by default); --block  frames a process call (512)
  * --fuzz SEED  before the activation, every automatable parameter at a random value (one flush)
@@ -21,6 +22,8 @@
  *            against the parameters, the host's events, the masks and the saved state (exit 5 when one fails)
  * --transport BPM  a host transport in every process call: playing from frame 0 at BPM, 4/4, its beats and seconds
  * --transport-stop A:B  with --transport: stopped from A to B ms (its song position held), then playing on from there
+ * --transport-nobeats A:B  with --transport: playing from A to B ms without a song position (no beats timeline)
+ * --follow-at MS:SRC  the tempo key's FOLLOW set to SRC (bridge.h TXP_FOLLOW_*) at MS, as its panel sets it
  * --tempo    after the render: the tempo as the app published it (playing, own, the host's, FOLLOW, synced; BPM x 10)
  * --live     after the render: each used lane's values as the modulation has them now, as the app published them
  *            (what it moves, LEVEL, HOW MANY, HOW ACTIVE, PAN)
@@ -2201,6 +2204,9 @@ int main(int argc, char **argv)
     int shot_w = 1200, shot_h = 0, gui_test = 0, list = 0, tempo_out = 0, live_out = 0, lfo_out = 0;
     double tp_bpm = 0.0;                 /* (--transport: the host's tempo, playing from frame 0) */
     double tp_a = -1.0, tp_b = -1.0;     /* (--transport-stop: stopped from A to B ms) */
+    double tp_na = -1.0, tp_nb = -1.0;   /* (--transport-nobeats: no song position from A to B ms) */
+    double fol_ms = -1.0;                /* (--follow-at: FOLLOW set to fol_src at fol_ms) */
+    int fol_src = 0;
     uint32_t set_id[16], np_set = 0, get_id[16], n_get = 0;
     double set_v[16];
     char bin[1024];
@@ -2236,6 +2242,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--live")) live_out = 1;
         else if (!strcmp(argv[i], "--lfo")) lfo_out = 1;
         else if (!strcmp(argv[i], "--transport-stop") && i + 1 < (uint32_t)argc) { if (sscanf(argv[++i], "%lf:%lf", &tp_a, &tp_b) != 2 || tp_b <= tp_a) tp_a = tp_b = -1.0; }
+        else if (!strcmp(argv[i], "--transport-nobeats") && i + 1 < (uint32_t)argc) { if (sscanf(argv[++i], "%lf:%lf", &tp_na, &tp_nb) != 2 || tp_nb <= tp_na) tp_na = tp_nb = -1.0; }
+        else if (!strcmp(argv[i], "--follow-at") && i + 1 < (uint32_t)argc) { if (sscanf(argv[++i], "%lf:%d", &fol_ms, &fol_src) != 2) fol_ms = -1.0; }
         else if (!strcmp(argv[i], "--get") && i + 1 < (uint32_t)argc && n_get < 16u) get_id[n_get++] = (uint32_t)strtoul(argv[++i], 0, 0);
         else if (!strcmp(argv[i], "--param") && i + 1 < (uint32_t)argc && np_set < 16u) {
             char *eq = strchr(argv[++i], '=');
@@ -2254,7 +2262,7 @@ int main(int argc, char **argv)
 #else
     snprintf(bin, sizeof bin, "%s", plug);
 #endif
-    if (shot || tempo_out || live_out || lfo_out) { /* (the plugin offers its test extension only so; set before
+    if (shot || tempo_out || live_out || lfo_out || fol_ms >= 0.0) { /* (the plugin offers its test extension only so; set before
                                           * the load: a Windows DLL's static CRT copies the environment then) */
 #ifdef _WIN32
         _putenv_s("TEXTURA_PLUGIN_GUI_SHOT", "1");
@@ -2361,14 +2369,19 @@ int main(int argc, char **argv)
         pr.steady_time = at; pr.frames_count = n;
         pr.audio_outputs = &ob; pr.audio_outputs_count = 1;
         pr.in_events = &in; pr.out_events = &on;
+        if (fol_ms >= 0.0 && (double)at * 1000.0 / rate >= fol_ms) {   /* --follow-at: FOLLOW, as the panel sets it */
+            const txg_gui_shot_t *xs = p->get_extension(p, TXG_EXT_GUI_SHOT);
+            if (!xs || !xs->follow || !xs->follow(p, fol_src)) { fprintf(stderr, "--follow-at: no test extension\n"); return 2; }
+            fol_ms = -1.0;
+        }
         if (tp_bpm > 0.0) {              /* a host's transport: playing, tempo, the beat at this block's first frame */
             static clap_event_transport_t tr;
             double ms = (double)at * 1000.0 / rate, pos = (double)at;
-            int stop = tp_a >= 0.0 && ms >= tp_a && ms < tp_b;
+            int stop = tp_a >= 0.0 && ms >= tp_a && ms < tp_b, nob = tp_na >= 0.0 && ms >= tp_na && ms < tp_nb;
             if (tp_a >= 0.0 && ms >= tp_a) pos = stop ? tp_a * rate / 1000.0 : (double)at - (tp_b - tp_a) * rate / 1000.0;
             memset(&tr, 0, sizeof tr);
             tr.header.size = sizeof tr; tr.header.space_id = CLAP_CORE_EVENT_SPACE_ID; tr.header.type = CLAP_EVENT_TRANSPORT;
-            tr.flags = CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE | CLAP_TRANSPORT_HAS_SECONDS_TIMELINE |
+            tr.flags = CLAP_TRANSPORT_HAS_TEMPO | (nob ? 0u : CLAP_TRANSPORT_HAS_BEATS_TIMELINE) | CLAP_TRANSPORT_HAS_SECONDS_TIMELINE |
                        CLAP_TRANSPORT_HAS_TIME_SIGNATURE | (stop ? 0u : CLAP_TRANSPORT_IS_PLAYING);
             tr.tempo = tp_bpm;
             tr.song_pos_beats = (clap_beattime)llround(pos / rate * tp_bpm / 60.0 * (double)CLAP_BEATTIME_FACTOR);

@@ -384,6 +384,13 @@ static bool s_lfo(const clap_plugin_t *plugin, int v[8])
     for (int i = 0; i < 8; i++) v[i] = i < (int)TXP_LFO_N ? sn.ui.lfo[i] : 0;
     return true;
 }
+static bool s_follow(const clap_plugin_t *plugin, int src)
+{
+    txp_core *pc = txp_core_of(plugin);
+    if (!pc) return false;
+    txp_ui_follow(pc, src);
+    return true;
+}
 static const txg_gui_shot_t EXT_SHOT = { s_tick, s_grab, s_input, s_headless, s_find, s_masks, s_lane, s_sel, s_comp, s_run, s_ms,
-                                         s_save, s_first_run, s_tour_dir, s_fits, s_tempo, s_groove, s_live, s_lfo };
+                                         s_save, s_first_run, s_tour_dir, s_fits, s_tempo, s_groove, s_live, s_lfo, s_follow };
 const void *txg_clap_shot_ext(void) { return &EXT_SHOT; }

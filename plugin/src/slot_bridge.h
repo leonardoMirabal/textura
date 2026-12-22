@@ -119,6 +119,8 @@ static struct {
     uint8_t last_fact;                   /* the last factory scene (PRESET's value) */
     _Atomic uint32_t tempo10;            /* the host's tempo as it comes (0: none) */
     _Atomic uint32_t beat_q8;            /* the host's song position to set (beats x 256; SB_NOBEAT none): sb_tempo */
+    _Atomic uint32_t hstop;              /* the host's transport stopped since the last pass (1): sb_tempo, before
+                                          * beat_q8, so a stop and a start in one pass both count */
     /* sb_tempo: the host's tempo plays now; the app's own tempo (the one OWN plays, kept while the host's plays: a load
      * or the window sets it then too) and the host's as set last */
     uint8_t synced;
@@ -1069,6 +1071,8 @@ static void sb_events(int timed)
             if (sb_keys(st, d1, d2)) sbx.rev++;
             else {
                 if (st == 0xC0u && sb_pc_loads(d1)) { sbx.solo = 0; sbx.rev++; }   /* (a scene: no lane soloed) */
+                if ((st == 0xFAu || st == 0xFBu) && tm_ext()) sbx.hrun = 0;   /* (a clock's Start or Continue: the
+                                                 * transport the clock's, the host's stop no longer ends it) */
                 web_midi(st, d1, d2);
             }
             sbx.st.midi++;
@@ -1208,7 +1212,11 @@ static void sb_tempo(void)
     if (tm.clock != clk) tempo_mode(clk);
     ext = tm.clock == CLK_FOLLOW || clk_follows();
     if (!sb_host_leads() || ext) {
-        if (sbx.synced) { sbx.synced = 0; if (!ext && sbx.own10 >= 400u) (void)tempo_set10(sbx.own10); sbx.rev++; }
+        if (sbx.synced) {                /* (the host's transport no longer the app's: its stop stops nothing) */
+            sbx.synced = 0; sbx.hrun = 0;
+            if (!ext && sbx.own10 >= 400u) (void)tempo_set10(sbx.own10);
+            sbx.rev++;
+        }
         sbx.own10 = (uint16_t)tempo_bpm10();
     } else {
         if (sbx.synced && tempo_bpm10() != sbx.hset) sbx.own10 = (uint16_t)tempo_bpm10();
@@ -1216,11 +1224,15 @@ static void sb_tempo(void)
         sbx.hset = (uint16_t)tempo_bpm10();
         if (!sbx.synced) { sbx.synced = 1; sbx.rev++; }
     }
-    b = atomic_exchange_explicit(&sbx.beat_q8, SB_NOBEAT, memory_order_relaxed);
-    if (b == TXP_BEAT_STOP) {            /* (the host stopped: the app's transport too, as a MIDI clock's Stop does, so
-                                          * its next start fires the LFOs' RESTART ON START and the ENVs' start again) */
-        if (sbx.hrun) { tm.run = 0; sbx.hrun = 0; }
-    } else if (b != SB_NOBEAT && sbx.synced) {   /* (the host's beat: bar 1 where its song started; the groove snaps there) */
+    if (atomic_exchange_explicit(&sbx.hstop, 0u, memory_order_acquire) && sbx.hrun) {
+        /* (the host stopped: the app's transport too, as a MIDI clock's Stop does, so its next start fires the LFOs'
+         * RESTART ON START and the ENVs' start again; a start in the same pass waits for the next one, so the app's
+         * pass sees the transport stopped once) */
+        tm.run = 0; sbx.hrun = 0;
+        return;
+    }
+    b = atomic_exchange_explicit(&sbx.beat_q8, SB_NOBEAT, memory_order_acquire);
+    if (b != SB_NOBEAT && b != TXP_BEAT_STOP && sbx.synced) {   /* (the host's beat: bar 1 where its song started; the groove snaps there) */
         uint32_t bm = beat_ms ? beat_ms : 500u;
         beat_k0 = (b >> 8) % 0x01000000u * 24u;
         beat_t0 = fm1_ms - (b & 255u) * bm / 256u;
@@ -1368,6 +1380,7 @@ static int sb_boot(void)
     sb_eng_list();
     sbx.last_fact = 0;
     atomic_store(&sbx.beat_q8, SB_NOBEAT);
+    atomic_store(&sbx.hstop, 0u);
     coro_init(&sbx.co, sbx.stack, SB_STACK, sb_entry, 0);
     coro_resume(&sbx.co);                 /* app_main up to its first poll */
     sbx.booted = 1;
@@ -1409,5 +1422,11 @@ static void sb_read(int32_t *lr, uint32_t n)
 }
 static uint32_t sb_now(void) { return sbx.ms; }
 static void sb_set_tempo(uint32_t bpm10) { atomic_store_explicit(&sbx.tempo10, bpm10, memory_order_relaxed); }
-static void sb_set_beat(uint32_t beat_q8) { atomic_store_explicit(&sbx.beat_q8, beat_q8, memory_order_relaxed); }
+static void sb_set_beat(uint32_t beat_q8)
+{
+    if (beat_q8 == TXP_BEAT_STOP) {      /* (a start before it is over: what is left after the stop starts again) */
+        atomic_store_explicit(&sbx.beat_q8, SB_NOBEAT, memory_order_relaxed);
+        atomic_store_explicit(&sbx.hstop, 1u, memory_order_release);
+    } else atomic_store_explicit(&sbx.beat_q8, beat_q8, memory_order_release);
+}
 static void sb_stats(txp_stats_t *out) { *out = sbx.st; out->ms = sbx.ms; }

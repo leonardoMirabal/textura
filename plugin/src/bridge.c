@@ -75,6 +75,7 @@ struct txp_inst {
     float rl[RS_N], rr[RS_N];
     int tp_play;                         /* the host's transport: playing at the last block, the song position (beats)
                                           * the next block should start at (txp_inst_transport) */
+    int tp_run;                          /* the host's transport playing since its last stop (its stop: TXP_BEAT_STOP) */
     double tp_next;
 };
 
@@ -470,13 +471,14 @@ void txp_inst_transport(txp_inst_t *in, int playing, double beats, double bpm, u
 {
     int jump;
     if (!in->s || !in->active) return;
-    if (!playing || beats < 0.0) {       /* (playing -> stopped: the app's transport stops, as a MIDI clock's Stop) */
-        if (in->tp_play) in->s->set_beat(TXP_BEAT_STOP);
-        in->tp_play = 0;
+    if (!playing) {                      /* (playing -> stopped: the app's transport stops, as a MIDI clock's Stop) */
+        if (in->tp_run) in->s->set_beat(TXP_BEAT_STOP);
+        in->tp_play = in->tp_run = 0;
         return;
     }
+    if (beats < 0.0) { in->tp_play = 0; return; }   /* (playing without a song position: nothing set, not a stop) */
     jump = !in->tp_play || fabs(beats - in->tp_next) > 0.25;   /* (its start, a loop, a locate: a quarter beat off) */
-    in->tp_play = 1;
+    in->tp_play = in->tp_run = 1;
     in->tp_next = beats + (bpm > 0.0 && rate > 0.0 ? (double)frames / rate * bpm / 60.0 : 0.0);
     if (jump) {
         double b = fmod(beats, 65536.0);

@@ -59,5 +59,7 @@ typedef struct {
     bool (*live)(const clap_plugin_t *plugin, int k, int v[5]);
     /* the LFOs' values now as the app published them last (Q15, bipolar) */
     bool (*lfo)(const clap_plugin_t *plugin, int v[8]);
+    /* the tempo key's FOLLOW set as its panel sets it (txp_ui_follow; bridge.h TXP_FOLLOW_*), any thread */
+    bool (*follow)(const clap_plugin_t *plugin, int src);
 } txg_gui_shot_t;
 #endif
