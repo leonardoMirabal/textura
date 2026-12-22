@@ -146,6 +146,7 @@ typedef struct {                         /* a lane's cards (its sound's), for th
     char lab[TXP_CARD_N][9];             /* their names ("DIST") */
 } txp_ui_cards_t;
 #define TXP_LFO_N 8u
+#define TXP_EXT_N 5u                     /* txp_ui_snap_t ext: VELOCITY, MOD WHEEL, AFTERTOUCH, CC, RANDOM */
 #define TXP_USER_N 16u
 #define TXP_GON_STEP 2u                  /* the goniometer's points: every second frame of the last app block */
 #define TXP_GON_N (256u / TXP_GON_STEP)
@@ -177,6 +178,8 @@ typedef struct {
     uint16_t src_mod[TXP_LFO_N + 4u];    /* the sources' parameters the modulation moves now: LFO 1 .. 8, ENV 1 .. 2,
                                           * FOLLOW 1 .. 2, bit p their parameter p (scope 5 / 6: n x 16 + p) */
     int16_t envf[4];                     /* ENV 1, ENV 2, FOLLOW 1, FOLLOW 2 now (Q15, 0 .. 32767: the matrix's sources) */
+    int16_t ext[TXP_EXT_N];              /* VELOCITY (the last note's), MOD WHEEL, AFTERTOUCH, CC (MOD CC's), RANDOM (new
+                                          * each note) now (Q15, 0 .. 32767: the matrix's sources 9 .. 12 and 14) */
     /* the M/S (tx_core_ms.h, its meters always kept for the window): L R M S as they leave it, their peaks (held,
      * falling), dBFS x 10 (-900: silence); the correlation (Q15: +32767 mono, 0 wide, under 0 the sides cancel); its
      * values the modulation moves now (bit i: MID SIDE WIDTH MONO); the output's last block, every TXP_GON_STEP-th frame

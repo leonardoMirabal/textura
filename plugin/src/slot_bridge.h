@@ -489,6 +489,13 @@ static void sb_ui(txp_ui_snap_t *u)       /* what the window shows (the app's th
         int32_t v = mod_ext[ME_ENV1 + i];
         u->envf[i] = (int16_t)(v < 0 ? 0 : v > 32767 ? 32767 : v);
     }
+    {   /* the MIDI's and the notes' sources now (the window's live values of their links) */
+        static const uint8_t X[TXP_EXT_N] = { ME_VEL, ME_MODW, ME_AT, ME_CC, ME_RANDOM };
+        for (i = 0; i < TXP_EXT_N; i++) {
+            int32_t v = mod_ext[X[i]];
+            u->ext[i] = (int16_t)(v < 0 ? 0 : v > 32767 ? 32767 : v);
+        }
+    }
     for (i = 0; i < TX_LFO_N && i < TXP_LFO_N; i++)
         if (mod_holds(PID(P_LFO, i * 16u + TX_LP_RATE)) || mod_holds(PID(P_LFO, i * 16u + TX_LP_LEVEL))) u->lfo_mod |= (uint8_t)(1u << i);
     for (i = 0; i < TXP_LFO_N + 4u; i++) {   /* (every parameter of every source, bit by bit) */

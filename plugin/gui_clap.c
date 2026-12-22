@@ -391,6 +391,11 @@ static bool s_follow(const clap_plugin_t *plugin, int src)
     txp_ui_follow(pc, src);
     return true;
 }
+static bool s_livex(const clap_plugin_t *plugin, uint32_t id, float *f)
+{
+    txg_clap_t *c = GUI(plugin);
+    return c && c->core && txg_live_of(c->core, id, f);
+}
 static const txg_gui_shot_t EXT_SHOT = { s_tick, s_grab, s_input, s_headless, s_find, s_masks, s_lane, s_sel, s_comp, s_run, s_ms,
-                                         s_save, s_first_run, s_tour_dir, s_fits, s_tempo, s_groove, s_live, s_lfo, s_follow };
+                                         s_save, s_first_run, s_tour_dir, s_fits, s_tempo, s_groove, s_live, s_lfo, s_follow, s_livex };
 const void *txg_clap_shot_ext(void) { return &EXT_SHOT; }

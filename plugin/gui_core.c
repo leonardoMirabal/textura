@@ -820,10 +820,14 @@ static void src_name(int s, char *o, size_t n)
 }
 static int src_tile(int s) { return (s >= 1 && s <= 8) || (s >= 16 && s <= 19); }
 static int src_row(int s) { return s <= 8 ? s - 1 : s - 8; }   /* (its place in SRCS, lfoh) */
-static float src_now(const txg_t *g, int s)   /* its value now: an LFO -1 .. 1, ENV and FOLLOW 0 .. 1; others 0 */
+static float src_now(const txg_t *g, int s)   /* its value now: an LFO -1 .. 1, ENV, FOLLOW, VELOCITY, MOD WHEEL,
+                                                * AFTERTOUCH, CC, RANDOM 0 .. 1; ACTIVE (each lane its own) 0 */
 {
     if (s >= 1 && s <= 8) return (float)g->sn.ui.lfo[s - 1] / 32767.f;
     if (s >= 16 && s <= 19) return (float)g->sn.ui.envf[s - 16] / 32767.f;
+    if (s >= 9 && s <= 12) return (float)g->sn.ui.ext[s - 9] / 32767.f;
+    if (s == 14) return (float)g->sn.ui.ext[4] / 32767.f;
+    if (s == 15) return 1.f;             /* (CONSTANT) */
     return 0.f;
 }
 static int mx(const txg_t *g, int s, int q) { return txp_ui_get(g->c, ID_MAT(s, q)); }
@@ -995,6 +999,25 @@ static void fader(txg_t *g, frui_canvas *c, float x, float yc, float w, float f,
  * its fader, a tag per link (in the cell above its fader when there is room, else beside its name; the strip's: under
  * the cell). In a source's mode (g->msrc) a control the source can move shows the source's link instead: its amount
  * for the text, the reach on its fader (fader_mode), red when linked */
+/* a value's live place on its fader (0 .. 1, its taper; -1 not moved): where the app has it (m, live), else where its
+ * nl links have it now */
+static float live_pos(const txg_t *g, uint32_t id, int v, int hi, const lk_t *lk, int nl, int m, int live)
+{
+    if (m && live >= 0) return ctl_pos(g, id, (float)live, hi);
+    if (nl && hi > 0) return ctl_pos(g, id, ctl_live(g, lk, nl, (float)v / (float)hi) * (float)hi, hi);
+    return -1.f;
+}
+int txg_live_of(const txg_t *g, uint32_t id, float *f)
+{
+    const txp_param_t *p = pinfo(id);
+    lk_t lk[MX_N];
+    int live, m, nl;
+    if (!p || p->hi <= 0) return 0;
+    nl = ctl_links(g, id, lk);
+    m = pmod(g, id, &live);
+    *f = live_pos(g, id, txp_ui_get(g->c, id), p->hi, lk, nl, m, live);
+    return *f >= 0.f;
+}
 static void pcell(txg_t *g, frui_canvas *c, float x, float y, float w, float h, uint32_t id, const char *lab, const char *hint)
 {
     const txp_param_t *p = pinfo(id);
@@ -1100,11 +1123,10 @@ static void pcell(txg_t *g, frui_canvas *c, float x, float y, float w, float h, 
         if (T) fader_mode(g, c, fx, tcy, fw, f, f0, ctl_pos(g, id, (fv + (float)amt / 100.f) * (float)hi, hi) - f, big ? 4.f : 3.f,
                           big ? 8.f : 7.f, big ? 12.f : 10.f);
         else {
-            float rlo = 1.f, rhi = 0.f, lv = m && live >= 0 ? ctl_pos(g, id, (float)live, hi) : -1.f;
+            float rlo = 1.f, rhi = 0.f, lv = live_pos(g, id, v, hi, lk, nl, m, live);
             if (nl) {
                 ctl_reach(lk, nl, fv, &rlo, &rhi);
                 rlo = ctl_pos(g, id, rlo * (float)hi, hi); rhi = ctl_pos(g, id, rhi * (float)hi, hi);
-                if (lv < 0.f) lv = ctl_pos(g, id, ctl_live(g, lk, nl, fv) * (float)hi, hi);
             }
             fader(g, c, fx, tcy, fw, f, f0, lv, big, rlo, rhi, mk);
         }
@@ -4512,6 +4534,7 @@ int txg_tick(txg_t *g)
         for (k = 0; k < (int)TXP_LANES; k++) { u.lane[k].lpan = u.lane[k].ldist = u.lane[k].llevel = u.lane[k].lcnt = u.lane[k].lact = 0; memset(u.card[k].live, 0, sizeof u.card[k].live); }
         memset(u.lfo, 0, sizeof u.lfo);
         memset(u.envf, 0, sizeof u.envf);
+        memset(u.ext, 0, sizeof u.ext);
         u.comp_gr10 = u.comp_in10 = u.comp_out10 = 0; u.out_db10 = 0;
         memset(u.ms_db10, 0, sizeof u.ms_db10); u.ms_corr = 0; memset(u.gon, 0, sizeof u.gon); u.gon_blk = 0;
         for (k = 0; k < (int)TXP_LANES; k++) { u.lane[k].cnt = 0; u.lane[k].gcur = 0; }   /* (the pulses' cursors:

@@ -61,5 +61,8 @@ typedef struct {
     bool (*lfo)(const clap_plugin_t *plugin, int v[8]);
     /* the tempo key's FOLLOW set as its panel sets it (txp_ui_follow; bridge.h TXP_FOLLOW_*), any thread */
     bool (*follow)(const clap_plugin_t *plugin, int src);
+    /* parameter id's live place on its fader as the window draws it now (0 .. 1, gui_core.c txg_live_of; false: nothing
+     * moves it, or no window) */
+    bool (*livex)(const clap_plugin_t *plugin, uint32_t id, float *f);
 } txg_gui_shot_t;
 #endif

@@ -6,7 +6,7 @@
  *   txp_clap_render PLUGIN.clap SCRIPT OUT.wav [--rate HZ] [--block N] [--keep-latency] [--state-check] [--cpu-from MS]
  *                   [--fuzz SEED] [--inactive] [--state-in FILE] [--state-out FILE] [--shot OUT.png] [--shot-w PX]
  *                   [--gui-test] [--transport BPM] [--transport-stop A:B] [--transport-nobeats A:B] [--follow-at MS:SRC]
- *                   [--tempo] [--live] [--lfo]
+ *                   [--tempo] [--live] [--lfo] [--livex ID]
  *
  * --rate     the host's rate (44100 by default); --block  frames a process call (512)
  * --fuzz SEED  before the activation, every automatable parameter at a random value (one flush)
@@ -24,6 +24,7 @@
  * --transport-stop A:B  with --transport: stopped from A to B ms (its song position held), then playing on from there
  * --transport-nobeats A:B  with --transport: playing from A to B ms without a song position (no beats timeline)
  * --follow-at MS:SRC  the tempo key's FOLLOW set to SRC (bridge.h TXP_FOLLOW_*) at MS, as its panel sets it
+ * --livex ID  after the render: parameter ID's live place on its fader as the window draws it (0 .. 1; none: not moved)
  * --tempo    after the render: the tempo as the app published it (playing, own, the host's, FOLLOW, synced; BPM x 10)
  * --live     after the render: each used lane's values as the modulation has them now, as the app published them
  *            (what it moves, LEVEL, HOW MANY, HOW ACTIVE, PAN)
@@ -2207,6 +2208,7 @@ int main(int argc, char **argv)
     double tp_na = -1.0, tp_nb = -1.0;   /* (--transport-nobeats: no song position from A to B ms) */
     double fol_ms = -1.0;                /* (--follow-at: FOLLOW set to fol_src at fol_ms) */
     int fol_src = 0;
+    int livex = -1;                      /* (--livex: a parameter's live place, as the window draws it) */
     uint32_t set_id[16], np_set = 0, get_id[16], n_get = 0;
     double set_v[16];
     char bin[1024];
@@ -2241,6 +2243,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--tempo")) tempo_out = 1;
         else if (!strcmp(argv[i], "--live")) live_out = 1;
         else if (!strcmp(argv[i], "--lfo")) lfo_out = 1;
+        else if (!strcmp(argv[i], "--livex") && i + 1 < (uint32_t)argc) livex = (int)strtol(argv[++i], 0, 0);
         else if (!strcmp(argv[i], "--transport-stop") && i + 1 < (uint32_t)argc) { if (sscanf(argv[++i], "%lf:%lf", &tp_a, &tp_b) != 2 || tp_b <= tp_a) tp_a = tp_b = -1.0; }
         else if (!strcmp(argv[i], "--transport-nobeats") && i + 1 < (uint32_t)argc) { if (sscanf(argv[++i], "%lf:%lf", &tp_na, &tp_nb) != 2 || tp_nb <= tp_na) tp_na = tp_nb = -1.0; }
         else if (!strcmp(argv[i], "--follow-at") && i + 1 < (uint32_t)argc) { if (sscanf(argv[++i], "%lf:%d", &fol_ms, &fol_src) != 2) fol_ms = -1.0; }
@@ -2262,7 +2265,7 @@ int main(int argc, char **argv)
 #else
     snprintf(bin, sizeof bin, "%s", plug);
 #endif
-    if (shot || tempo_out || live_out || lfo_out || fol_ms >= 0.0) { /* (the plugin offers its test extension only so; set before
+    if (shot || tempo_out || live_out || lfo_out || fol_ms >= 0.0 || livex >= 0) { /* (the plugin offers its test extension only so; set before
                                           * the load: a Windows DLL's static CRT copies the environment then) */
 #ifdef _WIN32
         _putenv_s("TEXTURA_PLUGIN_GUI_SHOT", "1");
@@ -2443,6 +2446,14 @@ states:
         int v[8];
         if (!xs || !xs->headless(p, 1200, 720) || !xs->lfo(p, v)) { fprintf(stderr, "lfo: not published\n"); return 5; }
         printf("lfo %d %d %d %d %d %d %d %d\n", v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+    }
+    if (livex >= 0) {                    /* --livex ID: its live place, as the window draws it now */
+        const txg_gui_shot_t *xs = p->get_extension(p, TXG_EXT_GUI_SHOT);
+        float f;
+        if (!xs || !xs->headless(p, 1200, 720) || !xs->tick) { fprintf(stderr, "livex: no window\n"); return 5; }
+        xs->tick(p);
+        if (xs->livex(p, (uint32_t)livex, &f)) printf("livex %#x %.4f\n", (unsigned)livex, f);
+        else printf("livex %#x none\n", (unsigned)livex);
     }
     for (i = 0; i < n_get; i++) printf("param %#x = %g\n", get_id[i], gui_value(p, get_id[i]));   /* --get ID: a value at the end */
     if (state_out) {

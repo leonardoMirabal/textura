@@ -245,7 +245,8 @@ TARGET, DEPTH 0 .. 200 with 100 none, SPREAD; host ids `7 << 8 | slot x 4 + q`) 
 catalog carries the target list (`txp_catalog_t` `nmt`, `mt_lane`: a lane 0 .. 3, 4 ALL LANES, 5 global, 6 .. 17 lanes
 5 .. 16 (each its own, appended); `mt_id`: the
 host parameter a target moves on each lane; `mt_learn`: not a legacy entry; filled by `slot_bridge.h` `sb_catalog`
-from `mod.c`), and the snapshot the envelopes' and followers' values (`txp_ui_snap_t` `envf`). A control's target is
+from `mod.c`), and the snapshot the envelopes' and followers' values (`txp_ui_snap_t` `envf`) and VELOCITY, MOD WHEEL, AFTERTOUCH, CC
+and RANDOM's (`ext`, `TXP_EXT_N`), so a link's live value follows any source. A control's target is
 the one the app's own MOD learn would pick; a link is a slot with a source, a target and a depth. The window's 12
 sources are LFO 1 .. 8, ENV 1 .. 2 and FOLLOW 1 .. 2, each with a tile (`src_tile_draw`: its name and kind, **MAP**, its live
 trace, `moves N controls` / `not connected`). A click on a tile or its MAP (`map_button`, `TXG_W_GRIP`: the label measured, red while armed) enters the source's **mode** (`g->msrc`): a red bar

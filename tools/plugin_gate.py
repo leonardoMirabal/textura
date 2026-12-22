@@ -629,6 +629,26 @@ def check_transport_edges(exe, bundle, tmp):
     return good
 
 
+def check_link_live(exe, bundle, tmp):
+    """a link from a MIDI source moves the value the window draws (bridge.h txp_ui_snap_t ext, gui_core.c src_now): MOD 1
+    on DRIVE AMOUNT (0x430, at 0) at +50 %, from CC (MOD CC 2) at 0 then 127, and from VELOCITY at a note's 1 then
+    127: the drawn live place goes from about 0 to 0.5 (the published values: without them it stays at 0)"""
+    def livex(src, line):
+        sp = os.path.join(tmp, "lx.txt")
+        with open(sp, "w") as f:
+            f.write("300 midi %s\n1000 end\n" % line)
+        r = plug_render(exe, bundle, sp, os.path.join(tmp, "plug-lx.wav"), 48000, test=False,
+                        extra=["--param", "0x700=%d" % src, "--param", "0x701=131", "--param", "0x702=150", "--livex", "0x430"])
+        m = re.search(r"livex 0x430 ([0-9.]+)", r.stdout)
+        return float(m.group(1)) if m and r.returncode == 0 else None
+    cc = (livex(12, "0xB0 2 0"), livex(12, "0xB0 2 127"))
+    vel = (livex(9, "0x90 60 1"), livex(9, "0x90 60 127"))
+    good = None not in cc + vel and all(a < 0.05 and abs(b - 0.5) < 0.02 for a, b in (cc, vel))
+    print("%s  a link's live value from MIDI (DRIVE AMOUNT, +50 %%): CC 0 / 127 %s; VELOCITY 1 / 127 %s" % (
+        "ok  " if good else "FAIL", cc, vel))
+    return good
+
+
 def check_live(exe, bundle, tmp):
     """the lanes' LEVEL, HOW MANY and HOW ACTIVE as the modulation has them now, published per lane (bridge.h
     txp_ui_lane_t llevel, lcnt, lact): LFO 1 (sine, fast) on ALL LANES' three at -50 %, the four lanes started over MIDI;
@@ -949,6 +969,7 @@ def main():
         ok = check_live(exe, bundle, tmp) and ok
         ok = check_restart(exe, bundle, tmp) and ok
         ok = check_transport_edges(exe, bundle, tmp) and ok
+        ok = check_link_live(exe, bundle, tmp) and ok
         ok = check_solo_pc(exe, bundle, tmp) and ok
     if "gui" in only:
         ok = check_gui(args, exe, bundle, tmp) and ok
