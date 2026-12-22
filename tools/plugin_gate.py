@@ -536,6 +536,36 @@ def check_tempo(exe, bundle, tmp):
     return good
 
 
+def check_solo_pc(exe, bundle, tmp):
+    """a MIDI program change that loads a scene ends the SOLO, as the window's loads do: a state with lane 3 soloed
+    keeps it without one and after a program change onto an empty user scene (U01: nothing loads); a program change
+    onto F012 ends it (the state saved after it: no lane soloed)"""
+    end = os.path.join(tmp, "solo-end.txt")
+    with open(end, "w") as f:
+        f.write("3000 end\n")
+    base = os.path.join(tmp, "solo-base.json")
+    plug_render(exe, bundle, end, os.path.join(tmp, "plug-solo.wav"), 48000, test=False, extra=["--state-out", base])
+    try:
+        txt = open(base).read()
+    except OSError:
+        txt = ""
+    si = os.path.join(tmp, "solo-in.json")
+    with open(si, "w") as f:
+        f.write(re.sub(r'"solo":"\d+"', '"solo":"4"', txt, count=1))
+    res = {}
+    for n, pc in (("none", None), ("empty user", 100), ("F012", 11)):
+        sp, so = os.path.join(tmp, "solo-%d.txt" % (pc or 0)), os.path.join(tmp, "solo-out-%d.json" % (pc or 0))
+        with open(sp, "w") as f:
+            f.write(("500 midi 0xC0 %d 0\n" % pc if pc is not None else "") + "4000 end\n")
+        r = plug_render(exe, bundle, sp, os.path.join(tmp, "plug-solo.wav"), 48000, test=False,
+                        extra=["--state-in", si, "--state-out", so])
+        m = re.search(r'"solo":"(\d+)"', open(so).read()) if r.returncode == 0 and os.path.exists(so) else None
+        res[n] = int(m.group(1)) if m else None
+    good = '"solo":"' in txt and res == {"none": 4, "empty user": 4, "F012": 0}
+    print("%s  SOLO and a MIDI program change: lane 3 soloed from the state, then %s" % ("ok  " if good else "FAIL", res))
+    return good
+
+
 def check_restart(exe, bundle, tmp):
     """the host's transport stopped then playing again starts the app's again: LFO 1 (sine, free, about 0.7 Hz) with
     RESTART ON START, the host playing from 0, stopped from 1 s to 2 s, playing again to 3 s: LFO 1 at the end is where
@@ -875,6 +905,7 @@ def main():
         ok = check_tempo(exe, bundle, tmp) and ok
         ok = check_live(exe, bundle, tmp) and ok
         ok = check_restart(exe, bundle, tmp) and ok
+        ok = check_solo_pc(exe, bundle, tmp) and ok
     if "gui" in only:
         ok = check_gui(args, exe, bundle, tmp) and ok
     if "cpu" in only:

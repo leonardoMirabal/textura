@@ -43,7 +43,7 @@
  * puts its own bank back (none in it: no user scene). The plugin's SOLO (the window's S: no FM-1 has it) is in the
  * state too ("solo"): the lanes soloed play, the others are shut at the mix as a mute shuts them (lanes.c ln_gate,
  * sb_solo), and the app's own mutes stay as they are (a scene keeps those); a scene loaded (a preset, a landscape, UNDO,
- * a RANDOM roll) ends it, every lane of the new scene heard. So are the selected lane ("sel", the app's
+ * a RANDOM roll, a MIDI program change) ends it, every lane of the new scene heard. So are the selected lane ("sel", the app's
  * own: scape.c sc.sel), KEYS ("keys") and the tempo's source ("follow", TXP_FOLLOW_*: OWN, HOST, MIDI CLOCK; a state
  * without one plays as before the choice, AUTO: sb_tempo).
  *
@@ -1036,6 +1036,17 @@ static void sb_dice_empty(uint32_t k, uint32_t seed)
     scn_apply(t, scn_cur);
     dice_say(DICE_ENG, (int)k, t);
 }
+/* a MIDI program change on channel 1 that loads a scene (scenes.c scn_pc's programs: a factory scene, a user scene
+ * saved): the SOLO ends with it, as with the window's loads */
+static int sb_pc_loads(uint32_t p)
+{
+    uint32_t i;
+    if (p < SCN_NF && p < SCN_PC_U) i = p;
+    else if (p >= SCN_PC_U && p < SCN_PC_U + SCN_NU) i = SCN_NF + p - SCN_PC_U;
+    else if (p >= SCN_PC_F2 && p - SCN_PC_F2 + SCN_PC_U < SCN_NF) i = p - SCN_PC_F2 + SCN_PC_U;
+    else return 0;
+    return i < SCN_NF || scn_meta[i - SCN_NF].used;
+}
 /* apply the queued events; timed: only those due by sbx.ms, an exact one only for the next block to render (and a
  * full MIDI ring makes the rest wait a millisecond) */
 static void sb_events(int timed)
@@ -1055,7 +1066,10 @@ static void sb_events(int timed)
             if (mq_w - mq_r >= SB_HOST_RING) { sbx.st.ring_wait++; sbx.ev_wait = 1; return; }   /* the rest wait a
                                                  * millisecond */
             if (sb_keys(st, d1, d2)) sbx.rev++;
-            else web_midi(st, d1, d2);
+            else {
+                if (st == 0xC0u && sb_pc_loads(d1)) { sbx.solo = 0; sbx.rev++; }   /* (a scene: no lane soloed) */
+                web_midi(st, d1, d2);
+            }
             sbx.st.midi++;
         } else if (e->kind == TXP_EV_PARAM) {
             /* the engines' queue (lanes.c LN_QN) half full: the rest wait for the next step. A value can send a lane
