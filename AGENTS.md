@@ -117,7 +117,9 @@ still to be designed (**todo**).
   `textura-app-X.Y.Z.fwsc` and `.json`, the plugin's signed macOS `.pkg` and `.zip`, the Windows x64 zip, the Linux
   x86_64 and aarch64 zips, and `Textura-Plugin-Manual.pdf`. A release is not done until its asset list holds all of
   them: tag, wait for `release.yml`, run `plugin-attach.yml` with the tag, then check the assets.
-  `runner-retry.yml` reruns jobs GitHub never started (`tools/runner_retry.py`). `fw-c1map` is not in CI: it needs
+  `runner-retry.yml` reruns jobs GitHub never started (`tools/runner_retry.py`; ci, plugin, release and plugin-attach,
+  up to attempt 6: GitHub cancels a macOS arm64 job no runner took within 15 minutes, which no workflow setting
+  changes). `fw-c1map` is not in CI: it needs
   macOS and the FM-1 image together.
 
 ## 7. Working with the user

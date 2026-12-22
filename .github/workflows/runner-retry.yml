@@ -1,14 +1,17 @@
 name: runner-retry
 # As Frodhes' runner-retry.yml. GitHub sometimes never starts a job ("The job was not acquired by Runner of type
 # hosted even after multiple attempts"): the job fails or is cancelled with no step run and the run is red though no
-# test ran. When a ci, plugin or release run fails (or is cancelled: a real failure cancels the whole ci run),
-# tools/runner_retry.py decides: rerun the failed jobs (gh run rerun --failed, up to attempt 3) only when the run
+# test ran. For a macOS arm64 job GitHub gives up after 15 minutes in its queue ("Due to capacity constraints, jobs
+# targeting macOS arm64 runners may experience longer queue times"); nothing in a workflow makes it wait longer (a job's
+# timeout-minutes counts from its start), so a new attempt is the only way: up to attempt 6, an hour and a quarter of
+# queue in all. When a ci, plugin, release or plugin-attach run fails (or is cancelled: a real failure cancels the
+# whole ci run), tools/runner_retry.py decides: rerun the failed jobs (gh run rerun --failed) only when the run
 # concluded `failure` and no failed or cancelled job ran a step (ci.yml's `host` aside: it only reads the others'
 # results). A job that ran and failed, or a sibling cancelled after it started, is a real failure and is left alone;
 # a run cancelled by hand or by a newer push is never rerun.
 on:
   workflow_run:
-    workflows: [ci, plugin, release]
+    workflows: [ci, plugin, release, plugin-attach]
     types: [completed]
 permissions:
   actions: write                     # gh run rerun
@@ -16,7 +19,7 @@ permissions:
 jobs:
   retry:
     if: ${{ (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled')
-      && github.event.workflow_run.run_attempt < 3 }}
+      && github.event.workflow_run.run_attempt < 6 }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4      # (tools/runner_retry.py, the default branch's)
@@ -32,6 +35,6 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" > jobs.json
           python3 tools/runner_retry.py jobs.json --run-conclusion "$CONCLUSION" --workflow "$WORKFLOW" | tee decision.txt
           if grep -q '^rerun:' decision.txt; then
-            echo "rerun attempt $((ATTEMPT + 1)) of 3"
+            echo "rerun attempt $((ATTEMPT + 1)) of 6"
             gh run rerun "$RUN" --failed --repo "$GITHUB_REPOSITORY"
           fi
