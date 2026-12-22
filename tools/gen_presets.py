@@ -186,7 +186,7 @@ def header(cats):
              " TIME FEEDBACK TONE GRAIN,")
     o.append(" * the reverb's SIZE MOD LOWCUT SHIMMER SHIFT, the grain delay's GRAINS SIZE SPRAY PITCH REVERSE SPREAD FREEZE MOD"
              " MOD RATE INTERVALS,")
-    o.append(" * the FILTER's HIGH PASS LOW PASS RESONANCE SLOPE, the M/S's SIDE): "
+    o.append(" * the FILTER's HIGH PASS LOW PASS LP RESO SLOPE (HP RESO: LP RESO's value), the M/S's SIDE): "
              + ", ".join(f"{i} {nm}" for i, (nm, _) in enumerate(FX)) + " */")
     o.append("static const uint8_t PR_FX[PR_NFX][PR_FX_NP] = {")
     o += ["    {" + ", ".join(map(str, fx_row(v))) + "}," for _, v in FX]

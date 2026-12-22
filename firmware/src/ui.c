@@ -206,9 +206,12 @@ static unsigned ui_fx_order(uint8_t *pg, uint8_t *fr)   /* -> the steps' stages 
     return n;
 }
 #endif
-/* the cards' labels where a page mixes things (PERFORM: the effect's name with it) */
+/* the cards' labels where a page mixes things (PERFORM: the effect's name with it) or has room for the whole name
+ * (FILTER: HP RESONANCE, LP RESONANCE; the engine's own short HP RESO, LP RESO elsewhere) */
 static const char *ui_lab(uint32_t id)
 {
+    if (ui_g == G_MFILT && id == MFL(TX_MF_HRESO)) return "HP RESONANCE";
+    if (ui_g == G_MFILT && id == MFL(TX_MF_RESO)) return "LP RESONANCE";
     if (ui_g == G_FX) { static const char *const L[4] = {"HIGH PASS", "LOW PASS", "DELAY MIX", "REVERB MIX"}; uint32_t k; for (k = 0; k < 4u; k++) if (FX_IDS[13][k] == id) return L[k]; }
     return p_lab(id);
 }

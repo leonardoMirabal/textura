@@ -16,7 +16,7 @@ static const char *const PR_CAT[PR_NCAT] = {"RAIN", "STORM", "COAST", "RIVER & L
 static const uint8_t PR_CAT_AT[PR_NCAT + 1u] = {0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110};   /* each one's first */
 /* the effects sets (scenes.c scn_factory FX_ID: the reverb's TYPE MIX DECAY TONE PREDELAY, the grain delay's MIX TIME FEEDBACK TONE GRAIN,
  * the reverb's SIZE MOD LOWCUT SHIMMER SHIFT, the grain delay's GRAINS SIZE SPRAY PITCH REVERSE SPREAD FREEZE MOD MOD RATE INTERVALS,
- * the FILTER's HIGH PASS LOW PASS RESONANCE SLOPE, the M/S's SIDE): 0 dry, 1 air, 2 space, 3 echo, 4 cave, 5 vast, 6 infinite, 7 frozen, 8 shimmer, 9 ice hall, 10 drift echo, 11 grain cloud, 12 swell, 13 abyss, 14 halo, 15 mirage */
+ * the FILTER's HIGH PASS LOW PASS LP RESO SLOPE (HP RESO: LP RESO's value), the M/S's SIDE): 0 dry, 1 air, 2 space, 3 echo, 4 cave, 5 vast, 6 infinite, 7 frozen, 8 shimmer, 9 ice hall, 10 drift echo, 11 grain cloud, 12 swell, 13 abyss, 14 halo, 15 mirage */
 static const uint8_t PR_FX[PR_NFX][PR_FX_NP] = {
     {0, 35, 64, 64, 0, 0, 70, 50, 127, 64, 0, 64, 0, 0, 0, 3, 64, 20, 64, 0, 64, 0, 0, 40, 2, 0, 127, 0, 0, 115},
     {2, 13, 44, 52, 0, 0, 70, 50, 127, 64, 0, 64, 0, 0, 0, 3, 64, 20, 64, 0, 64, 0, 0, 40, 2, 0, 127, 0, 0, 115},

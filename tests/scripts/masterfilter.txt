@@ -18,8 +18,8 @@
 1940 expect state page FILTER
 1940 expect state lab0 HIGH_PASS
 1940 expect state lab1 LOW_PASS
-1940 expect state lab2 HP_RESO
-1940 expect state lab3 LP_RESO
+1940 expect state lab2 HP_RESONANCE
+1940 expect state lab3 LP_RESONANCE
 1940 expect state card0 OFF
 1940 expect state card1 OFF
 1940 expect state card2 0
