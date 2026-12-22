@@ -820,12 +820,21 @@ static void src_name(int s, char *o, size_t n)
 }
 static int src_tile(int s) { return (s >= 1 && s <= 8) || (s >= 16 && s <= 19); }
 static int src_row(int s) { return s <= 8 ? s - 1 : s - 8; }   /* (its place in SRCS, lfoh) */
-static float src_now(const txg_t *g, int s)   /* its value now: an LFO -1 .. 1, ENV, FOLLOW, VELOCITY, MOD WHEEL,
-                                                * AFTERTOUCH, CC, RANDOM 0 .. 1; ACTIVE (each lane its own) 0 */
+/* its value now: an LFO -1 .. 1, ENV, FOLLOW, VELOCITY, MOD WHEEL, AFTERTOUCH, CC, ACTIVE, RANDOM 0 .. 1. ACTIVE: the
+ * HOW ACTIVE of lane k (the control's own lane; a global's: the selected lane, as mod.c routes it), 0 while it is
+ * stopped, its ACTIVITY 0 .. 127 as the engine has it (scape.c sc_act_val: HOW ACTIVE 1 .. 9 in equal steps) */
+static float src_now(const txg_t *g, int s, int k)
 {
     if (s >= 1 && s <= 8) return (float)g->sn.ui.lfo[s - 1] / 32767.f;
     if (s >= 16 && s <= 19) return (float)g->sn.ui.envf[s - 16] / 32767.f;
     if (s >= 9 && s <= 12) return (float)g->sn.ui.ext[s - 9] / 32767.f;
+    if (s == 13) {
+        int a;
+        if (k < 0) k = g->sn.ui.sel;
+        if (k < 0 || k >= (int)TXP_LANES || !g->sn.ui.lane[k].used) return 0.f;
+        a = g->sn.ui.lane[k].lact;       /* (0 stopped, 1 .. 9; moved by a route: as moved, as the engine has it) */
+        return a <= 0 ? 0.f : (float)(((a - 1) * 254 + 8) / 16 * 258) / 32767.f;
+    }
     if (s == 14) return (float)g->sn.ui.ext[4] / 32767.f;
     if (s == 15) return 1.f;             /* (CONSTANT) */
     return 0.f;
@@ -904,9 +913,10 @@ static void ctl_reach(const lk_t *lk, int n, float f, float *lo, float *hi)
     *lo = *lo < 0.f ? 0.f : *lo > 1.f ? 1.f : *lo;
     *hi = *hi < 0.f ? 0.f : *hi > 1.f ? 1.f : *hi;
 }
-static float ctl_live(const txg_t *g, const lk_t *lk, int n, float f)   /* where its links have it now (0 .. 1) */
+static float ctl_live(const txg_t *g, const lk_t *lk, int n, float f, int k)   /* where its links have it now (0 .. 1;
+                                                                              * k: its lane, -1 a global) */
 {
-    for (int i = 0; i < n; i++) f += (float)lk[i].amt / 100.f * src_now(g, lk[i].src);
+    for (int i = 0; i < n; i++) f += (float)lk[i].amt / 100.f * src_now(g, lk[i].src, k);
     return f < 0.f ? 0.f : f > 1.f ? 1.f : f;
 }
 /* a control's name in a message ("FILTER LOW PASS", "LANE 2 GUST") */
@@ -1004,7 +1014,7 @@ static void fader(txg_t *g, frui_canvas *c, float x, float yc, float w, float f,
 static float live_pos(const txg_t *g, uint32_t id, int v, int hi, const lk_t *lk, int nl, int m, int live)
 {
     if (m && live >= 0) return ctl_pos(g, id, (float)live, hi);
-    if (nl && hi > 0) return ctl_pos(g, id, ctl_live(g, lk, nl, (float)v / (float)hi) * (float)hi, hi);
+    if (nl && hi > 0) return ctl_pos(g, id, ctl_live(g, lk, nl, (float)v / (float)hi, lane_of_id(id)) * (float)hi, hi);
     return -1.f;
 }
 int txg_live_of(const txg_t *g, uint32_t id, float *f)
@@ -1946,7 +1956,7 @@ static void draw_rows(txg_t *g, frui_canvas *c)
                 RR(g, c, rc.vol, ty, RW_VOL * v, 4.f, 2.f, mf < 1.f ? C_DIM : C_INK);
                 RR(g, c, rc.vol + RW_VOL * v - 4.f, ty - 4.f, 8.f, 12.f, 2.f, mf < 1.f ? C_DIM : C_INK);
                 if (mod || nl) {         /* (its live tick: where the app has it, the lane's own; else its links') */
-                    float lv = mod ? (float)l->llevel / 127.f : ctl_live(g, lk, nl, v);
+                    float lv = mod ? (float)l->llevel / 127.f : ctl_live(g, lk, nl, v, k);
                     RR(g, c, rc.vol + RW_VOL * lv - 1.5f, ty - 3.f, 3.f, 10.f, 1.5f, C_RED);
                 }
             }

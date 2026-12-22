@@ -630,7 +630,7 @@ def check_transport_edges(exe, bundle, tmp):
 
 
 def check_link_live(exe, bundle, tmp):
-    """a link from a MIDI source moves the value the window draws (bridge.h txp_ui_snap_t ext, gui_core.c src_now): MOD 1
+    """a link from a MIDI source or ACTIVE moves the value the window draws (bridge.h txp_ui_snap_t ext, gui_core.c src_now): MOD 1
     on DRIVE AMOUNT (0x430, at 0) at +50 %, from CC (MOD CC 2) at 0 then 127, and from VELOCITY at a note's 1 then
     127: the drawn live place goes from about 0 to 0.5 (the published values: without them it stays at 0)"""
     def livex(src, line):
@@ -643,9 +643,14 @@ def check_link_live(exe, bundle, tmp):
         return float(m.group(1)) if m and r.returncode == 0 else None
     cc = (livex(12, "0xB0 2 0"), livex(12, "0xB0 2 127"))
     vel = (livex(9, "0x90 60 1"), livex(9, "0x90 60 127"))
-    good = None not in cc + vel and all(a < 0.05 and abs(b - 0.5) < 0.02 for a, b in (cc, vel))
-    print("%s  a link's live value from MIDI (DRIVE AMOUNT, +50 %%): CC 0 / 127 %s; VELOCITY 1 / 127 %s" % (
-        "ok  " if good else "FAIL", cc, vel))
+    # ACTIVE (a global's: the selected lane's HOW ACTIVE, scape.c sc_act_val): lane 1 stopped; started at HOW ACTIVE 5
+    # (ACTIVITY 64) and 9 (127); lane 2 alone at 9 (lane 1, the selected one, stopped)
+    act = (livex(13, "0xB0 2 0"), livex(13, "0xB0 21 64\n300 midi 0xB0 22 64"), livex(13, "0xB0 21 64\n300 midi 0xB0 22 127"),
+           livex(13, "0xB1 21 64\n300 midi 0xB1 22 127"))
+    good = (None not in cc + vel + act and all(a < 0.05 and abs(b - 0.5) < 0.02 for a, b in (cc, vel)) and
+            act[0] < 0.01 and abs(act[1] - 64 * 258 / 32767 / 2) < 0.01 and abs(act[2] - 0.5) < 0.01 and act[3] < 0.01)
+    print("%s  a link's live value from MIDI (DRIVE AMOUNT, +50 %%): CC 0 / 127 %s; VELOCITY 1 / 127 %s; ACTIVE lane 1 "
+          "stopped, HOW ACTIVE 5, 9, lane 2 alone %s" % ("ok  " if good else "FAIL", cc, vel, act))
     return good
 
 

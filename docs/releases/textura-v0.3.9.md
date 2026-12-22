@@ -6,8 +6,8 @@ synthesizer for ambient music.
   the next start restarts what is set to RESTART ON START.
 - Plugin: each lane's LEVEL, HOW MANY and HOW ACTIVE show their live value when linked, also through ALL LANES with
   SPREAD.
-- Plugin: controls linked from VELOCITY, MOD WHEEL, AFTERTOUCH, CC or RANDOM draw their live value, as LFO, ENV and
-  FOLLOW links already did.
+- Plugin: controls linked from VELOCITY, MOD WHEEL, AFTERTOUCH, CC, ACTIVE or RANDOM draw their live value, as LFO,
+  ENV and FOLLOW links already did. ACTIVE follows the lane's HOW ACTIVE (a global control: the selected lane's).
 - Plugin: a MIDI program change that loads a scene ends SOLO, as other loads do.
 - Plugin: a state that follows MIDI clock lights its tempo source in the tempo panel.
 - New descriptions in the README, the manuals and the plugin: Textura builds the sounds of field recordings from
