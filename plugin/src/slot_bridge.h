@@ -223,8 +223,9 @@ static void sb_tab_make(void)
                                          * GROOVE PART / CYCLE, and p_set would write past pv_glob) */
         uint32_t id = PID(P_GLOBAL, i);
         const char *m, *px;
-        if (sb_glob_hidden(i) || PG_IS_MS(i) || i == PG_OUTPUT || i == PG_BINAMT || i == PG_BINHEAD ||
-            !(p_fx_desc(id) || p_gx(id))) continue;   /* (the M/S, OUTPUT and its binaural settings: last, below) */
+        if (sb_glob_hidden(i) || PG_IS_MS(i) || i == PG_OUTPUT || i == PG_BINAMT || i == PG_BINHEAD || i == PG_MFHR ||
+            !(p_fx_desc(id) || p_gx(id))) continue;   /* (the M/S, OUTPUT and its binaural settings, the FILTER's HP RESO:
+                                          * last, below) */
         if (i < PG_REVERB0) { m = "Grain delay"; px = "GRAIN "; }
         else if (i < PG_COMP0) { m = "Reverb"; px = "REVERB "; }
         else if (i < PG_BPM) { m = "Compressor"; px = "COMP "; }
@@ -265,6 +266,9 @@ static void sb_tab_make(void)
     sb_tab_add(PID(P_GLOBAL, PG_BINAMT), 100u, 0, 0, "Output", "", p_lab(PID(P_GLOBAL, PG_BINAMT)));   /* (then OUTPUT's */
     sb_tab_add(PID(P_GLOBAL, PG_BINHEAD), TX_MIX_HEAD_N - 1u, 0, 1, "Output", "", p_lab(PID(P_GLOBAL, PG_BINHEAD)));   /* binaural
                                           * AMOUNT and HEAD SIZE, appended after it) */
+    sb_tab_add(PID(P_GLOBAL, PG_MFHR), (uint32_t)p_hi(PID(P_GLOBAL, PG_MFHR)), 0, 0, "Filter", "FILTER ",
+               p_lab(PID(P_GLOBAL, PG_MFHR)));   /* (the FILTER's HP RESO, appended last: no id moves; its LP RESO is
+                                          * the one RESONANCE of before, 0x436) */
 }
 static uint32_t sb_params(txp_param_t *tab, uint32_t max)
 {

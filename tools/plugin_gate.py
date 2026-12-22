@@ -463,6 +463,33 @@ def check_output(exe, bundle, tmp):
     return good and goodb
 
 
+HRESO_ID, LRESO_ID = 0x464, 0x436   # (params.c PG_MFHR: the FILTER's HP RESO, appended; 54: its LP RESO, the one RESONANCE of before)
+
+
+def check_two_reso(exe, bundle, tmp):
+    """the FILTER's two resonances: HP RESO 100 and LP RESO 64 go with the state and come back from it, each its own; a
+    state whose scene keeps one RESONANCE value (both at 50: one record, LP RESO's, as a scene saved before HP RESO)
+    loads it into both"""
+    def get(extra, pid):
+        r = plug_render(exe, bundle, end, os.path.join(tmp, "plug-reso.wav"), 48000, test=False,
+                        extra=list(extra) + ["--get", hex(pid)])
+        m = re.search(r"param %#x = (\S+)" % pid, r.stdout)
+        return float(m.group(1)) if m else None
+    end = os.path.join(tmp, "end3000.txt")
+    with open(end, "w") as f:
+        f.write("3000 end\n")
+    vals = []
+    for h, l, n in ((100, 64, "two"), (50, 50, "one")):
+        st = os.path.join(tmp, "plug-reso-%s.json" % n)
+        sets = ["--param", "%#x=%d" % (HRESO_ID, h), "--param", "%#x=%d" % (LRESO_ID, l), "--param", "0x434=40"]
+        vals.append((get(sets + ["--state-out", st], HRESO_ID), get(sets, LRESO_ID)))
+        vals.append((get(["--state-in", st], HRESO_ID), get(["--state-in", st], LRESO_ID)))
+    good = vals == [(100.0, 64.0), (100.0, 64.0), (50.0, 50.0), (50.0, 50.0)]
+    print("%s  FILTER HP RESO / LP RESO: set %s, from the state %s; one value saved %s, from the state %s" % (
+        ("ok  " if good else "FAIL",) + tuple("-" if a is None or b is None else "%g / %g" % (a, b) for a, b in vals)))
+    return good
+
+
 def check_muteall(exe, bundle, tmp):
     """MUTE ALL (the FM-1's F#5, no parameter): F#5 over MIDI with FM-1 KEYS mutes every lane, a preset's load keeps
     it (the output silent), F#5 again brings them back; the state never saves it, and a state with a "muteall" key
@@ -729,6 +756,7 @@ def main():
         ok = check_state(args, exe, bundle, tmp) and ok
         ok = check_param_ids(exe, bundle, tmp) and ok
         ok = check_output(exe, bundle, tmp) and ok
+        ok = check_two_reso(exe, bundle, tmp) and ok
         ok = check_muteall(exe, bundle, tmp) and ok
     if "gui" in only:
         ok = check_gui(args, exe, bundle, tmp) and ok

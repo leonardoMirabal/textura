@@ -2,8 +2,8 @@
 # 16-lane host build alone (tools/plugin_gate.py: its expects). F034 WATERFALL, then lanes 5 .. 16 given a sound (CC 20 on
 # their own channel, as lanes16.txt). MATRIX slot 1: CONSTANT at +30 % turned through the 144: each one's value now
 # ("live<id>") is its own + 30 % of its range (HOW ACTIVE: of the generator's ACTIVITY, 0 .. 127); LEVEL, PAN and HOW
-# MANY as the lane runs them ("runok<id>"). Past the last, L16's 8th card, the TARGET stays there; the slot freed:
-# every value back. Then LFO 1 (15 Hz) on L12 PAN: it moves round its own
+# MANY as the lane runs them ("runok<id>"). Past L16's 8th card the FILTER's HP RESO (appended after the lanes'),
+# and past it, the last, the TARGET stays there; the slot freed: every value back. Then LFO 1 (15 Hz) on L12 PAN: it moves round its own
 1500 midi 0xC0 33 0
 2500 midi 0xB4 20 57
 2520 midi 0xB4 21 65
@@ -839,7 +839,9 @@
 24830 expect state live1b0f -1
 24850 expect sound
 24870 turn 3 5
-24890 expect state card1 L16_C8
+24890 expect state card1 FLT_HP_RESO
+24930 expect state live464 38
+24930 expect state runok464 1
 24970 turn 4 70
 25020 turn 4 -100
 25120 expect state routes 0
@@ -1011,13 +1013,15 @@
 25120 expect state live1b0d -1
 25120 expect state live1b0e -1
 25120 expect state live1b0f -1
+25120 expect state live464 -1
+25120 expect state runok464 1
 25170 expect sound
 25270 btn 5
 25290 turn 3 60
 25310 expect state card1 15_Hz
 25370 btn 10
 25390 turn 2 -14
-25410 turn 3 -58
+25410 turn 3 -59
 25430 expect state card1 L12_PAN
 25440 turn 4 100
 25445 turn 4 -70

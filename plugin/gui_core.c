@@ -124,7 +124,8 @@ static const float SEC_WT[SEC_N] = { 1.f, 1.f, 1.6f, 1.f, 1.f, 1.f, 1.3f };
 #define ID_DTYPE G_ID(51)
 #define ID_FHP G_ID(52)
 #define ID_FLP G_ID(53)
-#define ID_FRES G_ID(54)
+#define ID_FRES G_ID(54)                  /* the FILTER's LP RESO (the one RESONANCE of before) */
+#define ID_FHRES G_ID(TXP_PG_MFHR)        /* its HP RESO */
 #define ID_FSLOPE G_ID(55)
 #define ID_CATK G_ID(28)
 #define ID_CREL G_ID(29)
@@ -3286,12 +3287,13 @@ static void graph_big(txg_t *g, frui_canvas *c, int sec, float x, float y, float
         return;
     }
     RR(g, c, x, y, w, h, 2.f, C_WELL);
-    if (sec == SEC_FILTER) {             /* the response: HIGH PASS then LOW PASS, RESONANCE at each cutoff, in Hz */
+    if (sec == SEC_FILTER) {             /* the response: HIGH PASS then LOW PASS, each its RESONANCE at its cutoff, in Hz */
         static const float GF[4] = { 100.f, 1000.f, 10000.f, 0.f };
         static const char *const GN[3] = { "100", "1k", "10k" };
         int hp = txp_ui_get(g->c, ID_FHP), lp = txp_ui_get(g->c, ID_FLP), sl = txp_ui_get(g->c, ID_FSLOPE), live;
         int mh = pmod(g, ID_FHP, &live), ml = pmod(g, ID_FLP, &live);
-        float res = (float)txp_ui_get(g->c, ID_FRES) / 127.f, st = 0.10f + 0.06f * (float)sl, ix = x + 8.f, iw = w - 16.f,
+        float res = (float)txp_ui_get(g->c, ID_FRES) / 127.f, hres = (float)txp_ui_get(g->c, ID_FHRES) / 127.f,
+              st = 0.10f + 0.06f * (float)sl, ix = x + 8.f, iw = w - 16.f,
               iy = y + 18.f, ih = h - 34.f, xh = ix + iw * hz_x((float)hp), xl = ix + iw * hz_x((float)lp);
         for (int i = 0; i < 3; i++) {    /* (the decades: 20 Hz .. 20 kHz, log) */
             float gx = ix + iw * log10f(GF[i] / 20.f) / 3.f;
@@ -3305,7 +3307,7 @@ static void graph_big(txg_t *g, frui_canvas *c, int sec, float x, float y, float
             if (hp > 0) {
                 float d = hz_x((float)hp) - a;
                 if (d > 0.f) att += d / st;
-                bump += res * expf(-d * d * 900.f);
+                bump += hres * expf(-d * d * 900.f);
             }
             if (lp < 127) {
                 float d = a - hz_x((float)lp);
@@ -3486,12 +3488,12 @@ static void draw_fxd(txg_t *g, frui_canvas *c)
         static const grp_t G[5][4] = {
             { { "LEVEL", 2, { ID_CTHR, G_ID(31) } }, { "TIME", 2, { G_ID(28), G_ID(29) } }, { "SHAPE", 2, { ID_CRATIO, ID_CON } } },
             { { "AMOUNT", 2, { ID_DAMT, ID_DMIX } }, { "COLOUR", 2, { ID_DTONE, ID_DTYPE } } },
-            { { "CUTOFF", 2, { ID_FHP, ID_FLP } }, { "SHAPE", 2, { ID_FRES, ID_FSLOPE } } },
+            { { "HIGH PASS", 2, { ID_FHP, ID_FHRES } }, { "LOW PASS", 2, { ID_FLP, ID_FRES } }, { "SLOPE", 1, { ID_FSLOPE } } },
             { { "TIME", 4, { ID_GTIME, ID_GFB, G_ID(12), G_ID(11) } }, { "GRAINS", 5, { G_ID(3), G_ID(4), G_ID(5), G_ID(8), G_ID(7) } },
               { "COLOUR", 6, { G_ID(6), G_ID(15), G_ID(9), G_ID(10), G_ID(13), G_ID(14) } }, { "MIX", 1, { ID_GMIX } } },
             { { "SPACE", 3, { G_ID(21), ID_RDECAY, G_ID(20) } }, { "COLOUR", 5, { G_ID(19), G_ID(23), G_ID(24), G_ID(25), G_ID(22) } },
               { "TYPE \xC2\xB7 MIX", 2, { ID_RTYPE, ID_RMIX } } } };
-        static const int NG[5] = { 3, 2, 2, 4, 3 }, ROWS[5] = { 2, 2, 2, 3, 3 };
+        static const int NG[5] = { 3, 2, 3, 4, 3 }, ROWS[5] = { 2, 2, 2, 3, 3 };
         fxd_title(g, c, 16.f, by + 12.f, gw, SEC_NAME[tab], C_INK, WHY[tab]);
         graph_big(g, c, tab, 16.f, by + 38.f, gw, y1 - 12.f - (by + 38.f), sec_on(g, tab));
         groups(g, c, G[tab], NG[tab], ROWS[tab], gw + 40.f, by + 12.f, x1 - gw - 56.f, y1 - 12.f - (by + 12.f));

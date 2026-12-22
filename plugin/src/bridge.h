@@ -168,7 +168,7 @@ typedef struct {
 #define TXP_ENG_MAX 64u
 #define TXP_PR_MAX 128u
 #define TXP_CAT_MAX 15u
-#define TXP_MT_MAX 352u                  /* the matrix's targets at most (mod.c MT_N: 343) */
+#define TXP_MT_MAX 352u                  /* the matrix's targets at most (mod.c MT_N: 344) */
 typedef struct {
     uint8_t nfam;
     struct { char name[16]; uint8_t n; struct { char name[24]; uint8_t eng; } s[TXP_SND_MAX]; } fam[TXP_FAM_MAX];
