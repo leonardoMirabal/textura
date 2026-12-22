@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Textura: desktop plugin manual
 
-**Textura in your DAW: a foley machine for ambient music. Rain, streams, fire, sand and stones, ice, wood, wind,
-storms, insects and birds, computed live on up to 16 lanes and shaped through its own effects.**
+**Textura in your DAW: a field-recording synthesizer for ambient music. Rain, streams, fire, sand and stones, ice, wood,
+wind, storms, insects and birds, computed from physical models on up to 16 lanes and shaped through its own effects.**
 
 The Textura plugin is the FM-1 firmware running inside your music software: field-recording sounds made from
 physical models, to sit under a track or to be one. It plays the same 103 engines, the same presets and landscapes,

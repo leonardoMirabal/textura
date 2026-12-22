@@ -1,5 +1,5 @@
-Start and stop from the plugin, live values for every link, and Textura described as what it is: a foley machine
-for ambient music.
+Start and stop from the plugin, live values for every link, and Textura described as what it is: a field-recording
+synthesizer for ambient music.
 
 - Plugin: RUN / STOP beside TAP in the tempo panel starts and stops the plugin's own transport, as the FM-1's TEMPO
   page does. When the host leads, the host's play and stop drive it; stopping the host now stops Textura too, so

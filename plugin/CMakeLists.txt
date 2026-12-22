@@ -113,7 +113,7 @@ make_clapfirst_plugins(
 )
 if(APPLE)   # (the Audio Unit's description: the CLAP's own, not the wrapper's "<name> CLAP to AU Wrapper")
     add_custom_command(TARGET textura_auv2-build-helper POST_BUILD
-        COMMAND /usr/libexec/PlistBuddy -c "Set :AudioComponents:0:description Foley machine for ambient music: nature sounds from physical models"
+        COMMAND /usr/libexec/PlistBuddy -c "Set :AudioComponents:0:description Field-recording synthesizer for ambient music: nature sounds from physical models"
                 "${CMAKE_CURRENT_BINARY_DIR}/textura_auv2-build-helper-output/auv2_Info.plist")
     # (a re-configure writes CMake's generic Info.plist into the bundle, with no AudioComponents, and relinks nothing:
     # hosts then miss the Audio Unit; the helper's plist goes in at the end of every build, linked or not)

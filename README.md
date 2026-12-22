@@ -1,7 +1,7 @@
 # Textura
 
-**A foley machine for ambient music, on the M-VAVE FM-1 and in your DAW: rain, streams, fire, sand and stones, ice,
-wood, wind, storms, insects and birds, computed live and shaped through its own effects.**
+**A field-recording synthesizer for ambient music, on the M-VAVE FM-1 and in your DAW: rain, streams, fire, sand and
+stones, ice, wood, wind, storms, insects and birds, computed from physical models and shaped through its own effects.**
 
 Textura makes what a field recording brings home, without the microphone. No samples: every drop, crackle, grain and
 chirp is calculated as it sounds, from how the real source works: a drop hits water and rings a bubble, a log splits

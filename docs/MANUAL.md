@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Textura: user manual
 
-**A foley machine for ambient music on the M-VAVE FM-1: rain, streams, fire, sand and stones, ice, wood, wind,
-storms, insects and birds, computed live and shaped through its own effects.**
+**A field-recording synthesizer for ambient music on the M-VAVE FM-1: rain, streams, fire, sand and stones, ice, wood,
+wind, storms, insects and birds, computed from physical models and shaped through its own effects.**
 
-Textura is free firmware that turns the M-VAVE FM-1 into a foley machine for ambient music and sound design: it makes
+Textura is free firmware that turns the M-VAVE FM-1 into a field-recording synthesizer for ambient music and sound design: it makes
 the sounds a field recording brings home, and nothing is played back from recordings. Every drop, crackle, grain and
 chirp is calculated as it sounds, from how the real source works. A drop hits water and rings a bubble. A log splits
 and spits. A pebble knocks and rolls.
