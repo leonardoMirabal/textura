@@ -764,6 +764,12 @@ void txp_ui_lane_run(txp_core *c, uint32_t lane, int on)
 }
 void txp_ui_rec(txp_core *c) { uq_put(c, UQ_EV + TXP_EV_REC, 0, 0); ui_dirty(c); }
 void txp_ui_mute_all(txp_core *c) { uq_put(c, UQ_EV + TXP_EV_MUTEALL, 0, 0); ui_dirty(c); }
+void txp_ui_follow(txp_core *c, int src)
+{
+    if (src < TXP_FOLLOW_OWN || src > TXP_FOLLOW_CLOCK) return;
+    uq_put(c, UQ_EV + TXP_EV_FOLLOW, 0, src);
+    ui_dirty(c);
+}
 void txp_ui_undo(txp_core *c) { uq_put(c, UQ_EV + TXP_EV_UNDO, 0, 0); ui_dirty(c); }
 int txp_ui_dice(const txp_core *c) { return c->dice; }
 void txp_ui_dice_set(txp_core *c, int what) { if (c->dice != (what & 15)) { c->dice = what & 15; ui_dirty(c); } }
@@ -846,11 +852,6 @@ void txp_ui_tempo(txp_core *c, int bpm10)
 {
     if (bpm10 < 400 || bpm10 > 2400) return;
     uq_put(c, UQ_EV + TXP_EV_TEMPO, 0, bpm10);
-    ui_dirty(c);
-}
-void txp_ui_follow(txp_core *c, int host)
-{
-    uq_put(c, UQ_EV + TXP_EV_FOLLOW, 0, host != 0);
     ui_dirty(c);
 }
 

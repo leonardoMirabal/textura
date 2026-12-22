@@ -9,8 +9,8 @@
  * hi as the host sees them), a lane's mute (the app's own: a scene keeps it) and the SOLO (the plugin's own: lanes
  * soloed play, the others are shut; saved with the project), a lane's sound from the sound browser and a scene or
  * landscape from the presets browser (the FM-1 browsers' own calls: slot_bridge.h), the selected lane (the app's own),
- * REC, UNDO, SAVE into a user scene, the app's tempo and its FOLLOW. The window's own state, saved with the project too: its size,
- * the place's view and the engines' colours. */
+ * REC, UNDO, SAVE into a user scene, the app's tempo and its source. The window's own state, saved with the project
+ * too: its size, the place's view and the engines' colours. */
 #ifndef TXP_UI_H
 #define TXP_UI_H
 #include <stdint.h>
@@ -94,8 +94,8 @@ void txp_ui_save(txp_core *c, int slot, const char *name);
 /* SAVE's name drawn: two words of places and their weather (firmware/src/scn_words.h, as the FM-1's save mode), never
  * a user scene's name nor avoid (the one shown; 0: none); random each time (fixed under the tests) */
 void txp_ui_name(txp_core *c, const char *avoid, char out[12]);
-void txp_ui_tempo(txp_core *c, int bpm10);            /* the app's own tempo (BPM x 10; FOLLOW HOST: the host's
-                                                       * leads while it gives one) */
-void txp_ui_follow(txp_core *c, int host);            /* the tempo key's FOLLOW: 0 OWN, 1 HOST (saved in the state;
-                                                       * the snapshot's follow, synced, host10, own10) */
+void txp_ui_tempo(txp_core *c, int bpm10);            /* the app's own tempo (BPM x 10; a source followed leads) */
+/* the tempo's source (bridge.h TXP_FOLLOW_OWN, _HOST, _CLOCK; saved with the project): the snapshot's follow, and its
+ * tsrc the one that leads now, host10 the host's tempo given */
+void txp_ui_follow(txp_core *c, int src);
 #endif

@@ -1925,6 +1925,7 @@ static int role_of(const clap_plugin_t *p, int k)   /* lane k's GROOVE role from
 /* the tempo key's panel at this size: under the key, inside the window; FOLLOW's OWN and HOST, - + TAP while the own
  * tempo plays; GROOVE: each lane in use as the app published it (its role the one its PART and CYCLE make), the rows
  * shown inside the panel with their role and pulse; every text whole */
+static const char *const FOL[4] = { "AUTO", "OWN", "HOST", "CLOCK" };   /* (bridge.h TXP_FOLLOW_*) */
 static int gui_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs, const char *png, int pw, int ph)
 {
     float s = fminf((float)pw / 1200.f, (float)ph / 720.f), W = (float)pw / s, H = (float)ph / s, kr[4], pr[4], r[4];
@@ -1944,7 +1945,8 @@ static int gui_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs, const cha
         bad = 1;
     }
     if (t[4] && (xs->find(p, W_TSTEP, 1, r) || xs->find(p, W_TAP, -1, r))) { fprintf(stderr, "gui tempo: + or TAP live while the host leads\n"); bad = 1; }
-    if (t[4] != (t[3] && t[2] > 0) || (t[4] && t[0] != t[2]) || (!t[4] && t[0] != t[1])) {
+    if (t[4] != ((t[3] == 0 || t[3] == 2) && t[2] > 0) || (t[4] && t[0] != t[2]) || (!t[4] && t[0] != t[1])) {   /* (FOLLOW
+                                          * AUTO or HOST: the host's leads when it gives one) */
         fprintf(stderr, "gui tempo: playing %d, own %d, host %d, FOLLOW %d, synced %d: not as FOLLOW says\n", t[0], t[1], t[2], t[3], t[4]);
         bad = 1;
     }
@@ -1969,7 +1971,7 @@ static int gui_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs, const cha
     fit = xs->fits(p, 5);
     printf("gui tempo: playing %d.%d BPM, own %d.%d, host %s%d.%d, FOLLOW %s, %s; panel %.0f x %.0f; GROOVE %d lanes as the "
            "app has them, %d rows; texts %s\n", t[0] / 10, t[0] % 10, t[1] / 10, t[1] % 10, t[2] ? "" : "none ", t[2] / 10,
-           t[2] % 10, t[3] ? "HOST" : "OWN", t[4] ? "synced" : "not synced", pr[2], pr[3], lanes, rows, fit == 1 ? "whole" : "CUT");
+           t[2] % 10, FOL[t[3] & 3], t[4] ? "synced" : "not synced", pr[2], pr[3], lanes, rows, fit == 1 ? "whole" : "CUT");
     if (fit != 1) { fprintf(stderr, "gui tempo: a text does not fit its room\n"); bad = 1; }
     if (png) bad |= gui_png(p, xs, png, "tempo") != 0;
     gui_key(p, xs, FRK_ESCAPE);
@@ -1992,11 +1994,11 @@ static int gui_test_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs)
     xs->tempo(p, t2);
     if (!gui_hit(p, xs, W_FOLLOW, 1)) return 5;
     xs->tempo(p, t3);
-    printf("gui tempo: FOLLOW %s %d -> OWN %d, + %d -> HOST %d (%s)\n", t0[3] ? "HOST" : "OWN", t0[0], t1[0], t2[0], t3[0],
+    printf("gui tempo: FOLLOW %s %d -> OWN %d, + %d -> HOST %d (%s)\n", FOL[t0[3] & 3], t0[0], t1[0], t2[0], t3[0],
            t3[4] ? "synced" : "not synced");
-    if (t1[3] || t1[4] || t1[0] != t1[1]) { fprintf(stderr, "gui tempo: OWN did not give the own tempo\n"); bad = 1; }
+    if (t1[3] != 1 || t1[4] || t1[0] != t1[1]) { fprintf(stderr, "gui tempo: OWN did not give the own tempo\n"); bad = 1; }
     if (t2[0] != (t1[0] + 10 > 2400 ? 2400 : t1[0] + 10)) { fprintf(stderr, "gui tempo: + did not move the own tempo\n"); bad = 1; }
-    if (!t3[3] || t3[4] != (t3[2] > 0) || t3[0] != (t3[4] ? t3[2] : t2[0])) { fprintf(stderr, "gui tempo: HOST again\n"); bad = 1; }
+    if (t3[3] != 2 || t3[4] != (t3[2] > 0) || t3[0] != (t3[4] ? t3[2] : t2[0])) { fprintf(stderr, "gui tempo: HOST again\n"); bad = 1; }
     for (k = 0; k < 16; k++) if (k != sel && xs->groove(p, k, g0) && xs->find(p, W_GROLE, k, r)) break;
     if (k == 16) { fprintf(stderr, "gui tempo: no lane's role in the panel\n"); return 5; }
     d = g0[0] < 12 ? 1 : -1;

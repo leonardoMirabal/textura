@@ -491,9 +491,10 @@ def check_two_reso(exe, bundle, tmp):
 
 
 def check_tempo(exe, bundle, tmp):
-    """the tempo key's FOLLOW: HOST (the default) with a host transport at 96 BPM plays 96, the own tempo kept (the
-    state's scene keeps the own, not the host's); no transport: the own plays; FOLLOW goes with the state and comes back;
-    a state with FOLLOW OWN plays the own tempo though the host sends 96"""
+    """the tempo key's FOLLOW (bridge.h TXP_FOLLOW_*: 0 AUTO, never chosen; 1 OWN; 2 HOST): a fresh instance (AUTO)
+    with a host transport at 96 BPM plays 96, the own tempo kept (the state's scene keeps the own, not the host's; no
+    "follow" in it); without a transport the own plays; a state with FOLLOW OWN plays the own though the host sends 96
+    and saves OWN again; one with HOST plays the host's and saves HOST"""
     end = os.path.join(tmp, "end3000.txt")
     with open(end, "w") as f:
         f.write("3000 end\n")
@@ -502,21 +503,26 @@ def check_tempo(exe, bundle, tmp):
         r = plug_render(exe, bundle, end, os.path.join(tmp, "plug-tempo.wav"), 48000, test=False, extra=list(extra) + ["--tempo"])
         m = re.search(r"tempo (\d+) own (\d+) host (\d+) follow (\d+) synced (\d+)", r.stdout)
         return tuple(int(x) for x in m.groups()) if m and r.returncode == 0 else None
-    st, st0, st1 = (os.path.join(tmp, "plug-tempo-%s.json" % n) for n in ("host", "own", "own2"))
+
+    def rd(path):
+        return open(path).read() if os.path.exists(path) else ""
+    st = os.path.join(tmp, "plug-tempo-auto.json")
     a = tempo(["--transport", "96", "--state-out", st])
     b = tempo([])
     c = tempo(["--state-in", st])
-    txt = open(st).read() if os.path.exists(st) else ""
-    with open(st0, "w") as f:
-        f.write(txt.replace('"follow":"1"', '"follow":"0"'))
-    d = tempo(["--state-in", st0, "--transport", "96", "--state-out", st1])
-    txt1 = open(st1).read() if os.path.exists(st1) else ""
+    txt = rd(st)
+    out = {}
+    for fol in (1, 2):   # (OWN, HOST written into the state, then saved again)
+        si, so = (os.path.join(tmp, "plug-tempo-%d-%s.json" % (fol, n)) for n in ("in", "out"))
+        with open(si, "w") as f:
+            f.write(txt.replace('"user":"', '"follow":"%d","user":"' % fol, 1))
+        out[fol] = (tempo(["--state-in", si, "--transport", "96", "--state-out", so]), '"follow":"%d"' % fol in rd(so))
     own = b[0] if b else -1
-    good = (a == (960, own, 960, 1, 1) and b == (own, own, 0, 1, 0) and c is not None and c[0] == own and not c[4] and
-            '"follow":"1"' in txt and d == (own, own, 960, 0, 0) and '"follow":"0"' in txt1)
-    print("%s  tempo FOLLOW: HOST + transport 96 %s; no transport %s; its state %s (FOLLOW %s); OWN from a state + 96 %s "
-          "(saved again: FOLLOW %s)" % ("ok  " if good else "FAIL", a, b, c, "HOST" if '"follow":"1"' in txt else "?", d,
-                                        "OWN" if '"follow":"0"' in txt1 else "?"))
+    good = (a == (960, own, 960, 0, 1) and b == (own, own, 0, 0, 0) and c is not None and c[0] == own and not c[4] and
+            '"follow"' not in txt and out[1] == ((own, own, 960, 1, 0), True) and out[2] == ((960, own, 960, 2, 1), True))
+    print("%s  tempo FOLLOW: AUTO + transport 96 %s; no transport %s; its state %s (no FOLLOW saved: %s); OWN from a "
+          "state + 96 %s (saved again: %s); HOST %s (saved again: %s)" % (
+              "ok  " if good else "FAIL", a, b, c, '"follow"' not in txt, out[1][0], out[1][1], out[2][0], out[2][1]))
     return good
 
 

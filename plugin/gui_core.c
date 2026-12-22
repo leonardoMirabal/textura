@@ -1238,11 +1238,17 @@ static void help_button(txg_t *g, frui_canvas *c, float x, float y, float h)   /
 #define TK_W 96.f
 #define UNDO_W 52.f                      /* (UNDO's key: its label 8 px off each side; SAVE's 50) */
 static void tempo_text(char *t, size_t n, int b10) { snprintf(t, n, "%d.%d", b10 / 10, b10 % 10); }
+/* the tempo's source (bridge.h TXP_FOLLOW_*, TXP_TSRC_*): another than the own leads now (the host's, a MIDI clock in);
+ * FOLLOW's HOST lit (HOST, or AUTO: never chosen, the host's leading when it gives one); a source chosen that gives
+ * none (the own plays) */
+#define TP_LEAD(sn) ((sn)->tsrc != TXP_TSRC_OWN)
+#define TP_FHOST(sn) ((sn)->follow == TXP_FOLLOW_HOST || (sn)->follow == TXP_FOLLOW_AUTO)
+#define TP_WAIT(sn) ((sn)->follow != TXP_FOLLOW_OWN && (sn)->tsrc == TXP_TSRC_OWN)
 static void tempo_key(txg_t *g, frui_canvas *c, float x, float y, float h)
 {
     char v[16];
-    int on = g->sn.synced, ring = g->sn.follow && !g->sn.synced, open = g->ov == OV_TEMPO, hot = g->hover_kind == TXG_W_TKEY;
-    const char *un = on ? "HOST" : "BPM";
+    int on = TP_LEAD(&g->sn), ring = TP_WAIT(&g->sn), open = g->ov == OV_TEMPO, hot = g->hover_kind == TXG_W_TKEY;
+    const char *un = g->sn.tsrc == TXP_TSRC_HOST ? "HOST" : on ? "CLOCK" : "BPM";
     float vw, uw, tw, tx, yc = y + h * 0.5f;
     tempo_text(v, sizeof v, on ? g->sn.tempo10 : g->sn.own10);
     vw = TW(g, 13.f, 500.f, 0.f, FRUI_TNUM, v); uw = LBLW(g, 11.f, un);
@@ -2677,9 +2683,9 @@ static void draw_tempo(txg_t *g, frui_canvas *c)
 {
     static const char *const SRC[2] = { "OWN", "HOST" };
     const txp_snap_t *sn = &g->sn;
-    int sync = sn->synced, fit = tp_rows_fit(g, TOP_H - 4.f), nr = g->nlane < fit ? g->nlane : fit;
+    int sync = TP_LEAD(sn), fit = tp_rows_fit(g, TOP_H - 4.f), nr = g->nlane < fit ? g->nlane : fit;
     float kc = g->tk_x + TK_W * 0.5f, x = fminf(fmaxf(kc - 120.f, 16.f), g->W - 16.f - TP_W), y = TOP_H - 4.f;
-    float th = 20.f + 36.f + 44.f + 18.f + 24.f + (sn->follow ? 24.f : 0.f), gh = TP_GH + TP_RH * (float)nr - 6.f;
+    float th = 20.f + 36.f + 44.f + 18.f + 24.f + (sn->follow != TXP_FOLLOW_OWN ? 24.f : 0.f), gh = TP_GH + TP_RH * (float)nr - 6.f;
     float h = fmaxf(th, gh) + 2.f * TP_P, tx = x + TP_P, tw = TP_TW, yy, gx = x + TP_P + TP_TW + 24.f, gw = TP_W - (gx - x) - TP_P;
     char t[48];
     uint32_t kc2 = sync ? C_FAINT : C_INK;
@@ -2717,16 +2723,17 @@ static void draw_tempo(txg_t *g, frui_canvas *c)
     yy += 18.f;
     for (int i = 0; i < 2; i++) {        /* (SETTINGS' segments) */
         float sw = tw * 0.5f, sx = tx + (float)i * sw;
-        int on = i == (sn->follow ? 1 : 0);
+        int on = i ? TP_FHOST(sn) : sn->follow == TXP_FOLLOW_OWN;
         RR(g, c, sx, yy, sw - 4.f, 24.f, 3.f, on ? C_SEG : C_BTN);
         LBL(g, c, sx + (sw - 4.f - LBLW(g, 11.f, SRC[i])) * 0.5f, yy + 12.f + CAP(g, 11.f) * 0.5f, 11.f, on ? C_INK : C_DIM, SRC[i]);
         if (on) R(g, c, sx + 6.f, yy + 22.f, sw - 16.f, 2.f, C_RED);
         wid_add(g, TXG_W_FOLLOW, i, sx, yy, sw - 4.f, 24.f);
     }
     yy += 24.f;
-    if (sn->follow) {                    /* (HOST: what comes in) */
-        if (sync) snprintf(t, sizeof t, "HOST %d.%d BPM", sn->host10 / 10, sn->host10 % 10);
-        else snprintf(t, sizeof t, "NO HOST TEMPO: OWN PLAYS");
+    if (sn->follow != TXP_FOLLOW_OWN) {  /* (a source followed: what comes in) */
+        if (sn->tsrc == TXP_TSRC_HOST) snprintf(t, sizeof t, "HOST %d.%d BPM", sn->host10 / 10, sn->host10 % 10);
+        else if (sync) snprintf(t, sizeof t, "MIDI CLOCK %d.%d BPM", sn->tempo10 / 10, sn->tempo10 % 10);
+        else snprintf(t, sizeof t, sn->follow == TXP_FOLLOW_CLOCK ? "NO MIDI CLOCK: OWN PLAYS" : "NO HOST TEMPO: OWN PLAYS");
         yy += 14.f;
         if (sync) { CI(g, c, tx + 3.f, yy + 5.f, 5.f, frui_alpha(C_RED, 0.25f)); CI(g, c, tx + 3.f, yy + 5.f, 3.f, C_RED); }
         else RI(g, c, tx + 3.f, yy + 5.f, 3.f, 1.f, C_DIM);
@@ -2778,12 +2785,12 @@ static void draw_tempo(txg_t *g, frui_canvas *c)
         char nm[40];
         snprintf(t, sizeof t, "%d", k + 1);
         TX(g, c, gx, ry + 14.f, 12.f, 500.f, 0.f, FRUI_TNUM, C_DIM, t);
-        if (!used(g, k)) { TX(g, c, gx + 16.f, ry + 14.f, 13.f, 600.f, 0.f, 0, C_FAINT, "Empty"); continue; }
+        if (!used(g, k)) { TX(g, c, gx + 20.f, ry + 14.f, 13.f, 600.f, 0.f, 0, C_FAINT, "Empty"); continue; }
         cap_name(nm, l->snd, sizeof nm);
-        ell(g, t, sizeof t, nm, 130.f, 13.f, 600.f, 0.f);   /* (to the pulse's start) */
-        TX(g, c, gx + 16.f, ry + 14.f, 13.f, 600.f, 0.f, 0, l->gwl ? C_INK : C_DIM, t);
-        role_box(g, c, k, gx + 16.f, ry + 22.f, 118.f, 22.f, C_SEG, 1u);
-        pulse_strip(g, c, k, gx + 150.f, ry + 4.f, gw - 150.f, 40.f, k);
+        ell(g, t, sizeof t, nm, 126.f, 13.f, 600.f, 0.f);   /* (to the pulse's start) */
+        TX(g, c, gx + 20.f, ry + 14.f, 13.f, 600.f, 0.f, 0, l->gwl ? C_INK : C_DIM, t);   /* (clear of a two-digit number) */
+        role_box(g, c, k, gx + 20.f, ry + 22.f, 118.f, 22.f, C_SEG, 1u);
+        pulse_strip(g, c, k, gx + 152.f, ry + 4.f, gw - 152.f, 40.f, k);
     }
     ZFIT(y + h <= g->H);
 }
@@ -4488,7 +4495,7 @@ int txg_tick(txg_t *g)
     h = fnv(h, &g->drag, sizeof g->drag); h = fnv(h, &g->rtop, sizeof g->rtop); h = fnv(h, &g->fx_tab, sizeof g->fx_tab);
     h = fnv(h, &g->sn.tempo10, sizeof g->sn.tempo10);
     {
-        int v[5] = { g->sn.own10, g->sn.host10, g->sn.follow, g->sn.synced, g->gr_top };
+        int v[5] = { g->sn.own10, g->sn.host10, g->sn.follow, g->sn.tsrc, g->gr_top };
         h = fnv(h, v, sizeof v);
     }
     for (k = 0; k < (int)TXP_LANES; k++)   /* (a pulse's cursor moved: a repaint with the activity) */
@@ -4941,10 +4948,10 @@ static void list_move(txg_t *g, int d)   /* a browser's cursor, d items on (no w
 }
 static void tempo_step(txg_t *g, int d)   /* (the own tempo: the host's, while it plays, is the host's to set) */
 {
-    int b = (g->sn.synced ? g->sn.own10 : g->sn.tempo10) + d;
+    int b = (TP_LEAD(&g->sn) ? g->sn.own10 : g->sn.tempo10) + d;
     b = b < 400 ? 400 : b > 2400 ? 2400 : b;
     txp_ui_tempo(g->c, b);
-    if (!g->sn.synced) g->sn.tempo10 = (uint16_t)b;
+    if (!TP_LEAD(&g->sn)) g->sn.tempo10 = (uint16_t)b;
     g->sn.own10 = (uint16_t)b;
 }
 static double now_s(void)                /* the window's clock (TAP's), seconds */
@@ -4962,7 +4969,7 @@ static void tempo_tap(txg_t *g)
     g->tap_t[g->tap_n++] = t;
     if (g->tap_n >= 3 && g->tap_t[g->tap_n - 1] > g->tap_t[0]) {
         int b = (int)lround(600.0 * (double)(g->tap_n - 1) / (g->tap_t[g->tap_n - 1] - g->tap_t[0]));
-        tempo_step(g, (b < 400 ? 400 : b > 2400 ? 2400 : b) - (g->sn.synced ? g->sn.own10 : g->sn.tempo10));
+        tempo_step(g, (b < 400 ? 400 : b > 2400 ? 2400 : b) - (TP_LEAD(&g->sn) ? g->sn.own10 : g->sn.tempo10));
     }
 }
 static int ov_key(txg_t *g, const frg_input *e)   /* the keys while an overlay is open */
@@ -5210,7 +5217,10 @@ static int input_(txg_t *g, const frg_input *e)
         case TXG_W_TKEY: if (g->ov == OV_SND) sb_close(g, 0); mode_set(g, 0); g->ov = OV_TEMPO; g->pick = -1; g->q[0] = 0; break;
         case TXG_W_TSTEP: tempo_step(g, k * ((e->mods & FRG_SHIFT) ? 1 : 10)); break;
         case TXG_W_TAP: tempo_tap(g); break;
-        case TXG_W_FOLLOW: txp_ui_follow(g->c, k); g->sn.follow = (uint8_t)k; break;
+        case TXG_W_FOLLOW:
+            txp_ui_follow(g->c, k ? TXP_FOLLOW_HOST : TXP_FOLLOW_OWN);
+            g->sn.follow = (uint8_t)(k ? TXP_FOLLOW_HOST : TXP_FOLLOW_OWN);
+            break;
         case TXG_W_GROLE: if (used(g, k)) { if (!w->id) select_lane(g, k); role_set(g, k, w->v); } break;
         case TXG_W_RNDTICK: if (k >= 0 && k < 4) txp_ui_dice_set(g->c, txp_ui_dice(g->c) ^ 1 << k); break;
         case TXG_W_HELP: txg_tour_start(g, 0); break;

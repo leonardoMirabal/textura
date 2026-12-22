@@ -198,13 +198,17 @@ FM-1, LANE 5 .. 16 CHANNEL new). Lanes on one channel layer: its notes and CCs r
 channel is FX CHANNEL, 5 by default as on the FM-1: lane 5 is on channel 5 too, and both work there, because the
 effects' CCs and the lanes' CCs share no number (MIDI IN: docs/MANUAL.md, section 12).
 
-FOLLOW (the window's tempo key, `TXP_EV_FOLLOW`; HOST by default, kept in the state as `"follow"`) chooses the
-tempo. HOST: the host's tempo leads whenever it gives one (CLAP's transport; VST3 and AU through clap-wrapper's own
-transport); the app's own tempo is kept aside (`sb_tempo`: `sbx.own10`) and comes back with OWN or when the host stops
+FOLLOW, the tempo's source (the window's tempo key, `txp_ui_follow`, `TXP_EV_FOLLOW`; `TXP_FOLLOW_*`, kept in the
+state as `"follow"` once chosen), chooses the tempo. AUTO (never chosen: a fresh instance, a state of before; the
+window lights HOST): the host's tempo when it gives one, else a MIDI clock in, else the app's own. HOST: the host's
+tempo leads whenever it gives one (CLAP's transport; VST3 and AU through clap-wrapper's own transport). CLOCK (not
+in the window): a MIDI clock in. OWN and HOST set the app's CLOCK to INT, AUTO and CLOCK to AUTO, every
+pass. The snapshot says the choice (`follow`), the source that leads now (`tsrc`, `TXP_TSRC_*`) and the host's tempo
+(`host10`). While the host's leads the app's own tempo is kept aside (`sb_tempo`: `sbx.own10`) and comes back with OWN or when the host stops
 giving one, and a state captured meanwhile records the own tempo, not the host's. The transport's start, and a jump of
 more than a quarter beat from where the plugin expects it, puts the app's beat on the host's (`txp_inst_transport`,
 the slot's `set_beat`: `beat_t0`, `beat_k0`, `gr_rephase`), so the groove and the synced LFOs and delays fall on the
-host's beats. OWN: the app's own tempo always. The app's MIDI clock following (CLOCK) wins over both, as on the FM-1.
+host's beats. OWN: the app's own tempo always.
 
 ## Lanes
 
@@ -419,8 +423,8 @@ written to disk by the plugin: the user scene bank (U01 .. U16, the window's SAV
 
 The state is version 2: the scene record of this build, 2040 bytes with its lane count and all 16 lanes. A project
 saved by the 4-lane plugin (version 1, the FM-1's scene record) still loads: lanes 1 .. 4 as saved, the others
-empty, LANES 4. The state also keeps the solo (`"solo"`, the lanes soloed as a bit mask), KEYS (`"keys"`), FOLLOW (`"follow"`: 1
-HOST, 0 OWN; none: HOST), the
+empty, LANES 4. The state also keeps the solo (`"solo"`, the lanes soloed as a bit mask), KEYS (`"keys"`), FOLLOW (`"follow"`:
+1 OWN, 2 HOST, 3 CLOCK; written once chosen; none: AUTO), the
 app's selected lane (`"sel"`), the user scenes (`"umask"`, the slots saved as a bit mask, and `"user"`, each saved
 slot's record in hex, in slot order: the FM-1's own scene records, written back into the session's bank on load),
 the window's size (`"win"` and `"winh"`, 0 when at the default), the place's view (`"view"`, 1 for SPACE, 2 for M/S) and the
@@ -467,9 +471,9 @@ is about 15 MB for the 16); more play silence and say so in the host's log.
   presets' lanes in one state), printed, not judged. On an Apple M-series machine: 4 heavy lanes about 110 .. 130 us
   a call on average (1.0 .. 1.2 % of the 10.7 ms the call has), 16 heavy lanes about 280 us (2.6 %), the worst call
   under 400 us (3.7 %).
-- **tempo** (with **state**): FOLLOW HOST with a transport at 96 BPM plays 96.0 (the own 120.0 kept), without one
-  the own; the state keeps FOLLOW and the own tempo, not the host's; a state with FOLLOW OWN plays the own though the
-  host sends 96, and saves OWN again.
+- **tempo** (with **state**): a fresh instance (FOLLOW AUTO) with a transport at 96 BPM plays 96.0 (the own 120.0
+  kept), without one the own; its state keeps the own tempo, not the host's, and no FOLLOW; a state with FOLLOW OWN
+  plays the own though the host sends 96 and saves OWN again; one with HOST plays 96 and saves HOST.
 - **gui**: the window without a native view (headless): `plugin/tests/scripts/gui4.txt` (four lanes) and `gui16.txt`
   (sixteen) played, then the window painted to a PNG in two separate runs. Both runs must give the same bytes, and
   the picture must not be empty. Each run also paints SPACE, the M/S view, the engine browser, the presets browser, SETTINGS and

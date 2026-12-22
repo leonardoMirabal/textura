@@ -68,8 +68,12 @@ enum { TXP_EV_MIDI = 1, TXP_EV_PARAM, TXP_EV_RESET, TXP_EV_RELEASE,
        TXP_EV_SDICE,                     /* the SOUND zone's dice (dice.c dice_lane_snd): lane a's cards rolled, its
                                           * engine and the rest kept (v the seed); UNDO takes it back */
        TXP_EV_MUTEALL,                   /* the window's M header: MUTE ALL on / off (scape.c sc_mute_all, as F#5) */
-       TXP_EV_FOLLOW };                  /* the tempo key's FOLLOW: v 0 OWN (the app's own tempo), 1 HOST (the host's
-                                          * tempo leads while it gives one; none given: the own plays) */
+       TXP_EV_FOLLOW };                  /* the tempo's source: v TXP_FOLLOW_* (slot_bridge.h sb_tempo; saved in the state) */
+enum { TXP_FOLLOW_AUTO, TXP_FOLLOW_OWN, TXP_FOLLOW_HOST, TXP_FOLLOW_CLOCK };   /* AUTO: never chosen (a state of
+                                          * before): the host's tempo leads, else a MIDI clock in, else the app's own;
+                                          * OWN: the app's own alone; HOST: the host's when it gives one; CLOCK: a MIDI
+                                          * clock in when one comes (the firmware's CLOCK AUTO) */
+enum { TXP_TSRC_OWN, TXP_TSRC_HOST, TXP_TSRC_CLOCK };   /* the source that leads now (txp_snap_t tsrc) */
 #define TXP_DICE_ALL 0x100
 #define TXP_SND_KEEP 0x1000
 #define TXP_PV_PLAY 0x1000000
@@ -108,16 +112,19 @@ typedef struct {
     uint8_t lpan, ldist;                 /* PAN and DIST as the modulation has them now (0 .. 127) */
     uint8_t mcnt, mact;                  /* stopped by STOP ALL: the HOW MANY and HOW ACTIVE PLAY ALL brings back
                                           * (0: none remembered) */
-    /* GROOVE (firmware/src/groove.c, as the FM-1's GROOVE LANES page shows it): the lane's ROLE (0 FREE, 1 AUTO, 2 PULSE,
-     * 3 OFFBEAT, 4 FILL, 5 .. 12 its own cycle of 2 .. 9 pulses: its PART and CYCLE in one list), the part it plays
-     * now (tx_groove.h TX_GRP_*: AUTO's pick), its sound's weight (0: the groove leaves it, it flows free), the TYPE's
-     * span in beats, its slots over the span (gpos 0 .. 255, gw their weight 0 .. 40; gns of them, 0: no pulse) and
-     * where it is in the span now (gcur 0 .. 255, the sweep cursor with the song position; -1 none) */
-    uint8_t grole, gpart, gwl, gbeats, gns;
-    int16_t gcur;
+    /* its GROOVE's role and pulse as the FM-1's GROOVE LANES page shows them (ui.c ui_role, draw_groove_row): the role
+     * (0 FREE, 1 AUTO, 2 PULSE, 3 OFFBEAT, 4 FILL, 5 .. 12 its own cycle of 2 .. 9 pulses: PART and CYCLE in one
+     * list), the TYPE's span in beats, the slots over it (gpos 0 .. 255, gw their weight 0 .. 40; gns of them, 0: no
+     * pulse; tx_groove_slots) */
+    uint8_t grole, gbeats, gns;
     uint8_t gpos[TXP_GSLOT_N], gw[TXP_GSLOT_N];
     char snd[24];                        /* the sound's name ("campfire"), "" none */
     char fam[16];                        /* its family ("Fire") */
+    /* its GROOVE as the app plays it (groove.h gr_lane): the part now (AUTO's pick: TX_GRP_*; FREE none), the sound's
+     * weight (0: a flow, the groove leaves it .. 3), its place in the span now for the sweep cursor (0 .. 255; -1: no
+     * pulse); the slots themselves: tx_groove_slots over the part, the CYCLE and the weight */
+    uint8_t gpart, gwl;
+    int16_t gcur;
 } txp_ui_lane_t;
 enum { TXP_MOD_LEVEL = 1, TXP_MOD_PAN = 2, TXP_MOD_COUNT = 4, TXP_MOD_ACTIVE = 8, TXP_MOD_DIST = 16 };
 #define TXP_CARD_N 8u                    /* a sound's cards at most (params.c SCD_MAX) */
@@ -205,14 +212,14 @@ typedef struct {
 /* what the main thread may read of a slot: published by the audio side (a sequence lock) */
 typedef struct {
     uint32_t rev;                        /* bumps on every change the app made or took */
+    uint16_t own10;                      /* the app's own tempo (BPM x 10): the one OWN plays, kept while another leads */
     int16_t pv[TXP_NPARAM_MAX];          /* the host parameters' values (the table's order) */
     uint8_t scene;                       /* the scene loaded last (scenes.c scn_cur; 0xFF none) */
     uint8_t settled;                     /* no load, glide or engine switch under way */
     uint16_t tempo10;                    /* the app's tempo (BPM x 10) */
-    uint16_t own10;                      /* its own tempo (the one OWN plays, the tempo key's - + TAP set) */
-    uint16_t host10;                     /* the host's tempo as it comes now (BPM x 10; 0: none comes) */
-    uint8_t follow;                      /* FOLLOW: 0 OWN, 1 HOST (saved with the project) */
-    uint8_t synced;                      /* the host's tempo plays now (HOST, and the host gives one) */
+    uint16_t host10;                     /* the host's tempo given now (BPM x 10; 0: none) */
+    uint8_t follow;                      /* the tempo's source chosen (TXP_FOLLOW_*) */
+    uint8_t tsrc;                        /* the one that leads now (TXP_TSRC_*: OWN when the chosen one gives none) */
     txp_ui_snap_t ui;
     /* each host parameter's value as the app shows it now (its page's text: "4.2 kHz", "L12", "1/8", "LFO 2"; a card
      * in its sound's own unit), the table's order; refreshed as the values change (all of them every 32nd time) */

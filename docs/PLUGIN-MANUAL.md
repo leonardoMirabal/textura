@@ -174,7 +174,7 @@ Click the tempo key (between UNDO and PLAY ALL) for its panel; click outside it,
 
 - **−** and **+** step the plugin's own tempo by 1 BPM (Shift: 0.1 BPM); the mouse wheel over the tempo does the same.
   **TAP**: click it in time, three or more times, and the tempo follows your clicks.
-- **FOLLOW**: **OWN** or **HOST**. **HOST** (the default) plays your DAW's tempo whenever it sends one: the key and
+- **FOLLOW**: **OWN** or **HOST**. **HOST** (lit at first) plays your DAW's tempo whenever it sends one: the key and
   the panel read **HOST 96.0 BPM** with a red light, and − + TAP are dim. Starting the DAW's transport, or jumping in
   it, puts the plugin's beat where the DAW's is, so the groove and synced LFOs and delays land on its beats. When the
   DAW sends no tempo, the panel says **NO HOST TEMPO: OWN PLAYS**, the light is hollow and the plugin's own tempo
@@ -767,7 +767,7 @@ The plugin listens as the FM-1 does over USB MIDI ([MIDI](MANUAL.md#12-midi) in 
   index, CC 6 the value. Lanes 1 to 4 are scopes 0 to 3, as on the FM-1; **lanes 5 to 16 are scopes 16 to 27**. The
   globals (scope 4) add 68 to 79 LANE 5 to 16 CHANNEL, 80 FX CHANNEL, 81 LANES.
 - **Velocity, mod wheel, aftertouch and the MOD CC** are matrix sources, as on the FM-1.
-- **Tempo**: with FOLLOW HOST (the default) your DAW's tempo and beat lead when it gives them; otherwise, or with
+- **Tempo**: with FOLLOW HOST (lit at first) your DAW's tempo and beat lead when it gives them; otherwise, or with
   FOLLOW OWN, the plugin's own ([tempo and groove](#tempo-and-groove)). The plugin does not take or send MIDI clock:
   the DAW's tempo replaces it.
 
@@ -840,7 +840,7 @@ opens: lanes 1 to 4 as saved, LANES 4.
 | **Editing** | Pages and knobs | The window: every parameter, in the rows, the drawer, the strip and SETTINGS |
 | **Solo** | No | **S** on each row |
 | **Lane channels** | LANE 1 to 4 CHANNEL | LANE 1 to 16 CHANNEL, FX CHANNEL |
-| **Tempo** | Its own, tap, MIDI clock in and out | Its own and tap, or the DAW's (FOLLOW HOST, the default); no MIDI clock |
+| **Tempo** | Its own, tap, MIDI clock in and out | Its own and tap, or the DAW's (FOLLOW HOST, lit at first); no MIDI clock |
 | **Saving** | U01 to U16 in flash, settings kept by themselves | SAVE: U01 to U16 in the project; the DAW's project or presets |
 | **Undo** | Hold SAVE | UNDO (a load, an engine kept, a roll); your DAW's undo for window edits (host parameter changes) |
 | **Random** | OCT- and OCT+ together: everything at once (with the sound browser open: that lane's engine) | The dice: one on each row, one in the SOUND zone (the lane's cards), RANDOM in the top bar (all four ticked at first) |

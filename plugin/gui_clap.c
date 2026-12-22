@@ -352,7 +352,7 @@ static bool s_tempo(const clap_plugin_t *plugin, int t[5])
     txg_clap_t *c = GUI(plugin);
     txp_snap_t sn;
     if (!c || txp_ui_snap(c->pc, &sn)) return false;
-    t[0] = sn.tempo10; t[1] = sn.own10; t[2] = sn.host10; t[3] = sn.follow; t[4] = sn.synced;
+    t[0] = sn.tempo10; t[1] = sn.own10; t[2] = sn.host10; t[3] = sn.follow; t[4] = sn.tsrc == TXP_TSRC_HOST;
     return true;
 }
 static bool s_groove(const clap_plugin_t *plugin, int k, int gv[6])
