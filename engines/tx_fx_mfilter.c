@@ -4,18 +4,21 @@
  * (log, the filter tables' law: TX_FX_FL_G), -3 dB where the knob shows at every step; each is off at its open end
  * (HIGH PASS 0, LOW PASS 127): the defaults, the mix untouched. At the other end each is still a filter (HIGH PASS 127
  * a high-pass at 20 kHz, LOW PASS 0 a low-pass at 20 Hz): nothing fades to silence.
- * RESONANCE is shared and gentle (Q 0.707 .. ~4 at both edges); SLOPE 12, 18 or 24 dB an octave (24: a second stage
+ * Each edge has its own RESONANCE, gentle (Q 0.707 .. ~4): HP RESO the high-pass's, LP RESO the low-pass's (LP RESO
+ * keeps the id of the single RESONANCE of before, HP RESO is appended; the two at one value are that filter, sample
+ * for sample). SLOPE 12, 18 or 24 dB an octave (24: a second stage
  * at each edge; 18: a one-pole stage at each edge, 6 dB; either way the resonance peaks once). At RESONANCE 0 each
  * SLOPE is a Butterworth edge (18: the first stage Q 1; 24: Q 0.541 then 1.307), so each edge is -3 dB where its knob
  * shows at every SLOPE. SLOPE's values keep 24 dB at 1 (what scenes saved before 18 dB came) and add 18 dB at 2: the
  * panel steps them in steepness order (params.c p_ord).
  *
  * A bell, the classic high-pass into low-pass: the edges met make a band at their place, -6 dB at its peak at every
- * SLOPE (RESONANCE lifts it, both edges peaking there: capped at ~+11.5 dB, mf_kmin); crossed (HIGH PASS above LOW
+ * SLOPE (the RESONANCEs lift it, both edges peaking there: capped at ~+11.5 dB, mf_kmin); crossed (HIGH PASS above LOW
  * PASS) each edge stays where its knob is and the band closes the further they cross (12 dB: ~-11 dB 5 steps across,
  * ~-60 dB 35 steps), no jump as the knobs pass each other.
  *
- * Each edge is a TPT state-variable stage (the two integrators trapezoidal, solved at once), stable at any setting. The cutoffs glide (one pole, ~6 ms, coefficients every 32 samples:
+ * Each edge is a TPT state-variable stage (the two integrators trapezoidal, solved at once), stable at any setting. The cutoffs glide (one pole, ~6 ms; the resonances ~12 ms, a
+ * jump of HP RESO under 4 x a held chord's largest second difference), coefficients every 32 samples:
  * no zipper, the matrix's steps smoothed); an edge turning on or off, and the 24 dB and 18 dB stages, cross-fade in 46 ms with
  * the signal before them (no click); a stage that starts again starts from rest. Each integrator steps one LSB toward 0
  * every 32 samples (far under the noise floor), so the rounding's dead band (a low cutoff's DC held) cannot outlast the sound: silence
@@ -28,8 +31,9 @@
 const tx_param_t tx_fx_mfilter_params[TX_MF_NP] = {
     {"HIGH PASS", 127, 0, TX_TEXT("a high-pass, the band's low edge: off (0), 20 Hz .. 20 kHz (log)")},
     {"LOW PASS", 127, 127, TX_TEXT("a low-pass after it, the band's high edge: 20 Hz .. 20 kHz (log), off (127); at HIGH PASS: a band (a bell), below it: closing")},
-    {"RESONANCE", 127, 0, TX_TEXT("a peak at both edges, gentle: Q 0.707 .. ~4")},
+    {"LP RESO", 127, 0, TX_TEXT("the LOW PASS's resonance, a peak at its edge, gentle: Q 0.707 .. ~4")},
     {"SLOPE", TX_MF_SN - 1, 0, TX_TEXT("the edges' steepness: 0 12 dB / octave | 1 24 dB / octave | 2 18 dB / octave")},
+    {"HP RESO", 127, 0, TX_TEXT("the HIGH PASS's resonance, a peak at its edge, gentle: Q 0.707 .. ~4")},
 };
 
 #define MF_SUB 32u                  /* the coefficients' step, samples */
@@ -168,8 +172,8 @@ static int32_t mf_g(int32_t pos)                            /* g at a position 0
 
 void tx_fx_mfilter_process(tx_fx_mfilter_t *f, int32_t *L, int32_t *R, unsigned n)
 {
-    int32_t tgt[2], k = (int32_t)TX_FX_FL_K[(f->p[TX_MF_RESO] * 66u) >> 7];   /* (Q 0.707 .. ~4) */
-    int32_t kf = (int32_t)TX_FX_FL_K[65], ks;           /* (RESONANCE 127's k) */
+    int32_t tgt[2], ks[2], e2;
+    int32_t kf = (int32_t)TX_FX_FL_K[65];               /* (RESONANCE 127's k) */
     int act[2], s24 = f->p[TX_MF_SLOPE] == TX_MF_S24, s18 = f->p[TX_MF_SLOPE] == TX_MF_S18;
     unsigned si = s18 ? 1u : s24 ? 2u : 0u;
     unsigned sb, e;
@@ -178,14 +182,19 @@ void tx_fx_mfilter_process(tx_fx_mfilter_t *f, int32_t *L, int32_t *R, unsigned 
         f->w2 = s24 ? 32768 : 0; f->w3 = s18 ? 32768 : 0;
         return;
     }
-    /* the first stage's k at 18 and 24 dB: RESONANCE 0 the Butterworth's (18: Q 1 with the one-pole; 24: Q 0.541 with
-     * the second stage's 1.307), so each edge is -3 dB where its knob shows at every SLOPE; RESONANCE 127 the same Q ~4 */
-    ks = s18 ? kf + (int32_t)(((int64_t)(k - kf) * 10548) >> 14)            /* (x 0.6438: 1.414 -> 1.0) */
-       : s24 ? kf + (int32_t)(((int64_t)(k - kf) * 22494) >> 14) : k;       /* (x 1.3729: 1.414 -> 1.848) */
+    /* each edge's first stage's k from its own RESONANCE (HIGH PASS: HP RESO, LOW PASS: LP RESO; Q 0.707 .. ~4); at 18
+     * and 24 dB RESONANCE 0 the Butterworth's (18: Q 1 with the one-pole; 24: Q 0.541 with the second stage's 1.307), so
+     * each edge is -3 dB where its knob shows at every SLOPE; RESONANCE 127 the same Q ~4 */
+    for (e2 = 0; e2 < 2; e2++) {
+        int32_t k = (int32_t)TX_FX_FL_K[(f->p[e2 ? TX_MF_RESO : TX_MF_HRESO] * 66u) >> 7];
+        ks[e2] = s18 ? kf + (int32_t)(((int64_t)(k - kf) * 10548) >> 14)    /* (x 0.6438: 1.414 -> 1.0) */
+               : s24 ? kf + (int32_t)(((int64_t)(k - kf) * 22494) >> 14) : k;   /* (x 1.3729: 1.414 -> 1.848) */
+    }
     tgt[0] = f->p[TX_MF_LOW] * 516; tgt[1] = f->p[TX_MF_HIGH] * 516;    /* (crossed: each where it is, the band closes) */
     for (e = 0; e < 2u; e++)
         if (act[e] && !f->w[e]) {                           /* an edge comes on: from rest, at its place */
             f->pos[e] = tgt[e];
+            f->kq[e] = ks[e];
             tx_fx_memset(f->s[e], 0, sizeof f->s[e]);
             tx_fx_memset(f->s2[e], 0, sizeof f->s2[e]);
             f->s3[e][0] = f->s3[e][1] = 0;
@@ -203,7 +212,10 @@ void tx_fx_mfilter_process(tx_fx_mfilter_t *f, int32_t *L, int32_t *R, unsigned 
             if (!w && !w1) continue;
             f->pos[e] += (tgt[e] - f->pos[e]) >> 3;
             g = mf_g(f->pos[e]);
-            kk = ks;
+            kk = ks[e] - f->kq[e];                          /* (its RESONANCE glides as the cutoff: the high-pass's
+                                                             * output takes k directly, a step of it a click) */
+            f->kq[e] += kk > 15 || kk < -15 ? kk >> 4 : kk;   /* (~12 ms; the last steps at once: there exactly) */
+            kk = f->kq[e];
             if (act[0] && act[1]) { int32_t m = mf_kmin(si, f->pos[1] - f->pos[0]); if (m > kk) kk = m; }   /* (both on: near, capped) */
             mf_coef(&c, g, kk);
             if (w2 || w21) mf_coef(&c2, g, MF_K24);

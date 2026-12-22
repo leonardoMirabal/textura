@@ -2031,20 +2031,25 @@ static void check_fx_drywet(tx_fx_t *fx)
     }
 }
 /* the mix's FILTER (tx_fx_mfilter.c): a band from HIGH PASS and LOW PASS; off at the open ends (bit-exact), stable, no click */
-static double mf_gain(unsigned lo, unsigned hi, unsigned reso, unsigned slope, uint32_t hz)   /* a sine's level, dB */
+static double mf_gain2(unsigned lo, unsigned hi, unsigned hres, unsigned lres, unsigned slope, uint32_t hz)   /* a sine's
+                                            * level, dB (HP RESO hres, LP RESO lres) */
 {
     tx_fx_mfilter_t f;
     int32_t L[TX_BLOCK], R[TX_BLOCK], pk = 0;
     uint32_t b, j, ph = 0, inc = (uint32_t)((double)hz * 4294967296.0 / 44100.0);
     tx_fx_mfilter_init(&f);
     tx_fx_mfilter_param(&f, TX_MF_LOW, lo); tx_fx_mfilter_param(&f, TX_MF_HIGH, hi);
-    tx_fx_mfilter_param(&f, TX_MF_RESO, reso); tx_fx_mfilter_param(&f, TX_MF_SLOPE, slope);
+    tx_fx_mfilter_param(&f, TX_MF_RESO, lres); tx_fx_mfilter_param(&f, TX_MF_HRESO, hres); tx_fx_mfilter_param(&f, TX_MF_SLOPE, slope);
     for (b = 0; b < 120u; b++) {
         for (j = 0; j < TX_BLOCK; j++, ph += inc) L[j] = R[j] = tx_sin_q15(ph) * 128;   /* 0.5 of full scale */
         tx_fx_mfilter_process(&f, L, R, TX_BLOCK);
         if (b >= 60u) for (j = 0; j < TX_BLOCK; j++) { int32_t a = L[j] < 0 ? -L[j] : L[j]; if (a > pk) pk = a; if (R[j] != L[j]) return 999; }
     }
     return 20 * log10((pk + 1) / 4194304.0);
+}
+static double mf_gain(unsigned lo, unsigned hi, unsigned reso, unsigned slope, uint32_t hz)   /* both RESONANCEs at reso */
+{
+    return mf_gain2(lo, hi, reso, reso, slope, hz);
 }
 /* the GRAIN delay's MOD on a steady 440 Hz tone (MIX 127, FEEDBACK 0, SPRAY 0, SIZE 127): its grains sound only the
  * INTERVALS' ratios (the energy within +-3 % of 440 x a ratio of the set, or of unison, over the whole output's); at
@@ -2268,7 +2273,7 @@ static double mf_noise(unsigned lo, unsigned hi, unsigned reso, unsigned slope) 
     double ei = 0, eo = 0;
     tx_fx_mfilter_init(&f);
     tx_fx_mfilter_param(&f, TX_MF_LOW, lo); tx_fx_mfilter_param(&f, TX_MF_HIGH, hi);
-    tx_fx_mfilter_param(&f, TX_MF_RESO, reso); tx_fx_mfilter_param(&f, TX_MF_SLOPE, slope);
+    tx_fx_mfilter_param(&f, TX_MF_RESO, reso); tx_fx_mfilter_param(&f, TX_MF_HRESO, reso); tx_fx_mfilter_param(&f, TX_MF_SLOPE, slope);
     for (b = 0; b < 200u; b++) {
         for (j = 0; j < TX_BLOCK; j++) { rng = rng * 1664525u + 1013904223u; L[j] = R[j] = ((int32_t)rng >> 9); if (b >= 100u) ei += (double)L[j] * L[j]; }
         tx_fx_mfilter_process(&f, L, R, TX_BLOCK);
@@ -2366,6 +2371,51 @@ static void check_mfilter_reso(void)
              one[2], ONE[0], ONE[1], ONE[2], far[0], far[1], far[2], m64[0], m64[1], m64[2], M64[0], M64[1], M64[2]);
     verdict("fx", "mfilter reso", ok, msg, 0);
 }
+/* the two RESONANCEs, each its own edge's (HP RESO the HIGH PASS's, LP RESO the LOW PASS's): an edge's peak rises with
+ * its own RESONANCE alone, at every SLOPE; the edges far apart (HIGH PASS 30, LOW PASS 100) the other edge's response
+ * stays as it was (its loudest within half an octave of it, within 0.3 dB); near (52, 76: under two octaves, where the
+ * one's peak spreads into the band) the other edge's stop band (an octave past it) within 0.5 dB. The two at one value
+ * are the filter of before (the renders' fx-mfilter, RESONANCE 100 on both, and the checks above, which set both) */
+static double mf_win(unsigned lo, unsigned hi, unsigned hres, unsigned lres, unsigned slope, double fc)   /* the loudest
+                                            * sine within half an octave of fc (1/24 octave steps), dB */
+{
+    double best = -999, f;
+    for (f = fc * 0.7071; f <= fc * 1.4143; f *= 1.0293022366434921) {
+        double g = mf_gain2(lo, hi, hres, lres, slope, (uint32_t)(f + 0.5));
+        if (g > best) best = g;
+    }
+    return best;
+}
+static void check_mfilter_two_reso(void)
+{
+    static const unsigned SL[3] = {TX_MF_S12, TX_MF_S18, TX_MF_S24}, LO[2] = {30, 52}, HI[2] = {100, 76};
+    char msg[400];
+    double rise_min = 99, leak = 0, leak_near = 0;
+    unsigned s, c, ok = 1;
+    for (s = 0; s < 3u; s++)
+        for (c = 0; c < 2u; c++) {
+            double fh = mf_hz(LO[c]), fl = mf_hz(HI[c]);
+            double h0 = mf_win(LO[c], HI[c], 0, 0, SL[s], fh), l0 = mf_win(LO[c], HI[c], 0, 0, SL[s], fl);
+            double hh = mf_win(LO[c], HI[c], 127, 0, SL[s], fh), ll = mf_win(LO[c], HI[c], 0, 127, SL[s], fl);
+            if (hh - h0 < rise_min) rise_min = hh - h0;
+            if (ll - l0 < rise_min) rise_min = ll - l0;
+            if (!c) {                                           /* far apart: the other edge as it was */
+                double lh = mf_win(LO[c], HI[c], 127, 0, SL[s], fl), hl = mf_win(LO[c], HI[c], 0, 127, SL[s], fh);
+                if (fabs(lh - l0) > leak) leak = fabs(lh - l0);
+                if (fabs(hl - h0) > leak) leak = fabs(hl - h0);
+            } else {                                            /* near: the other edge's stop band as it was */
+                uint32_t sh = (uint32_t)(fh / 2 + 0.5), sl = (uint32_t)(fl * 2 + 0.5);
+                double a = mf_gain2(LO[c], HI[c], 0, 0, SL[s], sl) - mf_gain2(LO[c], HI[c], 127, 0, SL[s], sl);
+                double d = mf_gain2(LO[c], HI[c], 0, 0, SL[s], sh) - mf_gain2(LO[c], HI[c], 0, 127, SL[s], sh);
+                if (fabs(a) > leak_near) leak_near = fabs(a);
+                if (fabs(d) > leak_near) leak_near = fabs(d);
+            }
+        }
+    ok = rise_min > 6.0 && leak < 0.3 && leak_near < 0.5;
+    snprintf(msg, sizeof msg, "HP RESO / LP RESO 127 alone, 12 / 18 / 24 dB: its own edge's peak +%.1f dB at least; the other "
+             "edge moved %.2f dB at most (edges 30 / 100), its stop band %.2f dB (edges 52 / 76)", rise_min, leak, leak_near);
+    verdict("fx", "mfilter two reso", ok, msg, 0);
+}
 /* each edge a real filter over its whole knob (no fade at the ends): HIGH PASS 1 .. 127 and
  * LOW PASS 126 .. 0 are 20 Hz .. 20 kHz, -3 dB where the knob shows at every step, the band above (below) it passing
  * whole; HIGH PASS 127 a high-pass at 20 kHz, LOW PASS 0 a low-pass at 20 Hz */
@@ -2458,7 +2508,7 @@ static void check_mfilter(void)
     verdict("fx", "mfilter bypass", !bad && step < istep * 2, msg, 0);
     /* stability: loud noise, RESONANCE 127, 24 dB, the cutoffs jumping every block (crossing too); then zeros */
     tx_fx_mfilter_init(&f);
-    tx_fx_mfilter_param(&f, TX_MF_RESO, 127); tx_fx_mfilter_param(&f, TX_MF_SLOPE, 1);
+    tx_fx_mfilter_param(&f, TX_MF_RESO, 127); tx_fx_mfilter_param(&f, TX_MF_HRESO, 127); tx_fx_mfilter_param(&f, TX_MF_SLOPE, 1);
     for (b = 0; b < 2000u; b++) {
         rng = rng * 1664525u + 1013904223u;
         tx_fx_mfilter_param(&f, TX_MF_LOW, (rng >> 8) & 127u); tx_fx_mfilter_param(&f, TX_MF_HIGH, (rng >> 16) & 127u);
@@ -2586,7 +2636,7 @@ static void check_fx(FILE *update)
     tx_fx_init(fx);
     tx_fx_drive_set(fx, TX_DR_AMOUNT, 90);
     tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_LOW, 40); tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_HIGH, 60);
-    tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_RESO, 127); tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_SLOPE, 1);
+    tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_RESO, 127); tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_HRESO, 127); tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_SLOPE, 1);
     for (t = TX_RVT_ROOM; t < TX_RVT_N; t++) {
         tx_fx_reverb_init(&fx->rev);
         tx_fx_reverb_param(&fx->rev, TX_RV_TYPE, t); tx_fx_reverb_param(&fx->rev, TX_RV_MIX, 127);
@@ -2778,7 +2828,7 @@ static void check_fx(FILE *update)
                     tx_fx_drive_param(&fx->drive[0], TX_DR_TYPE, k);
                     tx_fx_drive_param(&fx->drive[0], TX_DR_AMOUNT, 127);
                     tx_fx_mfilter_param(&fx->mf, TX_MF_LOW, 20u * k); tx_fx_mfilter_param(&fx->mf, TX_MF_HIGH, 127u - 20u * k);
-                    tx_fx_mfilter_param(&fx->mf, TX_MF_RESO, 127); tx_fx_mfilter_param(&fx->mf, TX_MF_SLOPE, k % 3u);
+                    tx_fx_mfilter_param(&fx->mf, TX_MF_RESO, 127); tx_fx_mfilter_param(&fx->mf, TX_MF_HRESO, 127); tx_fx_mfilter_param(&fx->mf, TX_MF_SLOPE, k % 3u);
                 } else {
                     tx_fx_reverb_param(&fx->rev, TX_RV_TYPE, k - TX_DRT_N + 1u);
                     tx_fx_reverb_param(&fx->rev, TX_RV_MIX, 127);
@@ -3044,7 +3094,7 @@ static void check_fx(FILE *update)
             if (t != 1u) { tx_fx_drive_param(&fx->drive[0], TX_DR_AMOUNT, 90); tx_fx_drive_param(&fx->drive[0], TX_DR_TONE, 100);
                            tx_fx_drive_param(&fx->drive[0], TX_DR_MIX, 100); tx_fx_drive_param(&fx->drive[0], TX_DR_TYPE, t ? t - 1u : 0u); }
             else { tx_fx_mfilter_param(&fx->mf, TX_MF_LOW, 30); tx_fx_mfilter_param(&fx->mf, TX_MF_HIGH, 70);
-                   tx_fx_mfilter_param(&fx->mf, TX_MF_RESO, 100); tx_fx_mfilter_param(&fx->mf, TX_MF_SLOPE, 1); }
+                   tx_fx_mfilter_param(&fx->mf, TX_MF_RESO, 100); tx_fx_mfilter_param(&fx->mf, TX_MF_HRESO, 100); tx_fx_mfilter_param(&fx->mf, TX_MF_SLOPE, 1); }
             tx_sha256_init(pass ? &h2 : &h);
             rng = 7u; pk = 0;
             for (b = 0; b < 400u; b++) {
@@ -3196,6 +3246,7 @@ int main(int argc, char **argv)
         check_mfilter();
         check_mfilter_shape();
         check_mfilter_reso();
+        check_mfilter_two_reso();
         check_mfilter_ends();
         return fails ? 1 : 0;
     }
@@ -3236,6 +3287,7 @@ int main(int argc, char **argv)
     check_mfilter();
     check_mfilter_shape();
     check_mfilter_reso();
+    check_mfilter_two_reso();
     check_mfilter_ends();
     check_grain_mod();
     check_groove();

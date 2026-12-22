@@ -264,7 +264,7 @@ static double fx_cost(int kind, unsigned type, unsigned decay)
                          if (decay == 1) tx_fx_reverb_param(&fx.rev, TX_RV_DECAY, 64), tx_fx_reverb_param(&fx.rev, TX_RV_SHIMMER, 127); }
         if (kind == 4) { tx_fx_mfilter_param(&fx.mf, TX_MF_HIGH, 70);
                          if (type) { tx_fx_mfilter_param(&fx.mf, TX_MF_LOW, 30); tx_fx_mfilter_param(&fx.mf, TX_MF_SLOPE, type);
-                                     tx_fx_mfilter_param(&fx.mf, TX_MF_RESO, 64); } }
+                                     tx_fx_mfilter_param(&fx.mf, TX_MF_RESO, 64); tx_fx_mfilter_param(&fx.mf, TX_MF_HRESO, 64); } }
         if (kind == 3) { fx.reserve_us = 100000u;                       /* (no cap: the cost of every grain asked) */
                          tx_fx_grain_param(&fx.gd, TX_GD_MIX, 100); tx_fx_grain_param(&fx.gd, TX_GD_GRAINS, type - 1u);
                          tx_fx_grain_param(&fx.gd, TX_GD_PITCH, decay == 1 ? 71 : 64); tx_fx_grain_param(&fx.gd, TX_GD_FEEDBACK, 70);

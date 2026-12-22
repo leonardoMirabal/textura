@@ -197,7 +197,7 @@ static void fx_setup(tx_fx_t *fx, unsigned kind, unsigned type, unsigned decay)
     }
     if (kind == FM_FX_FILTER) {                              /* the mix's FILTER: both edges, 24 dB (its dearest) */
         tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_LOW, 30); tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_HIGH, 70);
-        tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_RESO, 64); tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_SLOPE, 1);
+        tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_RESO, 64); tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_HRESO, 64); tx_fx_drive_set(fx, TX_FX_MF_ID + TX_MF_SLOPE, 1);
     }
     if (kind == FM_FX_REVERB) {
         tx_fx_reverb_param(&fx->rev, TX_RV_TYPE, type); tx_fx_reverb_param(&fx->rev, TX_RV_MIX, 90);

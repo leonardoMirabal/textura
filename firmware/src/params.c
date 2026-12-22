@@ -30,7 +30,7 @@
  *                     SMALL MEDIUM LARGE (MEDIUM the default; tx_mix_phones_head: the ear delay up to 25, 29, 33 samples)
  *           48 .. 51  DRIVE: AMOUNT TONE MIX TYPE (tx_fx_drive_params order): the mix's, right after the COMPRESSOR
  *                     (its first effect)
- *           52 .. 55  FILTER: HIGH PASS LOW PASS RESONANCE SLOPE (tx_fx_mfilter_params order): the mix's, right after the
+ *           52 .. 55  FILTER: HIGH PASS LOW PASS LP RESO SLOPE (tx_fx_mfilter_params order; HP RESO at 100): the mix's, right after the
  *                     DRIVE (a band: a high-pass, then a low-pass; both at their ends: off)
  *           56 .. 58  GROOVE: AMOUNT TYPE SHIFT (groove.c; not an effect: a scene keeps them whatever EFFECTS ON LOAD
  *                     says)
@@ -41,6 +41,9 @@
  *           96 .. 99  M/S: MID SIDE WIDTH MONO (tx_ms_params order): the mix's last effect, after the REVERB
  *                     (tx_core_ms.h). MID, SIDE: -inf, -57 .. +6 dB (115: 0 dB); WIDTH 0 .. 200 % (50: 100 %, the
  *                     default), the sides' gain after SIDE: its own, none of the three sets another; MONO OFF / ON
+ *           100       FILTER: HP RESO, the HIGH PASS's resonance (TX_MF_HRESO, appended: 54 was the one RESONANCE of
+ *                     both edges and is the LOW PASS's, LP RESO, now; a scene with no record of 100 gets 54's value,
+ *                     scenes.c scn_def_in, so a scene saved before it sounds as it did)
  *   5       LFO n (0..7): n x 16 + SHAPE RATE SYNC MODE PHASE WIDTH JITTER FADE RESTART LEVEL (tx_lfo_params order),
  *           10 NOW 11 ROUTES (read only)
  *   6       ENV n (0..1): n x 16 + TRIGGER ATTACK DECAY RELEASE SUSTAIN CURVE VARY LOOP (tx_env_params order);
@@ -112,7 +115,8 @@ enum { PL_SOUND, PL_COUNT, PL_ACTIVE, PL_LEVEL, PL_PAN, PL_CARD0 = 8, PL_ODRIVE0
 enum { PG_GRAIN0 = 0, PG_GSYNC = 12, PG_REVERB0 = 16, PG_COMP0 = 26, PG_BPM = 32, PG_FINE, PG_STATUS, PG_RUN, PG_TAP,
        PG_SCNTEMPO, PG_SCNFX, PG_CLOCK = 40, PG_INUSB, PG_INTRS, PG_OUT, PG_COLOR, PG_OUTPUT, PG_BINAMT, PG_BINHEAD, PG_DRIVE0 = 48, PG_MF0 = 52, PG_N_ = 56,
        PG_GRV0 = 56, PG_GTYPE, PG_GSHIFT, PG_SCALE, PG_ROOT, PG_SELCH, PG_LCH0, PG_SCMODE = PG_LCH0 + 4, PG_TRANS,
-       PG_MS0 = 96 };   /* (PG_MS0: the M/S, MID SIDE WIDTH MONO; past every lane's channel of the plugin's 16. PG_OUTPUT:
+       PG_MS0 = 96, PG_MFHR = 100 };   /* (PG_MS0: the M/S, MID SIDE WIDTH MONO; past every lane's channel of the plugin's 16;
+                         * PG_MFHR: the FILTER's HP RESO, appended after it. PG_OUTPUT:
                          * OUTPUT, SPEAKERS / HEADPHONES; PG_OUT is the clock's CLK OUT; PG_BINAMT, PG_BINHEAD: its
                          * binaural AMOUNT and HEAD SIZE) */   /* (PL_ODRIVE0:
                                                  * the retired lane DRIVE's ids; pv_glob: the effects' values, 0 .. 55) */
@@ -122,6 +126,11 @@ enum { PG_GRAIN0 = 0, PG_GSYNC = 12, PG_REVERB0 = 16, PG_COMP0 = 26, PG_BPM = 32
 #define PG_GDE(i) ((i) - PG_GRAIN0 - ((i) > PG_GSYNC))      /* the grain param of global id i (i < PG_REVERB0, not SYNC) */
 typedef char pg_gd_fits[TX_GD_NP + 1 <= PG_REVERB0 - PG_GRAIN0 ? 1 : -1];
 #define PG_IS_MS(i) ((i) >= PG_MS0 && (i) < PG_MS0 + TX_MS_NP)
+/* the FILTER's ids: its params 0 .. 3 at 52 .. 55, the appended HP RESO (TX_MF_HRESO) at 100 */
+#define PG_MF(e) ((e) == TX_MF_HRESO ? (uint32_t)PG_MFHR : (uint32_t)PG_MF0 + (e))   /* the filter param e's global id */
+#define PG_IS_MF(i) (((i) >= PG_MF0 && (i) < PG_MF0 + TX_MF_HRESO) || (i) == PG_MFHR)
+#define PG_MFE(i) ((i) == PG_MFHR ? (uint32_t)TX_MF_HRESO : (uint32_t)(i) - PG_MF0)   /* the filter param of global id i */
+typedef char pg_mf_fits[TX_MF_HRESO == 4 && TX_MF_NP == 5 && PG_MF0 + TX_MF_HRESO == PG_GRV0 && PG_MFHR == PG_MS0 + TX_MS_NP ? 1 : -1];
 #if SC_N > 4
 /* (more lanes: LANE 5 .. 16 CHANNEL, then FX CHANNEL: the channel of the globals' CCs, 0 OFF, 1 .. 16, by default 5 as
  * on the FM-1: the globals' CC numbers and the lanes' share none, so lane 5 on channel 5 still works) */
@@ -310,7 +319,8 @@ static const p_gx_t *p_gx(uint32_t id)
 }
 
 /* the effects' values (the drive, its filter, the compressor, the grain delay, the reverb) */
-static uint8_t pv_glob[PG_MS0 + TX_MS_NP];      /* (and GROOVE's AMOUNT TYPE SHIFT, 56 .. 58; the M/S's, 96 .. 99) */
+static uint8_t pv_glob[PG_MFHR + 1];            /* (and GROOVE's AMOUNT TYPE SHIFT, 56 .. 58; the M/S's, 96 .. 99; the
+                                                 * FILTER's HP RESO, 100) */
 
 /* ---- the cards of each lane's sound, resolved when its sound changes */
 typedef struct {
@@ -426,7 +436,7 @@ static const tx_param_t *p_fx_desc(uint32_t id)   /* an effect's descriptor (0: 
         if (i >= PG_REVERB0 && i < PG_REVERB0 + TX_RV_NP) return &tx_fx_reverb_params[i - PG_REVERB0];
         if (i >= PG_COMP0 && i < PG_COMP0 + TX_CP_NP) return &tx_comp_params[i - PG_COMP0];
         if (i >= PG_DRIVE0 && i < PG_DRIVE0 + TX_DR_NP) return &tx_fx_drive_params[i - PG_DRIVE0];
-        if (i >= PG_MF0 && i < PG_MF0 + TX_MF_NP) return &tx_fx_mfilter_params[i - PG_MF0];
+        if (PG_IS_MF(i)) return &tx_fx_mfilter_params[PG_MFE(i)];
         if (PG_IS_MS(i)) return &tx_ms_params[i - PG_MS0];
     }
     return 0;
@@ -552,7 +562,7 @@ static int32_t p_get(uint32_t id)
 #else
         if (i >= PG_LCH0 && i < PG_LCH0 + SC_N) return nt_lch[i - PG_LCH0];
 #endif
-        return i <= PG_GSHIFT || PG_IS_MS(i) ? pv_glob[i] : 0;
+        return i <= PG_GSHIFT || PG_IS_MS(i) || i == PG_MFHR ? pv_glob[i] : 0;
     }
     if (P_NOT_LANE(s)) return 0;
 #if SC_N > 4
@@ -624,7 +634,7 @@ static void p_set(uint32_t id, int32_t v)
     if (s == P_GLOBAL) {
         pv_glob[i] = (uint8_t)v;
         if (mod_holds(id)) return;              /* (modulated: the base only) */
-        if (i >= PG_MF0) ln_fx(LN_FX_DRIVE, 0, TX_FX_MF_ID + i - PG_MF0, (uint32_t)v);   /* (the mix's first stage:
+        if (PG_IS_MF(i)) ln_fx(LN_FX_DRIVE, 0, TX_FX_MF_ID + PG_MFE(i), (uint32_t)v);   /* (the mix's first stage:
                                                  * the DRIVE, then the FILTER) */
         else if (i >= PG_DRIVE0) ln_fx(LN_FX_DRIVE, 0, i - PG_DRIVE0, (uint32_t)v);
         else if (i >= PG_COMP0) ln_fx(LN_FX_COMP, 0, i - PG_COMP0, (uint32_t)v);
@@ -753,7 +763,7 @@ static void p_init(void)
     for (i = 0; i < TX_GD_NP; i++) pv_glob[PG_GD(i)] = tx_fx_grain_params[i].def;
     for (i = 0; i < TX_RV_NP; i++) pv_glob[PG_REVERB0 + i] = tx_fx_reverb_params[i].def;
     for (i = 0; i < TX_DR_NP; i++) pv_glob[PG_DRIVE0 + i] = tx_fx_drive_params[i].def;   /* (the effects' own: no send) */
-    for (i = 0; i < TX_MF_NP; i++) pv_glob[PG_MF0 + i] = tx_fx_mfilter_params[i].def;
+    for (i = 0; i < TX_MF_NP; i++) pv_glob[PG_MF(i)] = tx_fx_mfilter_params[i].def;
     for (i = 0; i < TX_MS_NP; i++) pv_glob[PG_MS0 + i] = tx_ms_params[i].def;   /* (tx_ms_init's: 0 dB, no send) */
     for (i = 0; i < TX_CP_NP; i++) {            /* (the mix starts with it off: the defaults sent here) */
         pv_glob[PG_COMP0 + i] = tx_comp_params[i].def;
@@ -784,6 +794,7 @@ static const p_cc_t P_CC_GLOBAL[] = {
     {118, PG_COMP0 + TX_CP_RATIO}, {119, PG_COMP0 + TX_CP_MKUP},
     {76, PG_DRIVE0 + TX_DR_AMOUNT}, {77, PG_DRIVE0 + TX_DR_TONE}, {78, PG_DRIVE0 + TX_DR_MIX}, {79, PG_DRIVE0 + TX_DR_TYPE},
     {75, PG_MF0 + TX_MF_LOW}, {74, PG_MF0 + TX_MF_HIGH}, {71, PG_MF0 + TX_MF_RESO}, {70, PG_MF0 + TX_MF_SLOPE},
+    {29, PG_MFHR},                              /* (the FILTER's HP RESO: CC 29, free on every channel's lists; 71 LP RESO) */
     {3, PG_BPM}, {9, PG_TAP}, {80, PG_RUN}, {84, PG_GRV0}, {72, PG_SCALE}, {73, PG_ROOT}, {68, PG_SCMODE}, {69, PG_TRANS},
     {25, PG_MS0 + TX_MS_MID}, {26, PG_MS0 + TX_MS_SIDE}, {27, PG_MS0 + TX_MS_WIDTH}, {28, PG_MS0 + TX_MS_MONO},   /* (the
                                                  * M/S: CC 25 .. 28, free on every channel's lists) */

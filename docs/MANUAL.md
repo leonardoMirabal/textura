@@ -445,11 +445,12 @@ shows its cutoff in Hz.
 | --- | --- | --- |
 | K1 | **HIGH PASS** | OFF (0), then 20 Hz to 20 kHz |
 | K2 | **LOW PASS** | 20 Hz to 20 kHz, then OFF (127) |
-| K3 | **RESONANCE** | A peak at both edges, gentle: 0 to 127 |
-| K4 | **SLOPE** | How steep the edges are: 12, 18 or 24 dB per octave |
-| ALGORITHM | | The SLOPE |
+| K3 | **HP RESO** | The HIGH PASS's resonance, a peak at its edge, gentle: 0 to 127 |
+| K4 | **LP RESO** | The LOW PASS's resonance, the same at its edge |
+| ALGORITHM | | The SLOPE: how steep the edges are, 12, 18 or 24 dB per octave |
 
-Bring HIGH PASS and LOW PASS together for a band (with RESONANCE up, a peaky bell); cross them and the sound closes.
+Bring HIGH PASS and LOW PASS together for a band (with the resonances up, a peaky bell); cross them and the sound
+closes. A preset saved before the two resonances had one RESONANCE for both edges: it loads into both.
 
 ### The grain delay: DELAY, DELAY MOTION, GRAINS, GRAIN TONE
 
@@ -617,7 +618,7 @@ header shows the slot and its route ("SLOT 1 LFO 1 > FLT LOW ..."); a bar in the
 | Knob | Card | What it does |
 | --- | --- | --- |
 | K1 | **SOURCE** | NONE, LFO 1 to 8, VELOCITY (the last note's), MOD WHEEL (CC 1), AFTERTCH (aftertouch), CC (the MOD CC, CC 2 at first), ACTIVE (the lane's HOW ACTIVE), RANDOM (a new value at each note), CONSTANT, ENV 1 and 2, FOLLOW 1 and 2 |
-| K2 | **TARGET** | A lane's (1 to 4, or ALL LANES) LEVEL, PAN, HOW MANY, HOW ACTIVE or one of its sound's cards; the grain delay's and the reverb's amounts; an LFO's RATE or LEVEL; the DRIVE's AMOUNT, TONE or MIX; the FILTER's HIGH PASS or LOW PASS; the delay's MOD; the GROOVE's AMOUNT; the M/S's MID or SIDE; then the COMPRESSOR's THR, ATTACK, REL, RATIO or MAKEUP; the delay's MOD RATE; the FILTER's RESONANCE; the M/S's WIDTH; OUTPUT's BINAURAL AMOUNT; an LFO's PHASE, WIDTH, JITTER or FADE; an envelope's ATTACK, DECAY, RELEASE, SUSTAIN, CURVE or VARY; a follower's ATTACK, RELEASE or GAIN. Switches and choices (a TYPE, SYNC, FREEZE, SHIFT, SLOPE, MONO, a SHAPE, a TRIGGER) are never targets. An NRPN's 7-bit TARGET reaches the list up to M/S SIDE |
+| K2 | **TARGET** | A lane's (1 to 4, or ALL LANES) LEVEL, PAN, HOW MANY, HOW ACTIVE or one of its sound's cards; the grain delay's and the reverb's amounts; an LFO's RATE or LEVEL; the DRIVE's AMOUNT, TONE or MIX; the FILTER's HIGH PASS or LOW PASS; the delay's MOD; the GROOVE's AMOUNT; the M/S's MID or SIDE; then the COMPRESSOR's THR, ATTACK, REL, RATIO or MAKEUP; the delay's MOD RATE; the FILTER's LP RESO; the M/S's WIDTH; OUTPUT's BINAURAL AMOUNT; an LFO's PHASE, WIDTH, JITTER or FADE; an envelope's ATTACK, DECAY, RELEASE, SUSTAIN, CURVE or VARY; a follower's ATTACK, RELEASE or GAIN; last, the FILTER's HP RESO. Switches and choices (a TYPE, SYNC, FREEZE, SHIFT, SLOPE, MONO, a SHAPE, a TRIGGER) are never targets. An NRPN's 7-bit TARGET reaches the list up to M/S SIDE |
 | K3 | **DEPTH** | −100 to +100 % |
 | K4 | **SPREAD** | With ALL LANES: each lane reads the source a little later than the one before, up to 90 degrees of its cycle |
 
@@ -1979,7 +1980,8 @@ On channel 1: **0 to 99** load F001 to F100, **100 to 115** load U01 to U16, **1
 | 95 | COMP on (≥ 64) / off | 115 / 116 / 117 | COMP THR / ATTACK / REL |
 | 118 / 119 | COMP RATIO / MAKEUP | | |
 | 76 / 77 / 78 | DRIVE AMOUNT / TONE / MIX | 79 | DRIVE TYPE |
-| 75 / 74 | FILTER HIGH PASS / LOW PASS | 71 / 70 | FILTER RESONANCE / SLOPE |
+| 75 / 74 | FILTER HIGH PASS / LOW PASS | 29 / 71 | FILTER HP RESO / LP RESO |
+| 70 | FILTER SLOPE | | |
 | 102 / 103 / 104 | DELAY MIX / TIME / FEEDBACK | 114 | DELAY SYNC |
 | 105 / 106 / 107 / 108 | GRAINS / SIZE / SPRAY / PITCH | 109 / 110 / 111 | REVERSE / SPREAD / TONE |
 | 112 / 113 | GRAIN / FREEZE (≥ 64) | 81 / 82 / 83 | MOD / MOD RATE / INTERVALS |
@@ -2001,7 +2003,7 @@ Every parameter is also an NRPN, on any channel that listens: **CC 99** (NRPN MS
 | Scope (CC 99) | Index (CC 98) |
 | --- | --- |
 | **0 to 3**: lane 1 to 4 | 0 SOUND, 1 HOW MANY, 2 HOW ACTIVE, 3 LEVEL, 4 PAN, 8 to 15 the sound's cards 1 to 8, 48 the groove PART, 49 the groove CYCLE |
-| **4**: the globals | 0 to 15 the grain delay (0 MIX, 1 TIME, 2 FEEDBACK, 3 GRAINS, 4 SIZE, 5 SPRAY, 6 PITCH, 7 REVERSE, 8 SPREAD, 9 TONE, 10 GRAIN, 11 FREEZE, 12 SYNC, 13 MOD, 14 MOD RATE, 15 INTERVALS); 16 to 25 the reverb (TYPE, MIX, DECAY, TONE, PREDELAY, SIZE, MOD, LOWCUT, SHIMMER, SHIFT); 26 to 31 the compressor (COMP, THR, ATTACK, REL, RATIO, MAKEUP); 32 BPM, 33 FINE, 35 TRANSPORT, 36 TAP, 37 PRESETS CHANGE TEMPO, 38 EFFECTS ON LOAD; 40 CLOCK, 41 CLK IN USB, 42 CLK IN TRS, 43 CLK OUT; 44 COLOR; 45 OUTPUT (BINAURAL: 0 SPEAKERS, 127 HEADPHONES), 46 BINAURAL AMOUNT, 47 HEAD SIZE; 48 to 51 the drive (AMOUNT, TONE, MIX, TYPE); 52 to 55 the filter (HIGH PASS, LOW PASS, RESONANCE, SLOPE); 56 to 58 the groove (AMOUNT, TYPE, SHIFT); 59 SCALE, 60 ROOT, 61 SELECTED CH, 62 to 65 LANE 1 to 4 CHANNEL, 66 SCALE MODE, 67 TRANSP; 96 to 99 the M/S (MID, SIDE, WIDTH, MONO) |
+| **4**: the globals | 0 to 15 the grain delay (0 MIX, 1 TIME, 2 FEEDBACK, 3 GRAINS, 4 SIZE, 5 SPRAY, 6 PITCH, 7 REVERSE, 8 SPREAD, 9 TONE, 10 GRAIN, 11 FREEZE, 12 SYNC, 13 MOD, 14 MOD RATE, 15 INTERVALS); 16 to 25 the reverb (TYPE, MIX, DECAY, TONE, PREDELAY, SIZE, MOD, LOWCUT, SHIMMER, SHIFT); 26 to 31 the compressor (COMP, THR, ATTACK, REL, RATIO, MAKEUP); 32 BPM, 33 FINE, 35 TRANSPORT, 36 TAP, 37 PRESETS CHANGE TEMPO, 38 EFFECTS ON LOAD; 40 CLOCK, 41 CLK IN USB, 42 CLK IN TRS, 43 CLK OUT; 44 COLOR; 45 OUTPUT (BINAURAL: 0 SPEAKERS, 127 HEADPHONES), 46 BINAURAL AMOUNT, 47 HEAD SIZE; 48 to 51 the drive (AMOUNT, TONE, MIX, TYPE); 52 to 55 the filter (HIGH PASS, LOW PASS, LP RESO, SLOPE); 56 to 58 the groove (AMOUNT, TYPE, SHIFT); 59 SCALE, 60 ROOT, 61 SELECTED CH, 62 to 65 LANE 1 to 4 CHANNEL, 66 SCALE MODE, 67 TRANSP; 96 to 99 the M/S (MID, SIDE, WIDTH, MONO); 100 the filter's HP RESO |
 | **5**: the LFOs | LFO n (0 to 7) × 16 + 0 SHAPE, 1 RATE, 2 SYNC, 3 MODE, 4 PHASE, 5 WIDTH, 6 JITTER, 7 FADE, 8 RESTART, 9 LEVEL |
 | **6**: envelopes and followers | ENV n (0 or 1) × 16 + 0 TRIGGER, 1 ATTACK, 2 DECAY, 3 RELEASE, 4 SUSTAIN, 5 CURVE, 6 VARY, 7 LOOP; FOLLOW n: 32 + n × 16 + 0 INPUT, 1 ATTACK, 2 RELEASE, 3 GAIN |
 | **7**: the matrix | slot (0 to 15) × 4 + 0 SOURCE, 1 TARGET, 2 DEPTH (64 = 0 %), 3 SPREAD; 64 the MOD CC's number |

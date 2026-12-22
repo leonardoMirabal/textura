@@ -235,18 +235,21 @@ static void scn_name_of(uint32_t idx, char *s)  /* "F003 GARDEN RAIN", "U05 WATE
 
 /* ---- the defaults a load starts from: the grain delay and its SYNC, the reverb, the compressor,
  * the drive, the mix's filter, the GROOVE's AMOUNT TYPE SHIFT (the globals after the filter's), the LFOs, the
- * envelopes, the followers, the matrix, each lane's GROOVE PART and CYCLE, the M/S (in that order; SCN_DEF_N of
- * them: a scene of before the M/S loads at 0 dB, MONO off, so it sounds as it did) */
+ * envelopes, the followers, the matrix, each lane's GROOVE PART and CYCLE, the M/S, the filter's HP RESO (in that
+ * order; SCN_DEF_N of them: a scene of before the M/S loads at 0 dB, MONO off, so it sounds as it did; one of before
+ * HP RESO, whose one RESONANCE was both edges', gets its LP RESO's value: scn_def_in) */
 #define SCN_DEF_GLOB 0u                          /* (the lanes' FILTER once came first: retired) */
-#define SCN_DEF_LFO (SCN_DEF_GLOB + TX_GD_NP + 1u + TX_RV_NP + TX_CP_NP + TX_DR_NP + TX_MF_NP + 3u)
+#define SCN_MF_N TX_MF_HRESO                     /* (the filter's first four, 52 .. 55; HP RESO: SCN_DEF_MFHR) */
+#define SCN_DEF_LFO (SCN_DEF_GLOB + TX_GD_NP + 1u + TX_RV_NP + TX_CP_NP + TX_DR_NP + SCN_MF_N + 3u)
 #define SCN_DEF_ENV (SCN_DEF_LFO + TX_LFO_N * TX_LP_N)
 #define SCN_DEF_FOL (SCN_DEF_ENV + TX_ENV_N * TX_EP_N)
 #define SCN_DEF_MAT (SCN_DEF_FOL + TX_FOL_N * TX_FP_N)
 #define SCN_DEF_GRV (SCN_DEF_MAT + MOD_NS * MQ_N + 1u)   /* each lane's GROOVE PART and CYCLE */
 #define SCN_DEF_MS (SCN_DEF_GRV + 2u * SC_N)   /* the M/S's MID, SIDE, MONO, WIDTH (a scene of before WIDTH was its own
                                                  * has no record of it: 100 %, as it sounded) */
-#define SCN_DEF_N (SCN_DEF_MS + 4u)
-typedef char scn_grv_after_mf[PG_GRV0 == PG_MF0 + TX_MF_NP ? 1 : -1];   /* (scn_def_id counts on it) */
+#define SCN_DEF_MFHR (SCN_DEF_MS + 4u)          /* the filter's HP RESO (appended) */
+#define SCN_DEF_N (SCN_DEF_MFHR + 1u)
+typedef char scn_grv_after_mf[PG_GRV0 == PG_MF0 + SCN_MF_N ? 1 : -1];   /* (scn_def_id counts on it) */
 typedef char scn_pc_fits[SCN_NF <= SCN_PC_U + 128u - SCN_PC_F2 ? 1 : -1];   /* (every factory scene has a program) */
 static uint8_t scn_lfo_def[TX_LFO_N][TX_LP_N];  /* (tx_lfo_init's, per LFO: taken at boot) */
 static uint32_t scn_def_id(uint32_t i)          /* the i-th default's param id */
@@ -266,6 +269,7 @@ static uint32_t scn_def_id(uint32_t i)          /* the i-th default's param id *
     if (i < SCN_DEF_FOL) { i -= SCN_DEF_ENV; return PID(P_ENV, i / TX_EP_N * 16u + i % TX_EP_N); }
     if (i < SCN_DEF_MAT) { i -= SCN_DEF_FOL; return PID(P_ENV, MV_FOL0 + i / TX_FP_N * 16u + i % TX_FP_N); }
     if (i < SCN_DEF_GRV) { i -= SCN_DEF_MAT; return PID(P_MAT, i < MOD_NS * MQ_N ? i : MQ_CC); }
+    if (i == SCN_DEF_MFHR) return PID(P_GLOBAL, PG_MFHR);
     if (i >= SCN_DEF_MS) { static const uint8_t M[4] = {TX_MS_MID, TX_MS_SIDE, TX_MS_MONO, TX_MS_WIDTH}; return PID(P_GLOBAL, PG_MS0 + M[i - SCN_DEF_MS]); }
     i -= SCN_DEF_GRV;
     return PID(P_LS(i / 2u), PL_GPART + (i & 1u));
@@ -282,7 +286,7 @@ static int32_t scn_def_of(uint32_t id)          /* an id's default (-1: none: th
         if (i >= PG_REVERB0 && i < PG_REVERB0 + TX_RV_NP) return tx_fx_reverb_params[i - PG_REVERB0].def;
         if (i >= PG_COMP0 && i < PG_COMP0 + TX_CP_NP) return tx_comp_params[i - PG_COMP0].def;
         if (i >= PG_DRIVE0 && i < PG_DRIVE0 + TX_DR_NP) return tx_fx_drive_params[i - PG_DRIVE0].def;
-        if (i >= PG_MF0 && i < PG_MF0 + TX_MF_NP) return tx_fx_mfilter_params[i - PG_MF0].def;
+        if (PG_IS_MF(i)) return tx_fx_mfilter_params[PG_MFE(i)].def;
         if (PG_IS_MS(i)) return tx_ms_params[i - PG_MS0].def;
         return -1;
     }
@@ -299,13 +303,27 @@ static int32_t scn_def_of(uint32_t id)          /* an id's default (-1: none: th
     }
     return -1;
 }
+static int scn_rec_of(const scn_t *s, uint32_t id);
+/* an id's value in scene s when s has no record of it: its default, but the filter's HP RESO, which takes the scene's
+ * LP RESO (its record, else its default): a scene of before HP RESO had one RESONANCE for both edges, so it loads as
+ * it sounded, and a scene saves HP RESO only when it differs from LP RESO (the factory scenes never do) */
+static int32_t scn_def_in(const scn_t *s, uint32_t id)
+{
+    if (id == PID(P_GLOBAL, PG_MFHR)) {
+        uint32_t lr = PID(P_GLOBAL, PG_MF0 + TX_MF_RESO);
+        int r = scn_rec_of(s, lr);
+        return r >= 0 ? s->r[r].v : scn_def_of(lr);
+    }
+    return scn_def_of(id);
+}
 static void scn_add(scn_t *s, uint32_t id, int32_t v)
 {
     if (s->nrec < SCN_REC_MAX) { s->r[s->nrec].id = (uint16_t)id; s->r[s->nrec].v = (int16_t)v; s->nrec++; }
 }
-static void scn_add_nd(scn_t *s, uint32_t id, int32_t v)   /* a record unless it is the default */
+static void scn_add_nd(scn_t *s, uint32_t id, int32_t v)   /* a record unless it is the default (scn_def_in: HP RESO's
+                                                 * LP RESO's value, which comes before it) */
 {
-    if (scn_def_of(id) != v) scn_add(s, id, v);
+    if (scn_def_in(s, id) != v) scn_add(s, id, v);
 }
 static int scn_rec_of(const scn_t *s, uint32_t id)   /* the scene's record of id (-1: none) */
 {
@@ -561,7 +579,7 @@ static void scn_fx_early(const scn_t *s)
     uint32_t i;
     for (i = 0; i < SCN_DEF_N; i++) {
         uint32_t id = scn_def_id(i);
-        if (P_SCOPE(id) == P_GLOBAL && scn_fx_id(id) && scn_rec_of(s, id) < 0) scn_put(id, scn_def_of(id));
+        if (P_SCOPE(id) == P_GLOBAL && scn_fx_id(id) && scn_rec_of(s, id) < 0) scn_put(id, scn_def_in(s, id));
     }
     for (i = 0; i < s->nrec; i++)
         if (P_SCOPE(s->r[i].id) == P_GLOBAL && scn_fx_id(s->r[i].id) && p_valid(s->r[i].id)) scn_put(s->r[i].id, s->r[i].v);
@@ -573,7 +591,7 @@ static int scn_fx_id(uint32_t id)
     uint32_t s = P_SCOPE(id), i = P_IDX(id);
     if (P_IS_LANE(s)) return i >= PL_ODRIVE0 && i < PL_ODRIVE0 + TX_DR_NP;
     if (s != P_GLOBAL) return 0;
-    return i < PG_COMP0 + TX_CP_NP || (i >= PG_DRIVE0 && i < PG_DRIVE0 + TX_DR_NP) || (i >= PG_MF0 && i < PG_MF0 + TX_MF_NP) ||
+    return i < PG_COMP0 + TX_CP_NP || (i >= PG_DRIVE0 && i < PG_DRIVE0 + TX_DR_NP) || PG_IS_MF(i) ||
            PG_IS_MS(i);
 }
 /* the player changed id (a knob, MIDI, the web): the scene edited ("*"), unless it is a setting (the tempo, the clock,
@@ -621,11 +639,11 @@ static void scn_apply_poll(void)
         uint32_t id = scn_def_id(scn_ap_d++);
         if (scn_fx_id(id)) continue;            /* (the effects: set as the load started, or kept) */
 #if SC_N > 4
-        if (P_SCOPE(id) >= 16u && scn_rec_of(scn_ap, id) < 0 && p_get(id) == scn_def_of(id)) continue;   /* (lanes 5 ..:
+        if (P_SCOPE(id) >= 16u && scn_rec_of(scn_ap, id) < 0 && p_get(id) == scn_def_in(scn_ap, id)) continue;   /* (lanes 5 ..:
                                                  * at their default already, no pass spent: a four-lane scene's load
                                                  * takes as long as on the FM-1) */
 #endif
-        if (scn_rec_of(scn_ap, id) < 0) { scn_put(id, scn_def_of(id)); n++; }
+        if (scn_rec_of(scn_ap, id) < 0) { scn_put(id, scn_def_in(scn_ap, id)); n++; }
     }
     while (scn_ap_d >= SCN_DEF_N && scn_ap_i < scn_ap->nrec && n < SCN_SLICE && ln.qw - ln.qr < LN_QN / 2u) {
         const scn_rec_t *r = &scn_ap->r[scn_ap_i++];

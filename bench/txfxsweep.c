@@ -129,7 +129,8 @@ static void cases(void)
     static const struct { int t; const char *n; } DT[] = {{1, "KHLON"}, {2, "TSH8"}, {3, "OHCD"}, {4, "BHLUE"}};
     static const struct { int t; const char *n; } RT[] = {{1, "ROOM"}, {2, "HALL"}, {3, "INF"}, {7, "PLATE"}};
     char nm[40], s[80], d0[16], rm[16];
-    unsigned i, n, lp = pid('f', "LOW PASS"), rs = pid('f', "RESONANCE"), rt = pid('r', "TYPE");
+    unsigned i, n, hp = pid('f', "HIGH PASS"), lp = pid('f', "LOW PASS"), rs = pid('f', "LP RESO"), hr = pid('f', "HP RESO"),
+             rt = pid('r', "TYPE");
     const tx_param_t *t;
     snprintf(d0, sizeof d0, "d%u=64", pid('d', "AMOUNT"));
     add("drive AMOUNT", 'd', "AMOUNT", "", 0, 0);
@@ -143,11 +144,14 @@ static void cases(void)
     }
     add("filter HIGH PASS", 'f', "HIGH PASS", "", 0, 1);
     add("filter LOW PASS", 'f', "LOW PASS", "", 0, 1);
-    snprintf(s, sizeof s, "f%u=90", rs);
+    snprintf(s, sizeof s, "f%u=90", hr);                  /* (each edge with its own RESONANCE) */
     add("filter HIGH PASS RESO", 'f', "HIGH PASS", s, 0, 1);
+    snprintf(s, sizeof s, "f%u=90", rs);
     add("filter LOW PASS RESO", 'f', "LOW PASS", s, 0, 1);
     snprintf(s, sizeof s, "f%u=64", lp);
-    add("filter RESONANCE", 'f', "RESONANCE", s, 0, 0);
+    add("filter LP RESO", 'f', "LP RESO", s, 0, 0);
+    snprintf(s, sizeof s, "f%u=64", hp);
+    add("filter HP RESO", 'f', "HP RESO", s, 0, 0);
     snprintf(s, sizeof s, "f%u=64,f%u=60", lp, rs);
     add("filter SLOPE", 'f', "SLOPE", s, 1, 0);
     t = table('g', &n);

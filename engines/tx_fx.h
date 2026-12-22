@@ -85,7 +85,9 @@ uint32_t tx_fx_drive_us(const tx_fx_drive_t *d);  /* its FM-1 cost now, us a blo
 
 /* ---- FILTER (the mix's, right after the DRIVE; tx_fx_mfilter.c): a high-pass then a low-pass on the pair, HIGH PASS and
  * LOW PASS the edges of a band; both at their open ends (the defaults) = the mix untouched */
-enum { TX_MF_LOW, TX_MF_HIGH, TX_MF_RESO, TX_MF_SLOPE, TX_MF_NP };   /* (append only) */
+enum { TX_MF_LOW, TX_MF_HIGH, TX_MF_RESO, TX_MF_SLOPE, TX_MF_HRESO, TX_MF_NP };   /* (append only; TX_MF_RESO: the LOW
+                                    * PASS's resonance, TX_MF_HRESO the HIGH PASS's, appended: once one RESONANCE for both,
+                                    * so both at one value is the filter of before, sample for sample) */
 extern const tx_param_t tx_fx_mfilter_params[TX_MF_NP];
 #define TX_FX_US_MF_STAGE 140u     /* an edge's stage on the pair, FM-1 us a block (make tx-budget section 4) */
 #define TX_FX_US_MF_POLE 36u       /* an edge's one-pole stage (SLOPE 18 dB) on the pair (make tx-budget section 4: ~28) */
@@ -93,6 +95,7 @@ enum { TX_MF_S12, TX_MF_S24, TX_MF_S18, TX_MF_SN };   /* SLOPE's values (24 kept
 typedef struct {
     uint8_t p[TX_MF_NP];
     int32_t pos[2];                /* the edges' places, gliding (0 .. 65535: 20 Hz .. 20 kHz): HIGH PASS, LOW PASS */
+    int32_t kq[2];                 /* their first stages' k (Q24, from each one's RESONANCE), gliding */
     int32_t w[2];                  /* each edge's share (Q15: 0 off .. 32768 on; 46 ms fades) */
     int32_t w2;                    /* the 24 dB stages' share */
     int32_t w3;                    /* the 18 dB one-pole stages' share */

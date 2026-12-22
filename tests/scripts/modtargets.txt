@@ -1,5 +1,6 @@
-# every appended TARGET (mod.c MT_CP0 ..): the COMPRESSOR, the GRAIN delay's MOD RATE, the FILTER's RESONANCE, the M/S's
-# WIDTH, OUTPUT's BINAURAL AMOUNT, each LFO's PHASE WIDTH JITTER FADE, each ENV's and FOLLOW's times and levels. MATRIX
+# every appended TARGET (mod.c MT_CP0 ..): the COMPRESSOR, the GRAIN delay's MOD RATE, the FILTER's LP RESO (once its one
+# RESONANCE), the M/S's WIDTH, OUTPUT's BINAURAL AMOUNT, each LFO's PHASE WIDTH JITTER FADE, each ENV's and FOLLOW's
+# times and levels, then (past lanes 5 .. 16's own, skipped on 4 lanes) the FILTER's HP RESO (MT_MFHR). MATRIX
 # slot 1: CONSTANT at +30 % turned through them one by one: each one's value now ("live<id>") is its own ("p<id>", kept)
 # + 30 % of its range, and the chain or the source runs that value ("runok<id>": 1); past the last one on the FM-1 (lanes
 # 5 .. 16's own: not on 4 lanes) the TARGET stays on it. Depth +100 %: the range's end, never past it; the slot freed:
@@ -43,7 +44,7 @@
 2580 expect state live40e 78
 2580 expect state runok40e 1
 2600 turn 3 1
-2620 expect state card1 FLT_RESONANCE
+2620 expect state card1 FLT_LP_RESO
 2680 expect state p436 0
 2680 expect state live436 38
 2680 expect state runok436 1
@@ -309,14 +310,20 @@
 7880 expect state runok633 1
 7900 expect sound
 7920 turn 3 1
-7940 expect state card1 FOL2_GAIN
+7940 expect state card1 FLT_HP_RESO
+7980 expect state p464 0
+7980 expect state live464 38
+7980 expect state runok464 1
+7990 expect state live436 -1
 8020 turn 3 50
-8040 expect state card1 FOL2_GAIN
+8040 expect state card1 FLT_HP_RESO
 8120 turn 4 70
 8140 expect state card2 +100_%
-8200 expect state live633 127
-8200 expect state runok633 1
+8200 expect state live464 127
+8200 expect state runok464 1
 8220 turn 3 -50
+8225 expect state card1 FOL2_GAIN
+8230 turn 3 -50
 8240 expect state card1 BINAURAL_AMT
 8300 expect state live42e 100
 8300 expect state runok42e 1
@@ -344,6 +351,8 @@
 8600 expect state runok40e 1
 8600 expect state live436 -1
 8600 expect state runok436 1
+8600 expect state live464 -1
+8600 expect state runok464 1
 8600 expect state live462 -1
 8600 expect state runok462 1
 8600 expect state live42e -1

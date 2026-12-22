@@ -15,7 +15,7 @@
  *              (left to right, as Frodhes: FX_CHAIN; the front page's knobs too): PERFORM (the front page, to play
  *              the effects live: HIGH PASS, LOW PASS, DELAY MIX, REVERB MIX), COMPRESSOR 1/2 2/2 (the first effect; Frodhes': THR RATIO ATTACK MAKEUP,
  *              then COMP REL; the footer its gain-reduction meter), DRIVE (AMOUNT TONE MIX TYPE), FILTER (right after
- *              the DRIVE: HIGH PASS LOW PASS RESONANCE SLOPE, a band), GRAIN 1/4 .. 4/4 (the grain delay), REVERB 1/3 ..
+ *              the DRIVE: HIGH PASS LOW PASS HP RESO LP RESO, SLOPE on ALGORITHM, a band), GRAIN 1/4 .. 4/4 (the grain delay), REVERB 1/3 ..
  *              3/3 (on what the delay gives: the echoes reverberate), M/S (the last: MID SIDE WIDTH MONO, the 0 dB
  *              marked on MID, SIDE and WIDTH; the footer the L R M S meters and the correlation); MIX on DRIVE, GRAIN, REVERB (and the front
  *              page's DELAY MIX, REVERB MIX) a bar: to 64 in the accent, past it in its complement, a line at 64, the
@@ -124,7 +124,7 @@ static const uint8_t G_FX0[G_N] = {0, 0, 0, 13, 19, 0, 21, 1, 5, 25, 8, 14, 11, 
 #define MAT_ANY(q) PID(P_MAT, 0xF0u | (q))        /* the selected slot's (ui_slot) */
 #define CMP(p) PID(P_GLOBAL, PG_COMP0 + (p))
 #define DRV(p) PID(P_GLOBAL, PG_DRIVE0 + (p))
-#define MFL(p) PID(P_GLOBAL, PG_MF0 + (p))
+#define MFL(p) PID(P_GLOBAL, PG_MF(p))
 #define GDL(p) PID(P_GLOBAL, PG_GD(p))
 #define GRV(i) PID(P_GLOBAL, PG_GRV0 + (i))
 #define MSP(p) PID(P_GLOBAL, PG_MS0 + (p))
@@ -154,7 +154,8 @@ static const uint16_t FX_IDS[27][4] = {
     {PID(P_GLOBAL, PG_COLOR), NOID, NOID, NOID},
     {CMP(TX_CP_THR), CMP(TX_CP_RATIO), CMP(TX_CP_ATK), CMP(TX_CP_MKUP)},   /* COMPRESSOR: Frodhes' four knobs */
     {CMP(TX_CP_ON), CMP(TX_CP_REL), NOID, NOID},
-    {MFL(TX_MF_LOW), MFL(TX_MF_HIGH), MFL(TX_MF_RESO), MFL(TX_MF_SLOPE)},   /* FILTER: the mix's, after the DRIVE */
+    {MFL(TX_MF_LOW), MFL(TX_MF_HIGH), MFL(TX_MF_HRESO), MFL(TX_MF_RESO)},   /* FILTER: the mix's, after the DRIVE: each
+                                                 * edge and its RESONANCE (SLOPE: ALGORITHM, ALG_MFILT) */
     {GRV(1), GRV(0), GRV(2), NOID},   /* GROOVE 1/2: the groove's TYPE (ALGORITHM too), AMOUNT, SHIFT; 2/2 the lanes'
                                                  * roles (draw_groove_row) */
     {PID(P_GLOBAL, PG_SCMODE), PID(P_GLOBAL, PG_SCALE), PID(P_GLOBAL, PG_ROOT), PID(P_GLOBAL, PG_TRANS)},   /* SCALE: the
@@ -194,7 +195,7 @@ static int ui_st_of(uint32_t id)                /* a global's effect */
     uint32_t i = P_IDX(id);
     if (P_SCOPE(id) != P_GLOBAL) return -1;
     return i < PG_REVERB0 ? TX_ST_GRAIN : i < PG_REVERB0 + TX_RV_NP ? TX_ST_REVERB : i >= PG_COMP0 && i < PG_COMP0 + TX_CP_NP
-           ? TX_ST_COMP : i >= PG_DRIVE0 && i < PG_DRIVE0 + TX_DR_NP ? TX_ST_DRIVE : i >= PG_MF0 && i < PG_MF0 + TX_MF_NP
+           ? TX_ST_COMP : i >= PG_DRIVE0 && i < PG_DRIVE0 + TX_DR_NP ? TX_ST_DRIVE : PG_IS_MF(i)
            ? TX_ST_FILTER : PG_IS_MS(i) ? TX_ST_MS : -1;
 }
 static unsigned ui_fx_order(uint8_t *pg, uint8_t *fr)   /* -> the steps' stages (one per group), the front page's */

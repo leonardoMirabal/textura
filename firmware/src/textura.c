@@ -412,7 +412,7 @@ static int host_preset_check(char *msg, unsigned n)   /* 0 if what plays is the 
         if (P_SCOPE(s->r[i].id) == P_GLOBAL && P_IDX(s->r[i].id) == PG_FINE && !tm.scn_tempo) continue;
         if (!scn_ap_fx && scn_fx_id(s->r[i].id)) continue;   /* (the effects kept: as they were) */
         for (j = 0; j < now.nrec && now.r[j].id != s->r[i].id; j++) {}
-        v = j < now.nrec ? now.r[j].v : scn_def_of(s->r[i].id);
+        v = j < now.nrec ? now.r[j].v : scn_def_in(&now, s->r[i].id);
         if (v != s->r[i].v) { snprintf(msg, n, "id 0x%03X: %d, not %d", s->r[i].id, v, s->r[i].v); return 1; }
     }
     for (j = 0; j < now.nrec; j++) {            /* and nothing set that the scene has not (a card, a value off its
@@ -436,7 +436,7 @@ static int host_sound_check(char *msg, unsigned n)   /* 0 if every lane runs the
         if ((ln.fx.drive[0].p[k] != pv_glob[PG_DRIVE0 + k] || ln.fx.drive[1].p[k] != pv_glob[PG_DRIVE0 + k])
             && !mod_holds(PID(P_GLOBAL, PG_DRIVE0 + k))) { snprintf(msg, n, "drive %u: %u %u, not %u", k, ln.fx.drive[0].p[k], ln.fx.drive[1].p[k], pv_glob[PG_DRIVE0 + k]); return 1; }
     for (k = 0; k < TX_MF_NP; k++)                  /* the mix's FILTER */
-        if (ln.fx.mf.p[k] != pv_glob[PG_MF0 + k] && !mod_holds(PID(P_GLOBAL, PG_MF0 + k))) { snprintf(msg, n, "filter %u: %u, not %u", k, ln.fx.mf.p[k], pv_glob[PG_MF0 + k]); return 1; }
+        if (ln.fx.mf.p[k] != pv_glob[PG_MF(k)] && !mod_holds(PID(P_GLOBAL, PG_MF(k)))) { snprintf(msg, n, "filter %u: %u, not %u", k, ln.fx.mf.p[k], pv_glob[PG_MF(k)]); return 1; }
     for (k = 0; k < TX_GD_NP; k++)
         if (ln.fx.gd.p[k] != pv_glob[PG_GD(k)] && !mod_holds(PID(P_GLOBAL, PG_GD(k)))) { snprintf(msg, n, "grain %u: %u, not %u", k, ln.fx.gd.p[k], pv_glob[PG_GD(k)]); return 1; }
     if (ln.fx.gd.sync != tm.gsync_smp) { snprintf(msg, n, "grain sync %u, not %u", ln.fx.gd.sync, tm.gsync_smp); return 1; }
@@ -465,7 +465,7 @@ static int host_runok(uint32_t id)
         else if (i >= PG_REVERB0 && i < PG_REVERB0 + TX_RV_NP) run = ln.fx.rev.p[i - PG_REVERB0];
         else if (i >= PG_COMP0 && i < PG_COMP0 + TX_CP_NP) run = ln.mix.comp.p[i - PG_COMP0];
         else if (i >= PG_DRIVE0 && i < PG_DRIVE0 + TX_DR_NP) run = ln.fx.drive[0].p[i - PG_DRIVE0];
-        else if (i >= PG_MF0 && i < PG_MF0 + TX_MF_NP) run = ln.fx.mf.p[i - PG_MF0];
+        else if (PG_IS_MF(i)) run = ln.fx.mf.p[PG_MFE(i)];
         else if (PG_IS_MS(i)) run = ln.mix.ms.p[i - PG_MS0];
         else if (i == PG_BINAMT) run = ln.mix.amt;
         else return -1;
