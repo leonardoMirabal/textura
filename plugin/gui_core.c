@@ -1250,6 +1250,16 @@ int txg_follow_lit(int follow)           /* (gui_core.h: CLOCK is OWN's segment,
     return follow == TXP_FOLLOW_HOST || follow == TXP_FOLLOW_AUTO ? 2 : follow == TXP_FOLLOW_OWN || follow == TXP_FOLLOW_CLOCK ? 1 : 0;
 }
 #define TP_WAIT(sn) ((sn)->follow != TXP_FOLLOW_OWN && (sn)->tsrc == TXP_TSRC_OWN)
+static void tp_play(txg_t *g, frui_canvas *c, float x, float yc, float s, uint32_t col)   /* PLAY's triangle, s tall */
+{
+    frui_path p;
+    frui_path_init(&p);
+    frui_path_move(&p, x * g->S, (yc - s * 0.5f) * g->S);
+    frui_path_line(&p, (x + s * 0.85f) * g->S, yc * g->S);
+    frui_path_line(&p, x * g->S, (yc + s * 0.5f) * g->S);
+    frui_path_fill(c, &p, col);
+    frui_path_free(&p);
+}
 static void tempo_key(txg_t *g, frui_canvas *c, float x, float y, float h)
 {
     char v[16];
@@ -1258,10 +1268,12 @@ static void tempo_key(txg_t *g, frui_canvas *c, float x, float y, float h)
     float vw, uw, tw, tx, yc = y + h * 0.5f;
     tempo_text(v, sizeof v, on ? g->sn.tempo10 : g->sn.own10);
     vw = TW(g, 13.f, 500.f, 0.f, FRUI_TNUM, v); uw = LBLW(g, 11.f, un);
-    tw = (on || ring ? 13.f : 0.f) + vw + 5.f + uw; tx = x + (TK_W - tw) * 0.5f;
+    int stop = !on && !ring && !g->sn.run;   /* (the own transport stopped: PLAY's triangle in the LED's place) */
+    tw = (on || ring || stop ? 13.f : 0.f) + vw + 5.f + uw; tx = x + (TK_W - tw) * 0.5f;
     RR(g, c, x, y, TK_W, h, 3.f, open || hot ? C_SEG : C_BTN); RRS(g, c, x, y, TK_W, h, 3.f, open ? C_DIM : C_LINE);
     if (on) { CI(g, c, tx + 3.f, yc, 5.f, frui_alpha(C_RED, 0.25f)); CI(g, c, tx + 3.f, yc, 3.f, C_RED); tx += 13.f; }
     else if (ring) { RI(g, c, tx + 3.f, yc, 3.f, 1.f, C_DIM); tx += 13.f; }
+    else if (stop) { tp_play(g, c, tx, yc, 9.f, C_INK); tx += 13.f; }
     tx += TX(g, c, tx, yc + CAP(g, 13.f) * 0.5f, 13.f, 500.f, 0.f, FRUI_TNUM, C_INK, v) + 5.f;
     LBL(g, c, tx, yc + CAP(g, 11.f) * 0.5f, 11.f, on ? C_INK : C_DIM, un);
     if (tw > TK_W - 12.f) g->top_fit = 0;
@@ -2676,7 +2688,7 @@ static void pulse_strip(txg_t *g, frui_canvas *c, int k, float x, float y, float
 #define TP_GH 82.f                       /* (GROOVE's head: its name, TYPE AMOUNT SHIFT, the line) */
 static int tp_own(const wid_t *w)        /* a control of the tempo key's panel */
 {
-    return w->kind == TXG_W_TSTEP || w->kind == TXG_W_TWELL || w->kind == TXG_W_TAP || w->kind == TXG_W_FOLLOW ||
+    return w->kind == TXG_W_TSTEP || w->kind == TXG_W_TWELL || w->kind == TXG_W_TAP || w->kind == TXG_W_FOLLOW || w->kind == TXG_W_TRUN ||
            (w->kind == TXG_W_GROLE && w->id == 1u) ||
            ((w->kind == TXG_W_PARAM || w->kind == TXG_W_STEP) &&
             (w->id == TXP_ID_GLOB(TXP_PG_GTYPE) || w->id == TXP_ID_GLOB(TXP_PG_GAMOUNT) || w->id == TXP_ID_GLOB(TXP_PG_GSHIFT)));
@@ -2730,7 +2742,16 @@ static void draw_tempo(txg_t *g, frui_canvas *c)
         if (!sync) wid_add(g, TXG_W_TWELL, -1, fx, yy, fw, 28.f);
     }
     yy += 36.f;
-    tp_key(g, c, tx, yy, tw, 28.f, "TAP", sync, TXG_W_TAP, -1);
+    {   /* the transport (PLAY red while it runs; RUN / STOP, the FM-1's TRANSPORT words; faint while a source leads: its
+         * transport moves it), TAP beside it */
+        int run = sn->run;
+        float hw = tw * 0.5f - 4.f, lw = LBLW(g, 11.f, run ? "RUN" : "STOP"), bx = tx + (hw - 9.f - 8.f - lw) * 0.5f;
+        RR(g, c, tx, yy, hw, 28.f, 3.f, C_BTN); RRS(g, c, tx, yy, hw, 28.f, 3.f, C_LINE);
+        tp_play(g, c, bx, yy + 14.f, 10.f, run ? C_RED : sync ? C_FAINT : C_INK);
+        LBL(g, c, bx + 17.f, yy + 14.f + CAP(g, 11.f) * 0.5f, 11.f, sync ? C_FAINT : C_INK, run ? "RUN" : "STOP");
+        wid_add(g, TXG_W_TRUN, -1, tx, yy, hw, 28.f);
+        tp_key(g, c, tx + hw + 8.f, yy, tw - hw - 8.f, 28.f, "TAP", sync, TXG_W_TAP, -1);
+    }
     yy += 44.f;
     LBL(g, c, tx, yy + 9.f, 10.5f, C_DIM, "FOLLOW");
     yy += 18.f;
@@ -4508,7 +4529,7 @@ int txg_tick(txg_t *g)
     h = fnv(h, &g->drag, sizeof g->drag); h = fnv(h, &g->rtop, sizeof g->rtop); h = fnv(h, &g->fx_tab, sizeof g->fx_tab);
     h = fnv(h, &g->sn.tempo10, sizeof g->sn.tempo10);
     {
-        int v[5] = { g->sn.own10, g->sn.host10, g->sn.follow, g->sn.tsrc, g->gr_top };
+        int v[6] = { g->sn.own10, g->sn.host10, g->sn.follow, g->sn.tsrc, g->gr_top, g->sn.run };
         h = fnv(h, v, sizeof v);
     }
     for (k = 0; k < (int)TXP_LANES; k++)   /* (a pulse's cursor moved: a repaint with the activity) */
@@ -5230,6 +5251,11 @@ static int input_(txg_t *g, const frg_input *e)
         case TXG_W_TKEY: if (g->ov == OV_SND) sb_close(g, 0); mode_set(g, 0); g->ov = OV_TEMPO; g->pick = -1; g->q[0] = 0; break;
         case TXG_W_TSTEP: tempo_step(g, k * ((e->mods & FRG_SHIFT) ? 1 : 10)); break;
         case TXG_W_TAP: tempo_tap(g); break;
+        case TXG_W_TRUN:                 /* (the own transport; a source that leads moves it: say so) */
+            if (TP_LEAD(&g->sn)) { say(g, g->sn.tsrc == TXP_TSRC_HOST ? "The host leads: its transport starts and stops it." : "A MIDI clock leads: its Start and Stop move it."); break; }
+            txp_ui_run(g->c, !g->sn.run);
+            g->sn.run = (uint8_t)!g->sn.run;
+            break;
         case TXG_W_FOLLOW:
             txp_ui_follow(g->c, k ? TXP_FOLLOW_HOST : TXP_FOLLOW_OWN);
             g->sn.follow = (uint8_t)(k ? TXP_FOLLOW_HOST : TXP_FOLLOW_OWN);

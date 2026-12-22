@@ -580,9 +580,16 @@ def check_restart(exe, bundle, tmp):
         m = re.search(r"lfo (-?\d+)", r.stdout)
         return int(m.group(1)) if m and r.returncode == 0 else None
     a, b, c = lfo1(3000, ["--transport-stop", "1000:2000"]), lfo1(1000, []), lfo1(3000, [])
-    good = None not in (a, b, c) and abs(a - b) < 2000 and abs(b - c) > 8000
+
+    def run(extra):   # (the snapshot's transport: txp_snap_t run)
+        r = plug_render(exe, bundle, os.path.join(tmp, "rs-3000.txt"), os.path.join(tmp, "plug-rs.wav"), 48000, test=False,
+                        extra=extra + ["--tempo"])
+        m = re.search(r" run (\d)", r.stdout)
+        return int(m.group(1)) if m and r.returncode == 0 else None
+    rp, rs = run(["--transport", "120"]), run(["--transport", "120", "--transport-stop", "1000:4000"])
+    good = None not in (a, b, c) and abs(a - b) < 2000 and abs(b - c) > 8000 and (rp, rs) == (1, 0)
     print("%s  host transport play, stop, play: LFO 1 (RESTART ON START) at the end %s; 1 s after a start %s; never "
-          "stopped %s" % ("ok  " if good else "FAIL", a, b, c))
+          "stopped %s; the transport the window reads: host playing %s, stopped %s" % ("ok  " if good else "FAIL", a, b, c, rp, rs))
     return good
 
 

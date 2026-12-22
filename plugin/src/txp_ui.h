@@ -98,4 +98,7 @@ void txp_ui_tempo(txp_core *c, int bpm10);            /* the app's own tempo (BP
 /* the tempo's source (bridge.h TXP_FOLLOW_OWN, _HOST, _CLOCK; saved with the project): the snapshot's follow, and its
  * tsrc the one that leads now, host10 the host's tempo given */
 void txp_ui_follow(txp_core *c, int src);
+/* the transport (bridge.h TXP_EV_RUN): 1 runs it (bar 1 from here), 0 stops it; the snapshot's run says whether it
+ * runs. While the host or a MIDI clock leads (tsrc not OWN) theirs moves it and this does nothing */
+void txp_ui_run(txp_core *c, int on);
 #endif

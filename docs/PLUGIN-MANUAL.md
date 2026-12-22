@@ -175,6 +175,11 @@ Click the tempo key (between UNDO and PLAY ALL) for its panel; click outside it,
 
 - **−** and **+** step the plugin's own tempo by 1 BPM (Shift: 0.1 BPM); the mouse wheel over the tempo does the same.
   **TAP**: click it in time, three or more times, and the tempo follows your clicks.
+- **RUN / STOP**, beside TAP, is the transport, as on the FM-1's TEMPO page: the triangle is red while it runs. Click
+  it to start it (bar 1 from there: the groove's pulse and the LFOs' bars start again, LFOs set to restart on start
+  and envelopes triggered on start fire) or to stop it; the lanes play on either way. While it is stopped the closed
+  tempo key shows the triangle beside the tempo. While your DAW's tempo leads, the DAW's transport moves it: RUN /
+  STOP is dim, its triangle red while the DAW plays, and stopping the DAW stops it.
 - **FOLLOW**: **OWN** or **HOST**. **HOST** (lit at first) plays your DAW's tempo whenever it sends one: the key and
   the panel read **HOST 96.0 BPM** with a red light, and − + TAP are dim. Starting the DAW's transport, or jumping in
   it, puts the plugin's beat where the DAW's is, so the groove and synced LFOs and delays land on its beats. When the

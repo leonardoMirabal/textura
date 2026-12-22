@@ -68,7 +68,12 @@ enum { TXP_EV_MIDI = 1, TXP_EV_PARAM, TXP_EV_RESET, TXP_EV_RELEASE,
        TXP_EV_SDICE,                     /* the SOUND zone's dice (dice.c dice_lane_snd): lane a's cards rolled, its
                                           * engine and the rest kept (v the seed); UNDO takes it back */
        TXP_EV_MUTEALL,                   /* the window's M header: MUTE ALL on / off (scape.c sc_mute_all, as F#5) */
-       TXP_EV_FOLLOW };                  /* the tempo's source: v TXP_FOLLOW_* (slot_bridge.h sb_tempo; saved in the state) */
+       TXP_EV_FOLLOW,                    /* the tempo's source: v TXP_FOLLOW_* (slot_bridge.h sb_tempo; saved in the state) */
+       TXP_EV_RUN };                     /* the transport (the FM-1's TEMPO page TRANSPORT, tempo.c tempo_transport): v 1
+                                          * runs it (bar 1 from here: the groove's pulse, the LFOs' bars; RESTART ON START
+                                          * and the ENVs' START fire), 0 stops it; the lanes play on either way. Ignored
+                                          * while another source leads (txp_snap_t tsrc not OWN: the host's transport or
+                                          * a MIDI clock's Start / Stop move it) */
 enum { TXP_FOLLOW_AUTO, TXP_FOLLOW_OWN, TXP_FOLLOW_HOST, TXP_FOLLOW_CLOCK };   /* AUTO: never chosen (a state of
                                           * before): the host's tempo leads, else a MIDI clock in, else the app's own;
                                           * OWN: the app's own alone; HOST: the host's when it gives one; CLOCK: a MIDI
@@ -225,6 +230,8 @@ typedef struct {
     uint16_t host10;                     /* the host's tempo given now (BPM x 10; 0: none) */
     uint8_t follow;                      /* the tempo's source chosen (TXP_FOLLOW_*) */
     uint8_t tsrc;                        /* the one that leads now (TXP_TSRC_*: OWN when the chosen one gives none) */
+    uint8_t run;                         /* the transport runs now (tempo.c tm_running: the own, or the host's or a MIDI
+                                          * clock's while it leads) */
     txp_ui_snap_t ui;
     /* each host parameter's value as the app shows it now (its page's text: "4.2 kHz", "L12", "1/8", "LFO 2"; a card
      * in its sound's own unit), the table's order; refreshed as the values change (all of them every 32nd time) */

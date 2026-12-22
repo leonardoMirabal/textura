@@ -347,13 +347,13 @@ static int s_fits(const clap_plugin_t *plugin, int what)
     txg_clap_t *c = GUI(plugin);
     return c && c->core ? txg_fits(c->core, what) : -1;
 }
-static bool s_tempo(const clap_plugin_t *plugin, int t[6])
+static bool s_tempo(const clap_plugin_t *plugin, int t[7])
 {
     txg_clap_t *c = GUI(plugin);
     txp_snap_t sn;
     if (!c || txp_ui_snap(c->pc, &sn)) return false;
     t[0] = sn.tempo10; t[1] = sn.own10; t[2] = sn.host10; t[3] = sn.follow; t[4] = sn.tsrc == TXP_TSRC_HOST;
-    t[5] = txg_follow_lit(sn.follow);
+    t[5] = txg_follow_lit(sn.follow); t[6] = sn.run;
     return true;
 }
 static bool s_groove(const clap_plugin_t *plugin, int k, int gv[6])

@@ -770,6 +770,7 @@ void txp_ui_follow(txp_core *c, int src)
     uq_put(c, UQ_EV + TXP_EV_FOLLOW, 0, src);
     ui_dirty(c);
 }
+void txp_ui_run(txp_core *c, int on) { uq_put(c, UQ_EV + TXP_EV_RUN, 0, on != 0); ui_dirty(c); }
 void txp_ui_undo(txp_core *c) { uq_put(c, UQ_EV + TXP_EV_UNDO, 0, 0); ui_dirty(c); }
 int txp_ui_dice(const txp_core *c) { return c->dice; }
 void txp_ui_dice_set(txp_core *c, int what) { if (c->dice != (what & 15)) { c->dice = what & 15; ui_dirty(c); } }

@@ -227,7 +227,7 @@ enum { W_ROW = 1, W_VOL, W_MUTE, W_SOLO, W_DOT, W_LUP = 9, W_SET = 10, W_VMAP = 
        W_SAVEGO, W_NAME, W_TEMPO, W_ROWS, W_PLACE, W_MAPR, W_SELDOT, W_STEP, W_CMETER, W_TIP, W_PREVIEW, W_PVSTEP, W_FXD, W_SWAP, W_LRUN, W_DRUN,
        W_SRC, W_GRIP, W_TAG, W_MBAR, W_MCLEAR, W_MDONE, W_MENU, W_CLRALL, W_CLRYES, W_CLRNO, W_MSG, W_NOMOVE, W_MAMT, W_MSM,
        W_DICE, W_RND, W_RNDTICK, W_RNDGO, W_LVL, W_NAMEDICE, W_HELP, W_RNDMENU, W_TOUR, W_TOURLIT, W_TOURBTN, W_LOGO, W_VMS, W_BINMENU,
-       W_SDICE, W_MUTEALL, W_EDICE, W_TKEY, W_TSTEP, W_TWELL, W_TAP, W_FOLLOW, W_GROLE, W_GPULSE, W_FPEAK };
+       W_SDICE, W_MUTEALL, W_EDICE, W_TKEY, W_TSTEP, W_TWELL, W_TAP, W_FOLLOW, W_GROLE, W_GPULSE, W_FPEAK, W_TRUN };
 enum { W_PREV = 6, W_NEXT = 7, W_LDN = 8, W_CLOSE = 11, W_PICKER = 20, W_LIST = 23, W_KEEP = 24 };
 #define ID_KEYS 0x10001u                 /* (bridge.h TXP_ID_KEYS) */
 static int gui_hit(const clap_plugin_t *p, const txg_gui_shot_t *xs, int kind, int lane)   /* a click on a control */
@@ -1954,7 +1954,7 @@ static const char *const FOL[4] = { "AUTO", "OWN", "HOST", "CLOCK" };   /* (brid
 static int gui_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs, const char *png, int pw, int ph)
 {
     float s = fminf((float)pw / 1200.f, (float)ph / 720.f), W = (float)pw / s, H = (float)ph / s, kr[4], pr[4], r[4];
-    int t[6], gv[6], bad = 0, k, sel = xs->sel(p), lanes = 0, rows = 0, fit;
+    int t[7], gv[6], bad = 0, k, sel = xs->sel(p), lanes = 0, rows = 0, fit;
     xs->tick(p);
     if (!xs->find(p, W_TKEY, -1, kr) || !gui_hit(p, xs, W_TKEY, -1)) return 5;
     xs->tick(p);
@@ -2009,12 +2009,23 @@ static int gui_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs, const cha
  * the app's groove follows */
 static int gui_test_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs)
 {
-    int t0[6], t1[6], t2[6], t3[6], g0[6], g1[6], bad = 0, k, sel = xs->sel(p), d;
+    int t0[7], t1[7], t2[7], t3[7], g0[6], g1[6], bad = 0, k, sel = xs->sel(p), d;
     float r[4];
     if (!gui_hit(p, xs, W_TKEY, -1)) return 5;
     xs->tempo(p, t0);
     if (!gui_hit(p, xs, W_FOLLOW, 0)) return 5;
     xs->tempo(p, t1);
+    {   /* the transport beside TAP (OWN: the own's, as the FM-1's TEMPO page): a click starts or stops it, again back */
+        int ta[7], tb[7];
+        if (!gui_hit(p, xs, W_TRUN, -1)) return 5;
+        gui_wait(); gui_flush(p); xs->tick(p);
+        xs->tempo(p, ta);
+        if (!gui_hit(p, xs, W_TRUN, -1)) return 5;
+        gui_wait(); gui_flush(p); xs->tick(p);
+        xs->tempo(p, tb);
+        printf("gui tempo: the transport %s -> %s -> %s\n", t1[6] ? "RUN" : "STOP", ta[6] ? "RUN" : "STOP", tb[6] ? "RUN" : "STOP");
+        if (ta[6] == t1[6] || tb[6] != t1[6]) { fprintf(stderr, "gui tempo: the transport key did not start and stop it\n"); bad = 1; }
+    }
     if (!gui_hit(p, xs, W_TSTEP, 1)) return 5;
     xs->tempo(p, t2);
     if (!gui_hit(p, xs, W_FOLLOW, 1)) return 5;
@@ -2403,9 +2414,9 @@ states:
     }
     if (tempo_out) {                     /* --tempo: the tempo as the app has it at the end */
         const txg_gui_shot_t *xs = p->get_extension(p, TXG_EXT_GUI_SHOT);
-        int t[6];
+        int t[7];
         if (!xs || !xs->headless(p, 1200, 720) || !xs->tempo(p, t)) { fprintf(stderr, "tempo: not published\n"); return 5; }
-        printf("tempo %d own %d host %d follow %d synced %d lit %d\n", t[0], t[1], t[2], t[3], t[4], t[5]);
+        printf("tempo %d own %d host %d follow %d synced %d lit %d run %d\n", t[0], t[1], t[2], t[3], t[4], t[5], t[6]);
     }
     if (live_out) {                      /* --live: the lanes' values as the modulation has them, as the app has them */
         const txg_gui_shot_t *xs = p->get_extension(p, TXG_EXT_GUI_SHOT);

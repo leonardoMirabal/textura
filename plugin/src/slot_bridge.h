@@ -618,6 +618,7 @@ static void sb_publish(void)
     sbx.pub.host10 = (uint16_t)sb_host10();
     sbx.pub.follow = sbx.follow;
     sbx.pub.tsrc = (uint8_t)(clk_follows() ? TXP_TSRC_CLOCK : sb_host_leads() ? TXP_TSRC_HOST : TXP_TSRC_OWN);
+    sbx.pub.run = (uint8_t)(tm_running() != 0);
     sbx.pub.rev = sbx.rev;
     atomic_store_explicit(&sbx.pub_seq, q + 2u, memory_order_release);
     sbx.pub_rev = sbx.rev;
@@ -1105,6 +1106,10 @@ static void sb_events(int timed)
             sbx.rev++;
         } else if (e->kind == TXP_EV_FOLLOW) {   /* (the tempo's source: sb_tempo takes it from the next pass) */
             if (e->v >= TXP_FOLLOW_OWN && e->v <= TXP_FOLLOW_CLOCK) sbx.follow = (uint8_t)e->v;
+            sbx.rev++;
+        } else if (e->kind == TXP_EV_RUN) {   /* (the transport, as the FM-1's TEMPO page: the own alone; a source
+                                          * that leads moves it, tempo_transport refuses a clock's) */
+            if (!sbx.synced && tempo_transport(e->v != 0)) sbx.hrun = 0;
             sbx.rev++;
         } else if (e->kind == TXP_EV_MUTEALL) {   /* (as F#5: the scene not edited) */
             sc_mute_all(!sc.mute_all);

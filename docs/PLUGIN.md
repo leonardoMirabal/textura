@@ -198,6 +198,11 @@ FM-1, LANE 5 .. 16 CHANNEL new). Lanes on one channel layer: its notes and CCs r
 channel is FX CHANNEL, 5 by default as on the FM-1: lane 5 is on channel 5 too, and both work there, because the
 effects' CCs and the lanes' CCs share no number (MIDI IN: docs/MANUAL.md, section 12).
 
+The transport (the tempo panel's RUN / STOP, `txp_ui_run`, `TXP_EV_RUN`; the snapshot's `run`, tempo.c `tm_running`):
+the app's own as on the FM-1's TEMPO page (`tempo_transport`: bar 1 from its start), only while the own tempo leads.
+While the host's leads, its transport's start (`set_beat`) runs it and its stop (`set_beat(TXP_BEAT_STOP)`) stops it,
+so LFO RESTART ON START and ENV START fire at each start of the DAW.
+
 FOLLOW, the tempo's source (the window's tempo key, `txp_ui_follow`, `TXP_EV_FOLLOW`; `TXP_FOLLOW_*`, kept in the
 state as `"follow"` once chosen), chooses the tempo. AUTO (never chosen: a fresh instance, a state of before; the
 window lights HOST): the host's tempo when it gives one, else a MIDI clock in, else the app's own. HOST: the host's
