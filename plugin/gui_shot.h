@@ -48,8 +48,9 @@ typedef struct {
     bool (*tour_dir)(const clap_plugin_t *plugin, const char *dir);
     int (*fits)(const clap_plugin_t *plugin, int what);
     /* the tempo as the app published it last: t[0] the tempo playing, t[1] the own, t[2] the host's (0 none), t[3]
-     * FOLLOW (bridge.h TXP_FOLLOW_*), t[4] the host's leads (BPM x 10) */
-    bool (*tempo)(const clap_plugin_t *plugin, int t[5]);
+     * FOLLOW (bridge.h TXP_FOLLOW_*), t[4] the host's leads (BPM x 10), t[5] the tempo panel's FOLLOW segments lit for
+     * it (gui_core.h txg_follow_lit: bit 0 OWN, bit 1 HOST) */
+    bool (*tempo)(const clap_plugin_t *plugin, int t[6]);
     /* lane k's GROOVE as the app published it last: g[0] its role (0 .. 12), g[1] the part it plays, g[2] its sound's
      * weight, g[3] the span in beats, g[4] its slots, g[5] its cursor (-1 none) */
     bool (*groove)(const clap_plugin_t *plugin, int k, int g[6]);

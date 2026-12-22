@@ -1931,7 +1931,7 @@ static const char *const FOL[4] = { "AUTO", "OWN", "HOST", "CLOCK" };   /* (brid
 static int gui_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs, const char *png, int pw, int ph)
 {
     float s = fminf((float)pw / 1200.f, (float)ph / 720.f), W = (float)pw / s, H = (float)ph / s, kr[4], pr[4], r[4];
-    int t[5], gv[6], bad = 0, k, sel = xs->sel(p), lanes = 0, rows = 0, fit;
+    int t[6], gv[6], bad = 0, k, sel = xs->sel(p), lanes = 0, rows = 0, fit;
     xs->tick(p);
     if (!xs->find(p, W_TKEY, -1, kr) || !gui_hit(p, xs, W_TKEY, -1)) return 5;
     xs->tick(p);
@@ -1986,7 +1986,7 @@ static int gui_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs, const cha
  * the app's groove follows */
 static int gui_test_tempo(const clap_plugin_t *p, const txg_gui_shot_t *xs)
 {
-    int t0[5], t1[5], t2[5], t3[5], g0[6], g1[6], bad = 0, k, sel = xs->sel(p), d;
+    int t0[6], t1[6], t2[6], t3[6], g0[6], g1[6], bad = 0, k, sel = xs->sel(p), d;
     float r[4];
     if (!gui_hit(p, xs, W_TKEY, -1)) return 5;
     xs->tempo(p, t0);
@@ -2374,9 +2374,9 @@ states:
     }
     if (tempo_out) {                     /* --tempo: the tempo as the app has it at the end */
         const txg_gui_shot_t *xs = p->get_extension(p, TXG_EXT_GUI_SHOT);
-        int t[5];
+        int t[6];
         if (!xs || !xs->headless(p, 1200, 720) || !xs->tempo(p, t)) { fprintf(stderr, "tempo: not published\n"); return 5; }
-        printf("tempo %d own %d host %d follow %d synced %d\n", t[0], t[1], t[2], t[3], t[4]);
+        printf("tempo %d own %d host %d follow %d synced %d lit %d\n", t[0], t[1], t[2], t[3], t[4], t[5]);
     }
     if (live_out) {                      /* --live: the lanes' values as the modulation has them, as the app has them */
         const txg_gui_shot_t *xs = p->get_extension(p, TXG_EXT_GUI_SHOT);

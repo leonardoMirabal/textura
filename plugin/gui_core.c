@@ -1245,6 +1245,10 @@ static void tempo_text(char *t, size_t n, int b10) { snprintf(t, n, "%d.%d", b10
  * none (the own plays) */
 #define TP_LEAD(sn) ((sn)->tsrc != TXP_TSRC_OWN)
 #define TP_FHOST(sn) ((sn)->follow == TXP_FOLLOW_HOST || (sn)->follow == TXP_FOLLOW_AUTO)
+int txg_follow_lit(int follow)           /* (gui_core.h: CLOCK is OWN's segment, its line under it says what plays) */
+{
+    return follow == TXP_FOLLOW_HOST || follow == TXP_FOLLOW_AUTO ? 2 : follow == TXP_FOLLOW_OWN || follow == TXP_FOLLOW_CLOCK ? 1 : 0;
+}
 #define TP_WAIT(sn) ((sn)->follow != TXP_FOLLOW_OWN && (sn)->tsrc == TXP_TSRC_OWN)
 static void tempo_key(txg_t *g, frui_canvas *c, float x, float y, float h)
 {
@@ -2732,7 +2736,7 @@ static void draw_tempo(txg_t *g, frui_canvas *c)
     yy += 18.f;
     for (int i = 0; i < 2; i++) {        /* (SETTINGS' segments) */
         float sw = tw * 0.5f, sx = tx + (float)i * sw;
-        int on = i ? TP_FHOST(sn) : sn->follow == TXP_FOLLOW_OWN;
+        int on = txg_follow_lit(sn->follow) >> i & 1;
         RR(g, c, sx, yy, sw - 4.f, 24.f, 3.f, on ? C_SEG : C_BTN);
         LBL(g, c, sx + (sw - 4.f - LBLW(g, 11.f, SRC[i])) * 0.5f, yy + 12.f + CAP(g, 11.f) * 0.5f, 11.f, on ? C_INK : C_DIM, SRC[i]);
         if (on) R(g, c, sx + 6.f, yy + 22.f, sw - 16.f, 2.f, C_RED);

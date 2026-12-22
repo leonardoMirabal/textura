@@ -124,4 +124,8 @@ int txg_first_run(const char *dir, int test);
  * at its smallest size, beside the tabs), 5 the SOUND and EFFECTS zones' (the selected lane's drawer, the strip:
  * their tags, the band, names clear of values, the heads) */
 int txg_fits(const txg_t *g, int what);
+/* the tempo panel's FOLLOW segments lit for the tempo's source chosen (bridge.h TXP_FOLLOW_*): bit 0 OWN, bit 1 HOST.
+ * AUTO lights HOST; CLOCK (a MIDI clock in, from a state: the window offers only OWN and HOST) lights OWN, the line under
+ * them saying what plays (the clock's tempo, or the own while none comes) */
+int txg_follow_lit(int follow);
 #endif
