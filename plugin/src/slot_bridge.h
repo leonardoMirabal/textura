@@ -122,6 +122,7 @@ static struct {
     /* sb_tempo: the host's tempo plays now; the app's own tempo (the one OWN plays, kept while the host's plays: a load
      * or the window sets it then too) and the host's as set last */
     uint8_t synced;
+    uint8_t hrun;                        /* the host's transport started the app's (tm.run): its stop ends it */
     uint16_t own10, hset;
     txp_stats_t st;
     txp_param_t tab[TXP_NPARAM_MAX];
@@ -1197,12 +1198,15 @@ static void sb_tempo(void)
         if (!sbx.synced) { sbx.synced = 1; sbx.rev++; }
     }
     b = atomic_exchange_explicit(&sbx.beat_q8, SB_NOBEAT, memory_order_relaxed);
-    if (b != SB_NOBEAT && sbx.synced) {   /* (the host's beat: bar 1 where its song started; the groove snaps there) */
+    if (b == TXP_BEAT_STOP) {            /* (the host stopped: the app's transport too, as a MIDI clock's Stop does, so
+                                          * its next start fires the LFOs' RESTART ON START and the ENVs' start again) */
+        if (sbx.hrun) { tm.run = 0; sbx.hrun = 0; }
+    } else if (b != SB_NOBEAT && sbx.synced) {   /* (the host's beat: bar 1 where its song started; the groove snaps there) */
         uint32_t bm = beat_ms ? beat_ms : 500u;
         beat_k0 = (b >> 8) % 0x01000000u * 24u;
         beat_t0 = fm1_ms - (b & 255u) * bm / 256u;
         gr_rephase = 1;
-        tm.run = 1;
+        tm.run = 1; sbx.hrun = 1;
     }
 }
 /* the SOLO: while lanes are soloed, every other lane is shut at the mix (lanes.c ln_gate, as a mute), the soloed ones

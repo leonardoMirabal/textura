@@ -82,6 +82,7 @@ enum { TXP_TSRC_OWN, TXP_TSRC_HOST, TXP_TSRC_CLOCK };   /* the source that leads
 #define TXP_PV_KEEP 0x10000
 #define TXP_PV_VALS 0x20000
 #define TXP_LOAD_LS 0x100
+#define TXP_BEAT_STOP 0xFFFFFFFEu       /* set_beat: the host's transport went from playing to stopped */
 #define TXP_LANES 16u                    /* the lanes a slot has (TX_MIX_SLOTS: plugin/cmake/slots.cmake) */
 #define TXP_ACT_N 2048u                  /* the activity ring: app blocks (11.9 s), a power of two */
 
@@ -253,7 +254,8 @@ typedef struct {
     int (*state_set)(const char *json);  /* into the mailbox (the next step or drain applies it); -1 unreadable */
     void (*set_tempo)(uint32_t bpm10);   /* the host's tempo (0: none) */
     void (*set_beat)(uint32_t beat_q8);  /* the host's song position at its transport's start or a jump (beats x 256):
-                                          * the app's beat set there (while it follows the host) */
+                                          * the app's beat set there (while it follows the host); TXP_BEAT_STOP: its
+                                          * transport stopped */
     void (*stats)(txp_stats_t *out);
     uint32_t (*params)(txp_param_t *tab, uint32_t max);   /* the host parameters (constant tables only) */
     int (*text)(uint32_t id, int32_t v, char *buf, uint32_t n);   /* v's text (constant tables only); -1: a number */

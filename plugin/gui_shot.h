@@ -57,5 +57,7 @@ typedef struct {
     /* lane k's values as the modulation has them now, as the app published them last (bridge.h txp_ui_lane_t): v[0] what
      * it moves (TXP_MOD_*), v[1] LEVEL, v[2] HOW MANY, v[3] HOW ACTIVE, v[4] PAN (false: the lane is empty) */
     bool (*live)(const clap_plugin_t *plugin, int k, int v[5]);
+    /* the LFOs' values now as the app published them last (Q15, bipolar) */
+    bool (*lfo)(const clap_plugin_t *plugin, int v[8]);
 } txg_gui_shot_t;
 #endif

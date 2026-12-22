@@ -536,6 +536,26 @@ def check_tempo(exe, bundle, tmp):
     return good
 
 
+def check_restart(exe, bundle, tmp):
+    """the host's transport stopped then playing again starts the app's again: LFO 1 (sine, free, about 0.7 Hz) with
+    RESTART ON START, the host playing from 0, stopped from 1 s to 2 s, playing again to 3 s: LFO 1 at the end is where
+    it is 1 s after a start (a run that plays 1 s from 0), not 3 s (a run that never stops; the restart at 2 s missed)"""
+    def lfo1(end, extra):
+        sp = os.path.join(tmp, "rs-%d.txt" % end)
+        with open(sp, "w") as f:
+            f.write("%d end\n" % end)
+        r = plug_render(exe, bundle, sp, os.path.join(tmp, "plug-rs.wav"), 48000, test=False,
+                        extra=["--param", "0x500=0", "--param", "0x501=87", "--param", "0x502=0", "--param", "0x508=1",
+                               "--transport", "120", "--lfo"] + extra)
+        m = re.search(r"lfo (-?\d+)", r.stdout)
+        return int(m.group(1)) if m and r.returncode == 0 else None
+    a, b, c = lfo1(3000, ["--transport-stop", "1000:2000"]), lfo1(1000, []), lfo1(3000, [])
+    good = None not in (a, b, c) and abs(a - b) < 2000 and abs(b - c) > 8000
+    print("%s  host transport play, stop, play: LFO 1 (RESTART ON START) at the end %s; 1 s after a start %s; never "
+          "stopped %s" % ("ok  " if good else "FAIL", a, b, c))
+    return good
+
+
 def check_live(exe, bundle, tmp):
     """the lanes' LEVEL, HOW MANY and HOW ACTIVE as the modulation has them now, published per lane (bridge.h
     txp_ui_lane_t llevel, lcnt, lact): LFO 1 (sine, fast) on ALL LANES' three at -50 %, the four lanes started over MIDI;
@@ -854,6 +874,7 @@ def main():
         ok = check_muteall(exe, bundle, tmp) and ok
         ok = check_tempo(exe, bundle, tmp) and ok
         ok = check_live(exe, bundle, tmp) and ok
+        ok = check_restart(exe, bundle, tmp) and ok
     if "gui" in only:
         ok = check_gui(args, exe, bundle, tmp) and ok
     if "cpu" in only:

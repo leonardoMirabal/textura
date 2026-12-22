@@ -5,7 +5,7 @@
  *
  *   txp_clap_render PLUGIN.clap SCRIPT OUT.wav [--rate HZ] [--block N] [--keep-latency] [--state-check] [--cpu-from MS]
  *                   [--fuzz SEED] [--inactive] [--state-in FILE] [--state-out FILE] [--shot OUT.png] [--shot-w PX]
- *                   [--gui-test] [--transport BPM] [--tempo] [--live]
+ *                   [--gui-test] [--transport BPM] [--transport-stop A:B] [--tempo] [--live] [--lfo]
  *
  * --rate     the host's rate (44100 by default); --block  frames a process call (512)
  * --fuzz SEED  before the activation, every automatable parameter at a random value (one flush)
@@ -20,9 +20,11 @@
  * --gui-test  with --shot, after it: clicks and drags in the window (M, S, VOL, a map dot, LANES +, a row), checked
  *            against the parameters, the host's events, the masks and the saved state (exit 5 when one fails)
  * --transport BPM  a host transport in every process call: playing from frame 0 at BPM, 4/4, its beats and seconds
+ * --transport-stop A:B  with --transport: stopped from A to B ms (its song position held), then playing on from there
  * --tempo    after the render: the tempo as the app published it (playing, own, the host's, FOLLOW, synced; BPM x 10)
  * --live     after the render: each used lane's values as the modulation has them now, as the app published them
  *            (what it moves, LEVEL, HOW MANY, HOW ACTIVE, PAN)
+ * --lfo      after the render: LFO 1 .. 8's values as the app published them (Q15)
  * --state-check  after the render: save the state, load it into a second instance, check every parameter reads
  *            back the same (exit 3 when not) and that it saves the same text again (exit 4 when not: both kept as
  *            OUT.wav.state1, .state2)
@@ -2164,8 +2166,9 @@ int main(int argc, char **argv)
     double rate = 44100.0;
     uint32_t block = 512, keep = 0, state_check = 0, i, lat, total, nproc = 0, ei = 0, cpu_from = 0, fuzz = 0, inactive = 0;
     const char *state_in = 0, *state_out = 0, *shot = 0;
-    int shot_w = 1200, shot_h = 0, gui_test = 0, list = 0, tempo_out = 0, live_out = 0;
+    int shot_w = 1200, shot_h = 0, gui_test = 0, list = 0, tempo_out = 0, live_out = 0, lfo_out = 0;
     double tp_bpm = 0.0;                 /* (--transport: the host's tempo, playing from frame 0) */
+    double tp_a = -1.0, tp_b = -1.0;     /* (--transport-stop: stopped from A to B ms) */
     uint32_t set_id[16], np_set = 0, get_id[16], n_get = 0;
     double set_v[16];
     char bin[1024];
@@ -2199,6 +2202,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--transport") && i + 1 < (uint32_t)argc) tp_bpm = atof(argv[++i]);
         else if (!strcmp(argv[i], "--tempo")) tempo_out = 1;
         else if (!strcmp(argv[i], "--live")) live_out = 1;
+        else if (!strcmp(argv[i], "--lfo")) lfo_out = 1;
+        else if (!strcmp(argv[i], "--transport-stop") && i + 1 < (uint32_t)argc) { if (sscanf(argv[++i], "%lf:%lf", &tp_a, &tp_b) != 2 || tp_b <= tp_a) tp_a = tp_b = -1.0; }
         else if (!strcmp(argv[i], "--get") && i + 1 < (uint32_t)argc && n_get < 16u) get_id[n_get++] = (uint32_t)strtoul(argv[++i], 0, 0);
         else if (!strcmp(argv[i], "--param") && i + 1 < (uint32_t)argc && np_set < 16u) {
             char *eq = strchr(argv[++i], '=');
@@ -2217,7 +2222,7 @@ int main(int argc, char **argv)
 #else
     snprintf(bin, sizeof bin, "%s", plug);
 #endif
-    if (shot || tempo_out || live_out) { /* (the plugin offers its test extension only so; set before
+    if (shot || tempo_out || live_out || lfo_out) { /* (the plugin offers its test extension only so; set before
                                           * the load: a Windows DLL's static CRT copies the environment then) */
 #ifdef _WIN32
         _putenv_s("TEXTURA_PLUGIN_GUI_SHOT", "1");
@@ -2326,13 +2331,16 @@ int main(int argc, char **argv)
         pr.in_events = &in; pr.out_events = &on;
         if (tp_bpm > 0.0) {              /* a host's transport: playing, tempo, the beat at this block's first frame */
             static clap_event_transport_t tr;
+            double ms = (double)at * 1000.0 / rate, pos = (double)at;
+            int stop = tp_a >= 0.0 && ms >= tp_a && ms < tp_b;
+            if (tp_a >= 0.0 && ms >= tp_a) pos = stop ? tp_a * rate / 1000.0 : (double)at - (tp_b - tp_a) * rate / 1000.0;
             memset(&tr, 0, sizeof tr);
             tr.header.size = sizeof tr; tr.header.space_id = CLAP_CORE_EVENT_SPACE_ID; tr.header.type = CLAP_EVENT_TRANSPORT;
             tr.flags = CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE | CLAP_TRANSPORT_HAS_SECONDS_TIMELINE |
-                       CLAP_TRANSPORT_HAS_TIME_SIGNATURE | CLAP_TRANSPORT_IS_PLAYING;
+                       CLAP_TRANSPORT_HAS_TIME_SIGNATURE | (stop ? 0u : CLAP_TRANSPORT_IS_PLAYING);
             tr.tempo = tp_bpm;
-            tr.song_pos_beats = (clap_beattime)llround((double)at / rate * tp_bpm / 60.0 * (double)CLAP_BEATTIME_FACTOR);
-            tr.song_pos_seconds = (clap_sectime)llround((double)at / rate * (double)CLAP_SECTIME_FACTOR);
+            tr.song_pos_beats = (clap_beattime)llround(pos / rate * tp_bpm / 60.0 * (double)CLAP_BEATTIME_FACTOR);
+            tr.song_pos_seconds = (clap_sectime)llround(pos / rate * (double)CLAP_SECTIME_FACTOR);
             tr.tsig_num = 4; tr.tsig_denom = 4;
             pr.transport = &tr;
         }
@@ -2384,6 +2392,12 @@ states:
         if (!xs || !xs->headless(p, 1200, 720)) { fprintf(stderr, "live: not published\n"); return 5; }
         for (k = 0; k < 16; k++)
             if (xs->live(p, k, v)) printf("live %d mod %d level %d many %d active %d pan %d\n", k, v[0], v[1], v[2], v[3], v[4]);
+    }
+    if (lfo_out) {                       /* --lfo: the LFOs' values as the app has them */
+        const txg_gui_shot_t *xs = p->get_extension(p, TXG_EXT_GUI_SHOT);
+        int v[8];
+        if (!xs || !xs->headless(p, 1200, 720) || !xs->lfo(p, v)) { fprintf(stderr, "lfo: not published\n"); return 5; }
+        printf("lfo %d %d %d %d %d %d %d %d\n", v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
     }
     for (i = 0; i < n_get; i++) printf("param %#x = %g\n", get_id[i], gui_value(p, get_id[i]));   /* --get ID: a value at the end */
     if (state_out) {
