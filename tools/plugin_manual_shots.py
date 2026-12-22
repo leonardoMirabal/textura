@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The plugin manual's window pictures (docs/plugin/img/*.png) from the gate's headless window shots.
 
-The gate paints the window and its views from plugin/tests/scripts/gui4.txt and gui16.txt (txp_clap_render --shot);
+The gate paints the window and its views from plugin/tests/scripts/gui4.txt and gui16.txt (txp_clap_render --shot;
+host96: gui4 with a host transport at 96 BPM and the FILTER's two peaks);
 this keeps the ones the manual shows, as 256-colour PNGs (the window is dark and nearly monochrome: no visible loss,
 about a tenth of the size); a crop where the manual shows one part (fractions of the window: left, top, right, bottom).
 Needs Pillow.
@@ -29,7 +30,8 @@ PICK = {   # the gate's picture -> the manual's
     "gui4-env": "env-follow",
     "gui4-matrix": "matrix",
     "gui4-comp": "compressor",
-    "gui4-filter": "filter",
+    "host96-filter": "filter",   # (a host at 96 BPM, FILTER 40 / 90 with both resonances: its two peaks)
+    "host96-tempo": "tempo",   # (the tempo key's panel, following the host)
     "gui4-reverb": "reverb",
     "gui4-ms": "mid-side",
     "gui4-preview": "engine-preview",
@@ -45,7 +47,7 @@ PICK = {   # the gate's picture -> the manual's
     "gui4-menu": "movement-menu",
     "960x600": "window-960x600",
     "gui4-tour-2": "tour",
-    "gui4-output": ("output", (0.55, 0.79, 1.0, 1.0)),   # (the strip's right end: its band with OUTPUT, M/S, MOVEMENT)
+    "gui4-output": ("output", (0.55, 0.79, 1.0, 1.0)),   # (the strip's right end: its band with OUTPUT, M/S, LFO)
     "gui4-binaural": ("binaural", (0.55, 0.42, 1.0, 1.0)),   # (OUTPUT's arrow: BINAURAL's panel over the strip's right end)
 }
 

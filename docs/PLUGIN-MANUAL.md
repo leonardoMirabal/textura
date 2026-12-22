@@ -18,9 +18,10 @@ FM-1: for them it links to the [FM-1 user manual](MANUAL.md).
 1. [What it is](#1-what-it-is)
 2. [Install](#2-install): [macOS](#macos), [Windows](#windows), [Linux](#linux)
 3. [Your first sound](#3-your-first-sound)
-4. [The window](#4-the-window): [top bar](#the-top-bar), [HELP and the tour](#help-and-the-tour), [MAP](#map),
+4. [The window](#4-the-window): [top bar](#the-top-bar), [tempo and groove](#tempo-and-groove),
+   [HELP and the tour](#help-and-the-tour), [MAP](#map),
    [SPACE](#space), [the M/S view](#the-ms-view), [the lanes](#the-lanes), [the drawer](#the-drawer), [the strip](#the-strip), [M/S](#ms),
-   [the movement](#the-movement), [SAVE](#save),
+   [LFO](#lfo), [SAVE](#save),
    [RANDOM: the dice](#random-the-dice), [the engine browser](#the-engine-browser),
    [the presets browser](#the-presets-browser), [SETTINGS](#settings),
    [keys: FM-1 KEYS or PLAY](#keys-fm-1-keys-or-play), [colours](#colours), [LFOs](#lfos),
@@ -128,19 +129,19 @@ option), and what a source (an LFO, an envelope, a follower) moves. Each engine 
 
 From top to bottom:
 
-- **The top bar**: HELP, the preset, SAVE, UNDO, PLAY ALL, LANES, the output level, the dice (RANDOM),
+- **The top bar**: HELP, the preset, SAVE, UNDO, the tempo, PLAY ALL, LANES, the output level, the dice (RANDOM),
   SETTINGS.
 - **The place** (left) and **the lanes** (right): where each engine stands, and one row for each lane.
 - **The drawer**, the **SOUND** zone: the selected lane's engine, all its cards (DIST among them), and its PAN, LEVEL
   and groove, on a lifted ground with a red rail at its left.
 - **The strip**, the **EFFECTS** zone: the whole mix, after all lanes: the effects in signal order (COMP, DRIVE, FILTER,
-  DELAY, REVERB, M/S) and the movement (the LFOs), sunk under a dark gap and its title bar. Every section opens to all
+  DELAY, REVERB, M/S) and LFO (the sources and their links), sunk under a dark gap and its title bar. Every section opens to all
   its parameters.
 
 Every value in the window works the same way. An amount is a **fader**: its name and value over a track, the part up
 to the value filled, a handle at the value (a bipolar one, as PAN or a route's DEPTH, fills from its middle). While an
 source moves it, its name turns red, a faint red band on the track shows how far its sources reach, a red tick shows
-where they have it now, and small red tags under it name each source ([the movement](#the-movement)). A
+where they have it now, and small red tags under it name each source ([LFO](#lfo)). A
 choice (a type, a shape, a sync, ON / OFF) shows its value between **<** and **>**: click an arrow for the previous or
 the next. Any value: **drag** it (up or right raises it; hold Shift for fine steps), turn the **mouse wheel** over it,
 or **double-click** it for its default (a card: the engine's own value). A choice also steps on a **click** (Alt-click
@@ -151,21 +152,53 @@ steps back). Each drag is one undo step in your DAW, and is recorded when your D
 | Part | What it does |
 | --- | --- |
 | **TEXTURA** | The name. |
-| **HELP** | Starts the tour again; its last step opens the manual in your browser ([HELP and the tour](#help-and-the-tour)). |
+| **?** (HELP) | Starts the tour again; its last step opens the manual in your browser ([HELP and the tour](#help-and-the-tour)). |
 | **<** and **>** | The previous / next factory preset, F001 to F110 (after F110 comes F001). |
-| **The scene** | The preset's code and name (`F009 RAIN & FIRE`), a user preset (`U01 ...`) or the landscape (`L01 WATER`). A `*` after the name: you changed something since it loaded. Click it for the [presets browser](#the-presets-browser). |
+| **The scene** | The preset's code and name (`F009 RAIN & FIRE`), a user preset (`U01 ...`) or the landscape (`L01 WATER`); a long name a size smaller, never cut. A `*` after the name: you changed something since it loaded. Click it for the [presets browser](#the-presets-browser). |
 | **SAVE** | Saves what plays as a user preset, U01 to U16 ([SAVE](#save)). |
 | **UNDO** | Undoes the last preset load, engine kept or roll of the dice; click again to redo it. As the FM-1's UNDO. Dim when there is nothing to undo. |
+| **The tempo** | The tempo playing (`120.0 BPM`). Following your DAW: a red light and **HOST** (`96.0 HOST`). Set to follow the DAW but it sends no tempo: a hollow light, and the plugin's own tempo plays. Click it for the [tempo and groove](#tempo-and-groove) panel. |
 | **PLAY ALL / STOP ALL** | STOP ALL stops every lane and remembers each one's HOW MANY and HOW ACTIVE; PLAY ALL brings each lane back with its own (see [a stopped lane](#the-lanes)). The selected lane stays selected. As the FM-1's REC. It turns white when every lane is stopped (a landscape's start). Space bar does the same. |
 | **LANES − / +** | How many lanes are in use, 1 to 16 ([lanes](#7-lanes)). |
 | **LEVEL** | The output's peak now, in dB. Red near 0 dB. |
-| **The dice** | One click rolls ([RANDOM](#random-the-dice)): new engines, sounds, effects and movement, as ticked. Its arrow **▾** opens the ticks: what a roll changes. |
+| **The dice** | One click rolls ([RANDOM](#random-the-dice)): new engines, sounds, effects and LFO links, as ticked. Its arrow **▾** opens the ticks: what a roll changes. |
 | **SETTINGS** | Opens [SETTINGS](#settings). Click again to close. |
+
+### Tempo and groove
+
+![The tempo key's panel: TEMPO following the DAW at 96 BPM, GROOVE with each lane's role and pulse](plugin/img/tempo.png)
+
+Click the tempo key (between UNDO and PLAY ALL) for its panel; click outside it, or press Esc, to close it.
+
+**TEMPO**, at the left:
+
+- **−** and **+** step the plugin's own tempo by 1 BPM (Shift: 0.1 BPM); the mouse wheel over the tempo does the same.
+  **TAP**: click it in time, three or more times, and the tempo follows your clicks.
+- **FOLLOW**: **OWN** or **HOST**. **HOST** (the default) plays your DAW's tempo whenever it sends one: the key and
+  the panel read **HOST 96.0 BPM** with a red light, and − + TAP are dim. Starting the DAW's transport, or jumping in
+  it, puts the plugin's beat where the DAW's is, so the groove and synced LFOs and delays land on its beats. When the
+  DAW sends no tempo, the panel says **NO HOST TEMPO: OWN PLAYS**, the light is hollow and the plugin's own tempo
+  plays. **OWN** always plays the plugin's own tempo, whatever the DAW does.
+- The own tempo is kept while the DAW's leads: choose OWN again and it comes back. The project keeps FOLLOW and the
+  own tempo, not the DAW's.
+
+**GROOVE**, at the right: the groove places the events of the lanes whose sounds can follow a pulse on its beats, as
+on the FM-1 ([the groove](MANUAL.md#the-groove)).
+
+- **TYPE** (the groove's pattern), **AMOUNT** (how strongly the events keep to it) and **SHIFT** (the pattern moved
+  in time).
+- **Each lane in use** has a row: its number and engine, its **role**, and its **pulse**: the beats as ticks, the
+  places the lane plays as marks (larger on the strong ones) and a red line where the beat is now. The role steps
+  with a click on its arrows (a click on its middle: the next): **FREE** (no groove), **AUTO** (the sound's own
+  part, shown after it: `AUTO: PULSE`), **PULSE**, **OFFBEAT**, **FILL**, then **2 PER 4 BEATS** ... **9 PER 4
+  BEATS** (a cycle of its own; the span in beats as the groove's TYPE has it). A sound that does not follow a pulse says **FLOWS FREE**: its name is dim and its role
+  waits until it gets a sound that does. More lanes than fit: the wheel scrolls them (**LANES 1-10 OF 16**).
+- The selected lane's role and pulse are in the [drawer](#the-drawer) too.
 
 ### HELP and the tour
 
 The first time you open the window, **the tour** starts: eight steps, about a minute. Each step lights one part of
-the window (the preset, the lanes, the place, the selected lane's controls, the effects, the movement, the dice, HELP)
+the window (the preset, the lanes, the place, the selected lane's controls, the effects, LFO, the dice, HELP)
 and dims the rest, with a card saying what that part does. **NEXT** (or Right / Return) goes on, **BACK** (or Left)
 goes back, **SKIP** (or Esc) ends it; the last step's button reads **DONE**. After SKIP or DONE it does not start by
 itself again. Textura keeps that in its own settings folder, not in your projects: `~/Library/Application
@@ -240,7 +273,7 @@ scroll: turn the mouse wheel over them. A row shows, left to right:
 | **(STOP / PLAY)** | A square button before HOW MANY, with no header. A playing lane shows a stop square: click it to stop that lane (HOW MANY and HOW ACTIVE go to OFF, as STOP ALL does, and the lane remembers them). A stopped lane shows a red play triangle: click it to play the lane again with the values it remembered, or, if it has none, as PLAY ALL starts a lane (HOW MANY 2, 1 or 1 for lanes 1 to 3, 1 for the others, at the rarest HOW ACTIVE). It selects the lane, as M and S do. On an empty lane it is dim and does nothing. STOP ALL and PLAY ALL work with it: PLAY ALL brings a lane you stopped back as it was. |
 | **HOW MANY** | How many event makers the cloud has: six blocks for **1 2 4 10 19 32**; none lit is **OFF**. Click a block for that many (the top lit block again: one less, so the first block again is OFF). Drag along the blocks, or turn the wheel. |
 | **HOW ACTIVE** | How busy each event maker is: nine blocks, rare to busy. Click, drag and wheel as HOW MANY. |
-| **PAN** | The lane's pan (`L24`, `C`, `R16`). Drag it, wheel, double-click for the centre. Red with a `~` while a source moves it; its tags under it ([the movement](#the-movement)). |
+| **PAN** | The lane's pan (`L24`, `C`, `R16`). Drag it, wheel, double-click for the centre. Red with a `~` while a source moves it; its tags under it ([LFO](#lfo)). |
 | **CH** | The MIDI channel the lane listens on, OFF or 1 to 16. A click steps it ([MIDI](#6-midi)). |
 | **VOL** | The lane's **LEVEL**, 0 to 127. Drag it, turn the wheel over it, or double-click for 100. |
 | **M** | Mute. The lane goes silent but keeps playing, so it comes back at once. A preset keeps it, as on the FM-1. |
@@ -287,8 +320,9 @@ with a light top edge, a red rail along its left edge (red: the selected lane), 
   its value in its own unit, and what it does (the FM-1 manual's line for it, wrapped to the card; one too long for
   it shows whole when the mouse rests on the card; two lines, light enough to read at a glance). A card a source moves has a red name, its reach and live tick, and a tag for each source. The
   engine's **DIST** card is here too (the MAP's near and far).
-- **At the right**: the lane's **PAN**, **LEVEL**, and its groove **PART** (named **GROOVE** there) and **CYCLE**
-  ([the groove](MANUAL.md#the-groove)).
+- **At the right**: the lane's **PAN**, **LEVEL**, and its **GROOVE** role (FREE, AUTO, PULSE, OFFBEAT, FILL, 2 to 9
+  PER n BEATS: the FM-1's PART and CYCLE in one list) with its pulse under it, as in the
+  [tempo and groove](#tempo-and-groove) panel.
 
 ### The strip
 
@@ -296,7 +330,7 @@ The strip at the bottom is the **EFFECTS** zone: the whole mix, after all lanes.
 gap, then a title bar that says what it is, **EFFECTS · THE WHOLE MIX, AFTER ALL LANES, LEFT TO RIGHT** (set as the
 drawer's SOUND tag), then its sections on a near-black ground. It shows the
 mix's effects in the order the sound goes through them, a small **›** between each and the next (COMP › DRIVE › FILTER ›
-DELAY › REVERB › M/S), then the movement, on a tinted ground: it moves values and takes no sound. Each section has a
+DELAY › REVERB › M/S), then LFO, on a tinted ground: it moves values and takes no sound. Each section has a
 dot (lit while it acts), a small picture and its two main values. At the band's right end, where the mix leaves, is
 OUTPUT ([BINAURAL](#binaural)).
 
@@ -304,11 +338,11 @@ OUTPUT ([BINAURAL](#binaural)).
 | --- | --- | --- | --- |
 | **COMP** | Its meters, live: **IN** (its input level), **OUT** (its output), **GR** (the gain reduction, from the right, 24 dB the width), in dBFS with THR marked | ON / OFF, THR, RATIO | Big meters and its transfer curve, a dot where the input is on it now. LEVEL: THR, MAKEUP · TIME: ATTACK, REL · SHAPE: RATIO, ON |
 | **DRIVE** | Its curve | AMOUNT, TYPE | Its curve. AMOUNT: AMOUNT, MIX · COLOUR: TONE, TYPE |
-| **FILTER** | Its response, HIGH PASS then LOW PASS (dashed marks; red while an LFO moves one) | HIGH PASS, LOW PASS (in Hz) | Its response from 20 Hz to 20 kHz, each cutoff marked with its Hz and peaking by its own resonance. HIGH PASS: HIGH PASS, HP RESO · LOW PASS: LOW PASS, LP RESO · SLOPE |
+| **FILTER** | Its response, HIGH PASS then LOW PASS, each edge peaking by its own resonance (a red tick while an LFO moves one) | HIGH PASS, LOW PASS (in Hz) | Its response from 20 Hz to 20 kHz, a dot at each cutoff with its Hz and resonance (`176 Hz 64`). CUTOFF: HIGH PASS, LOW PASS · SHAPE: HP RESONANCE over LP RESONANCE, SLOPE beside |
 | **DELAY** | Its echoes | MIX, TIME | Its echoes: spaced by TIME, fading by FEEDBACK, each a cloud of GRAINS. TIME: TIME, FEEDBACK, SYNC, FREEZE · GRAINS: GRAINS, SIZE, SPRAY, SPREAD, REVERSE · COLOUR: PITCH, INTERVALS, TONE, GRAIN, MOD, MOD RATE · MIX |
 | **REVERB** | Its tail (dim while TYPE is OFF) | TYPE, MIX | Its tail: after PREDELAY, as long as DECAY, as dense as SIZE. SPACE: SIZE, DECAY, PREDELAY · COLOUR: TONE, LOWCUT, SHIMMER, SHIFT, MOD · TYPE, MIX |
 | **M/S** | Its meters, live: **L R M S** (the sides' in red) | MID, SIDE | The stereo picture, the correlation and the meters. LEVEL: MID, SIDE · WIDTH: WIDTH, MONO ([M/S](#ms)) |
-| **LFO** | Two source tiles (the connected ones first): each one's name, kind, **MAP**, live trace and how many controls it moves | a click on a tile or its MAP: its mode | [the movement](#the-movement) |
+| **LFO** | Two source tiles (the connected ones first): each one's name, kind, **MAP**, live trace and how many controls it moves | a click on a tile or its MAP: its mode | [LFO](#lfo) |
 
 **Click a section's header** (or **ALL ›**) to open its **drawer**. It rises from the strip in place of the lane's
 drawer: a large live picture at the left, every parameter of the effect at the right in small titled groups. The place
@@ -320,7 +354,11 @@ effect parameter does: [the effects](MANUAL.md#7-the-effects) in the FM-1 manual
 
 ![The DELAY drawer: its echoes and its sixteen parameters, the rows above it](plugin/img/effects.png)
 
-![The FILTER drawer: its response in Hz, HIGH PASS then LOW PASS](plugin/img/filter.png)
+![The FILTER drawer: HIGH PASS at 176 Hz with HP RESONANCE 64, LOW PASS at 2.7 kHz with LP RESONANCE 100, both peaks](plugin/img/filter.png)
+
+Each edge has its own resonance: **HP RESONANCE** lifts the HIGH PASS's edge, **LP RESONANCE** the LOW PASS's.
+With both at one value it is the filter of before (one RESONANCE); a preset or project saved before keeps its one value
+for both.
 
 ![The REVERB drawer: its tail and its ten parameters](plugin/img/reverb.png)
 
@@ -384,7 +422,7 @@ placing of panned lanes changes, never the sounds. All three are saved with the 
 no preset load, undo or roll of the dice changes them. The host parameters are **OUTPUT**, **BINAURAL AMOUNT** and
 **HEAD SIZE** (group **Output**).
 
-### The movement
+### LFO
 
 Twelve **sources** can move the window's controls: **LFO 1** to **LFO 8**, **ENV 1**, **ENV 2**, **FOLLOW 1** and
 **FOLLOW 2**. A **link** is one source moving one control by an amount, from -100 % to +100 % of the control's range.
@@ -430,7 +468,7 @@ cannot be moved.
 - **Shortcut: drag a tile's MAP** onto a control. The link is made at +25 % (one it had is kept) and the source's
   mode opens, ready to set the amount.
 - **Right-click a control** (Control-click on a Mac): **Move with LFO 1** ... **Move with FOLLOW 2** enters that
-  source's mode (a new link starts at +25 %; the menu shows the amounts it has), **Remove movement** removes the
+  source's mode (a new link starts at +25 %; the menu shows the amounts it has), **Remove LFO link** removes the
   control's links. A control no source can move says so.
 - **CLEAR ALL LFO LINKS**, at the right of the LFO drawer's tabs, asks once (**Remove all 5 links? CLEAR /
   KEEP**).
@@ -438,7 +476,7 @@ cannot be moved.
   own undo. Every link is three host parameters (a matrix slot's SOURCE, TARGET and DEPTH): your DAW records them,
   its own undo sees them, and the project keeps them.
 
-![The right-click menu on LEVEL: Move with each source, its amount, Remove movement](plugin/img/movement-menu.png)
+![The right-click menu on LEVEL: Move with each source, its amount, Remove LFO link](plugin/img/movement-menu.png)
 
 #### The LFO drawer
 
@@ -498,7 +536,7 @@ Three kinds of dice roll new sounds, as the FM-1's OCT- and OCT+ pressed togethe
   playing, sparse, near the centre of the map; nothing else changes.
 - **The SOUND zone's dice** (right of the drawer's SOUND tag) gives the selected lane's cards random values over their
   ranges, gliding there. Nothing else changes: the engine, LEVEL, PAN, HOW MANY, HOW ACTIVE, MIDI CH, the other lanes,
-  the effects and the movement stay.
+  the effects and the LFO links stay.
 
 ![The SOUND zone's dice, right of the drawer's tag: random cards for the selected lane](plugin/img/dice-sound.png)
 - **The dice in the top bar** rolls in one click. Its arrow **▾** opens **RANDOM**, a small list with four ticks: what
@@ -514,7 +552,7 @@ Three kinds of dice roll new sounds, as the FM-1's OCT- and OCT+ pressed togethe
 | **LFO** | The LFOs, the envelopes and the followers, and 2 to 6 routes: what they move, and how far |
 
 - A roll **keeps** LANES and each lane's LEVEL, PAN, HOW MANY, HOW ACTIVE and MIDI CH. Levels stay even (each
-  engine's own trim), the limiter stays on, DRIVE and COMP's make-up stay moderate, and the movement's amounts stay
+  engine's own trim), the limiter stays on, DRIVE and COMP's make-up stay moderate, and the LFO links' amounts stay
   moderate: a roll never silences the mix or jumps in level.
 - A roll keeps the stereo image balanced and safe in mono: the sides never louder than the middle, and a lane it
   fills sits near the centre, so the left and the right stay even.
@@ -596,7 +634,7 @@ default. A row of choices takes a click.
 | --- | --- |
 | **MIDI IN** | Each lane's channel, **LANE 1** to **LANE 16**: CH 1 to CH 16 or OFF (dim for lanes not in use). **FX channel**: effects, tempo, groove and scale CCs, 5 at first. **Selected lane channel** (SELECTED CH): its notes play the selected lane, 1 at first. **MOD CC**: the CC the matrix's CC source reads, CC 2 at first. **KEYS ON SELECTED CH**: **PLAY** or **FM-1 KEYS** ([keys](#keys-fm-1-keys-or-play)). See [MIDI](#6-midi). |
 | **SCALE** | **MODE** (OFF, SNAP, DEGREE), **SCALE** (MAJOR ... BLUES), **Root**, **Transpose**. As on the FM-1 ([SCALE](MANUAL.md#scale)). They act on the FM-1's own keys (and on FM-1 KEYS); MIDI notes in PLAY play as sent. |
-| **TIMING** | **Tempo** and **Fine** (0.1 BPM steps): the plugin's own tempo, used when your DAW gives none (your DAW's tempo leads). **Groove**, **Groove amount**, **Groove shift** ([the groove](MANUAL.md#the-groove)). |
+| **TIMING** | **Tempo** and **Fine** (0.1 BPM steps): the plugin's own tempo, used with FOLLOW OWN or when your DAW gives none (FOLLOW, in the [tempo key's panel](#tempo-and-groove)). **Groove**, **Groove amount**, **Groove shift** ([the groove](MANUAL.md#the-groove)). |
 | **LOADING** | **EFFECTS ON LOAD**, **PRESETS CHANGE TEMPO** (as in the presets browser), **Lanes in use** (LANES). |
 | **WINDOW** | **SIZE**: 100 %, 125 %, 150 %, 200 % (at 5:3; drag the corner for any other size). **PLACE VIEW**: MAP, SPACE or M/S. The last line names the build (HQ build, 16 lanes). |
 | **BINAURAL** | **OUTPUT**: **SPEAKERS** or **HEADPHONES (BINAURAL)**; **Amount**, 0 to 100 %; **HEAD SIZE**: SMALL, MEDIUM, LARGE. How you listen, kept with the project, never in presets ([BINAURAL](#binaural)). |
@@ -644,7 +682,7 @@ What a source moves is red, everywhere in the window:
 - **In the strip's LFO**: two source tiles, the connected ones first, each with its MAP, kind, live trace and
   how many controls it moves. `+n` in the header says how many more sources are connected.
 - **A value a source moves** has a red name, its reach and live tick on its fader, and a red tag for each source
-  ([the movement](#the-movement)); a row's PAN reads `~R12` while it moves.
+  ([LFO](#lfo)); a row's PAN reads `~R12` while it moves.
 - **On the MAP and in SPACE** a small red point and line show where the LFO has the lane right now; the white dot is
   where you put it.
 
@@ -671,7 +709,7 @@ keep the keys for themselves; the mouse does everything too.
 
 ## 5. Everything else: host parameters
 
-Every host parameter is also in the window: the lanes in their rows and the drawer, the effects and the movement
+Every host parameter is also in the window: the lanes in their rows and the drawer, the effects and LFO
 in the strip, the MIDI, scale, timing and loading settings in SETTINGS. Your DAW lists the same parameters (its
 generic view of the plugin) for automation, and MIDI CCs and NRPNs reach them too.
 
@@ -729,8 +767,9 @@ The plugin listens as the FM-1 does over USB MIDI ([MIDI](MANUAL.md#12-midi) in 
   index, CC 6 the value. Lanes 1 to 4 are scopes 0 to 3, as on the FM-1; **lanes 5 to 16 are scopes 16 to 27**. The
   globals (scope 4) add 68 to 79 LANE 5 to 16 CHANNEL, 80 FX CHANNEL, 81 LANES.
 - **Velocity, mod wheel, aftertouch and the MOD CC** are matrix sources, as on the FM-1.
-- **Tempo**: your DAW's tempo leads when it gives one; otherwise the plugin's own. The plugin does not take or send
-  MIDI clock: the DAW's tempo replaces it.
+- **Tempo**: with FOLLOW HOST (the default) your DAW's tempo and beat lead when it gives them; otherwise, or with
+  FOLLOW OWN, the plugin's own ([tempo and groove](#tempo-and-groove)). The plugin does not take or send MIDI clock:
+  the DAW's tempo replaces it.
 
 ## 7. Lanes
 
@@ -752,8 +791,8 @@ Your DAW saves the plugin with the project, and its own preset function saves it
 
 - what a user preset keeps on the FM-1: the landscape, each lane's engine, HOW MANY, HOW ACTIVE, level, pan, mute and
   cards, the effects, the modulation, the groove and the tempo;
-- the preset loaded last, the scale, the MIDI channels, EFFECTS ON LOAD, PRESETS CHANGE TEMPO, OUTPUT, BINAURAL
-  AMOUNT and HEAD SIZE;
+- the preset loaded last, the scale, the MIDI channels, EFFECTS ON LOAD, PRESETS CHANGE TEMPO, FOLLOW, OUTPUT,
+  BINAURAL AMOUNT and HEAD SIZE;
 - your user presets, U01 to U16 ([SAVE](#save));
 - KEYS ON SELECTED CH, the selected lane;
 - the window's own: the solo, the size, MAP, SPACE or M/S, the sources' colours and RANDOM's ticks.
@@ -801,7 +840,7 @@ opens: lanes 1 to 4 as saved, LANES 4.
 | **Editing** | Pages and knobs | The window: every parameter, in the rows, the drawer, the strip and SETTINGS |
 | **Solo** | No | **S** on each row |
 | **Lane channels** | LANE 1 to 4 CHANNEL | LANE 1 to 16 CHANNEL, FX CHANNEL |
-| **Tempo** | Its own, tap, MIDI clock in and out | The DAW's tempo leads; no MIDI clock |
+| **Tempo** | Its own, tap, MIDI clock in and out | Its own and tap, or the DAW's (FOLLOW HOST, the default); no MIDI clock |
 | **Saving** | U01 to U16 in flash, settings kept by themselves | SAVE: U01 to U16 in the project; the DAW's project or presets |
 | **Undo** | Hold SAVE | UNDO (a load, an engine kept, a roll); your DAW's undo for window edits (host parameter changes) |
 | **Random** | OCT- and OCT+ together: everything at once (with the sound browser open: that lane's engine) | The dice: one on each row, one in the SOUND zone (the lane's cards), RANDOM in the top bar (all four ticked at first) |

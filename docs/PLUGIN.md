@@ -198,7 +198,13 @@ FM-1, LANE 5 .. 16 CHANNEL new). Lanes on one channel layer: its notes and CCs r
 channel is FX CHANNEL, 5 by default as on the FM-1: lane 5 is on channel 5 too, and both work there, because the
 effects' CCs and the lanes' CCs share no number (MIDI IN: docs/MANUAL.md, section 12).
 
-The host's tempo leads when it gives one (the FM-1's own tempo otherwise).
+FOLLOW (the window's tempo key, `TXP_EV_FOLLOW`; HOST by default, kept in the state as `"follow"`) chooses the
+tempo. HOST: the host's tempo leads whenever it gives one (CLAP's transport; VST3 and AU through clap-wrapper's own
+transport); the app's own tempo is kept aside (`sb_tempo`: `sbx.own10`) and comes back with OWN or when the host stops
+giving one, and a state captured meanwhile records the own tempo, not the host's. The transport's start, and a jump of
+more than a quarter beat from where the plugin expects it, puts the app's beat on the host's (`txp_inst_transport`,
+the slot's `set_beat`: `beat_t0`, `beat_k0`, `gr_rephase`), so the groove and the synced LFOs and delays fall on the
+host's beats. OWN: the app's own tempo always. The app's MIDI clock following (CLOCK) wins over both, as on the FM-1.
 
 ## Lanes
 
@@ -225,7 +231,7 @@ middle; moved by sources: a red name, their combined reach as a faint red band, 
 tag per link under it); a choice as its value between < > steppers (`TXG_W_STEP`). A value's text is the app's own
 (its page's: `4.2 kHz`, `229 ms`); the host is told every write, with a gesture around a drag.
 
-**The movement** (links between sources and controls) uses the app's own matrix, nothing new: its 16 slots (SOURCE,
+**LFO** (links between sources and controls) uses the app's own matrix, nothing new: its 16 slots (SOURCE,
 TARGET, DEPTH 0 .. 200 with 100 none, SPREAD; host ids `7 << 8 | slot x 4 + q`) and its one target list. The bridge's
 catalog carries the target list (`txp_catalog_t` `nmt`, `mt_lane`: a lane 0 .. 3, 4 ALL LANES, 5 global, 6 .. 17 lanes
 5 .. 16 (each its own, appended); `mt_id`: the
@@ -239,15 +245,22 @@ source can move outlined, the others dimmed and refused (`mode_marks`, `TXG_W_NO
 value (`mamt_at`: the reach's end where the pointer is on the control's own track, `wid_t` `t0`, `tw`; the wheel 4 %,
 shift 1 %; a double-click removes; ~0 at release frees the slot; a plain click on a control the source has no link to makes one at +25 %, `g->mv_click`, MAP staying armed). Outside the mode: a control's tags enter their
 source's mode (`TXG_W_TAG`), a tile's MAP dragged onto a control makes a link at +25 % and opens the mode
-(`TXG_W_GRIP`), the right-click menu offers Move with each source and Remove movement (`draw_menu`, `TXG_W_MENU`),
+(`TXG_W_GRIP`), the right-click menu offers Move with each source and Remove LFO link (`draw_menu`, `TXG_W_MENU`),
 and CLEAR ALL LFO LINKS asks once (`TXG_W_CLRALL`, `TXG_W_CLRYES`, `TXG_W_CLRNO`). Every change is a host parameter's
 write (a new link in the first empty slot, spread 0; a full matrix: a message, nothing written); the window keeps the
 matrix before each change (`lh_push`, 32 back) and UNDO undoes those first (`lh_undo`), then the app's own; a matrix
 change from anywhere else (a preset, the host) forgets them.
 
-- **Top bar**: TEXTURA, the previous / next factory scene and the scene's name (`*` when edited; click it for the
-  presets browser), **SAVE** (the scene into a user scene U01 .. U16, named; kept in the project's state), **UNDO**
-  (the app's: the last load or engine kept; again: redo), **PLAY ALL / STOP ALL** (the FM-1's REC, `sc_all_toggle`;
+- **Top bar**: TEXTURA, HELP (`?` alone), the previous / next factory scene and the scene's name (`*` when edited; a
+  name too wide a size down to 10.5 px, never cut; click it for the presets browser), **SAVE** (the scene into a user
+  scene U01 .. U16, named; kept in the project's state), **UNDO** (the app's: the last load or engine kept; again:
+  redo), the **tempo key** (`tempo_key`, `TXG_W_TKEY`: the tempo and BPM; HOST and a red LED while the host's leads;
+  a hollow LED when FOLLOW is HOST and the host gives none). It opens its panel (`draw_tempo`, `OV_TEMPO`, 640 px, under
+  the key; a click outside or Esc closes it): TEMPO (- + 1 BPM, Shift 0.1, the wheel on the tempo, TAP as the FM-1's,
+  FOLLOW OWN | HOST, the host's line) and GROOVE (TYPE, AMOUNT, SHIFT, then a row per lane in use: its role stepper,
+  `role_box`, and its pulse, `pulse_strip`, from the app's groove as published: `txp_ui_lane_t` grole, gpart, gwl,
+  gbeats, the slots `gpos` / `gw` from `tx_groove_slots`, the cursor `gcur`; the rows scroll with the wheel). A role
+  sets PART and CYCLE as the FM-1's GROOVE LANES page does (`role_set`, `ui_role`). **PLAY ALL / STOP ALL** (the FM-1's REC, `sc_all_toggle`;
   white while every lane is stopped; the selected lane kept), LANES - / +, the output's peak (dB), SETTINGS.
 - **The place** (left, about a third of the width): **MAP**, **SPACE** or **M/S** (its tabs, `v` in turn), the
   selected lane's number, family, engine,
@@ -296,10 +309,10 @@ change from anywhere else (a preset, the host) forgets them.
   row button's twin); **every card** of the engine (up
   to `SCD_MAX`, 8) with its name, its value in its unit, and its hint (the FM-1 manual's line for that card:
   `plugin/card_hints.h`, made from `docs/MANUAL.md` section 5 by `tools/plugin_card_hints.py`; wrapped to the lines that fit above the fader, the last cut with `...`,
-  a longer one whole on hover, `TXG_W_TIP`; 11 px in `C_DESC`, two lines), DIST among them; PAN, LEVEL, GROOVE PART
-  (its short form GROOVE: the full name and OFFBEAT do not fit side by side) and CYCLE. A value the modulation moves now
+  a longer one whole on hover, `TXG_W_TIP`; 11 px in `C_DESC`, two lines), DIST among them; PAN, LEVEL, GROOVE (the
+  role stepper, `role_box`: PART and CYCLE in one list) and the lane's pulse under it. A value the modulation moves now
   is red with a `~`. `pcell` draws in the zone set by `g->zone` (1 SOUND, 2 EFFECTS: its colours, the card's sizes).
-- **Strip** (bottom), the EFFECTS zone: sunk (`C_FX` #090808, sections `C_FXSEC`, MOVEMENT's `C_FXMOV`), a 6 px
+- **Strip** (bottom), the EFFECTS zone: sunk (`C_FX` #090808, sections `C_FXSEC`, LFO's `C_FXMOV`), a 6 px
   dark gap over it (`C_GAP`) and a 20 px title bar (`C_FXBAND`, its top edge `C_FXBANDHI`: EFFECTS set as the SOUND tag,
   then THE WHOLE MIX, AFTER ALL LANES, LEFT TO RIGHT; `FX_GAP`, `FX_BAND`, in the strip's 150 px; the zones part by
   structure and tone, neutral warm greys, red only on SOUND's rail; at its right end OUTPUT, `out_switch`: its name and a
@@ -310,13 +323,13 @@ change from anywhere else (a preset, the host) forgets them.
   DELAY, REVERB, M/S in the mix's order, each with its picture (COMP's meters:
   IN, OUT and GR read off the app's compressor every app block, `tx_comp_t` `ef` / `es`, `g`, `gr`, their most since
   the last publication, with a VU's ballistics in `txg_tick`; the expanded COMP adds its curve), drive curve, the filter's response with HIGH PASS then LOW PASS marked, the echoes, the tail) and its main values;
-  then MOVEMENT, two source tiles (the connected ones first; `+n` more). A section's header (or ALL ›) opens its
+  then LFO, two source tiles (the connected ones first; `+n` more). A section's header (or ALL ›) opens its
   **drawer** in place of the lane's drawer, sized to its content (`fxd_h`); the place and the rows stay above it and
   work (they scroll). The open section has a red top edge and reads CLOSE ×; another section switches it, CLOSE or
   Esc closes it. Inside: a large live picture at the left (COMP: big IN / OUT / GR meters and its transfer curve;
-  DRIVE: its curve; FILTER: HIGH PASS then LOW PASS over 20 Hz .. 20 kHz with each cutoff's Hz; DELAY: echoes from
+  DRIVE: its curve; FILTER: HIGH PASS then LOW PASS over 20 Hz .. 20 kHz (`fr_curve`, each edge peaking by its own resonance), a dot and `176 Hz  64` at each cutoff; its cells CUTOFF (HIGH PASS, LOW PASS) | SHAPE (HP RESONANCE over LP RESONANCE, SLOPE); DELAY: echoes from
   TIME, FEEDBACK and GRAINS; REVERB: its tail), at the right every parameter in small titled groups (`grp_t`,
-  `groups`). MOVEMENT's drawer has the tabs LFO 1 .. 8 (the LFO's tile, NOW, what it moves, its ten parameters), ENV ·
+  `groups`). LFO's drawer has the tabs LFO 1 .. 8 (the LFO's tile, NOW, what it moves, its ten parameters), ENV ·
   FOLLOW (a tile over each of ENV 1 and 2, FOLLOW 1 and 2, their parameters) and MATRIX (MOD 1 .. 16: SOURCE, TARGET,
   DEPTH, SPREAD; MOD CC), and CLEAR ALL LFO LINKS at the right of the tabs.
 - **Engine browser** (the header reads ENGINE FOR LANE n): the families and their engines from the app's own tables, each with its source. Type to search;
@@ -406,7 +419,8 @@ written to disk by the plugin: the user scene bank (U01 .. U16, the window's SAV
 
 The state is version 2: the scene record of this build, 2040 bytes with its lane count and all 16 lanes. A project
 saved by the 4-lane plugin (version 1, the FM-1's scene record) still loads: lanes 1 .. 4 as saved, the others
-empty, LANES 4. The state also keeps the solo (`"solo"`, the lanes soloed as a bit mask), KEYS (`"keys"`), the
+empty, LANES 4. The state also keeps the solo (`"solo"`, the lanes soloed as a bit mask), KEYS (`"keys"`), FOLLOW (`"follow"`: 1
+HOST, 0 OWN; none: HOST), the
 app's selected lane (`"sel"`), the user scenes (`"umask"`, the slots saved as a bit mask, and `"user"`, each saved
 slot's record in hex, in slot order: the FM-1's own scene records, written back into the session's bank on load),
 the window's size (`"win"` and `"winh"`, 0 when at the default), the place's view (`"view"`, 1 for SPACE, 2 for M/S) and the
@@ -453,20 +467,30 @@ is about 15 MB for the 16); more play silence and say so in the host's log.
   presets' lanes in one state), printed, not judged. On an Apple M-series machine: 4 heavy lanes about 110 .. 130 us
   a call on average (1.0 .. 1.2 % of the 10.7 ms the call has), 16 heavy lanes about 280 us (2.6 %), the worst call
   under 400 us (3.7 %).
+- **tempo** (with **state**): FOLLOW HOST with a transport at 96 BPM plays 96.0 (the own 120.0 kept), without one
+  the own; the state keeps FOLLOW and the own tempo, not the host's; a state with FOLLOW OWN plays the own though the
+  host sends 96, and saves OWN again.
 - **gui**: the window without a native view (headless): `plugin/tests/scripts/gui4.txt` (four lanes) and `gui16.txt`
   (sixteen) played, then the window painted to a PNG in two separate runs. Both runs must give the same bytes, and
   the picture must not be empty. Each run also paints SPACE, the M/S view, the engine browser, the presets browser, SETTINGS and
-  the colour picker, the movement (LFO 1's mode, a drag in it, the links at rest, the right-click menu), the effect
+  the colour picker, LFO (LFO 1's mode, a drag in it, the links at rest, the right-click menu), the effect
   drawers (DELAY, COMP, FILTER, REVERB, LFO 1, ENV · FOLLOW, MATRIX), SAVE, a preview on
   a stopped lane and the rows with lane 3 selected (`OUT-space.png`, `OUT-ms-tab.png` ...; all
-  must be the same bytes twice too; `gui4.txt` routes three LFOs so the red shows: a lane's PAN, a card, LOW PASS).
+  must be the same bytes twice too; `gui4.txt` routes three LFOs so the red shows: a lane's PAN, a card, LOW PASS). At each size the tempo key's panel opens under its key inside
+  the window (`OUT-tempo.png`): FOLLOW's two keys, - + TAP while the own tempo plays and none while the host's does,
+  each lane's GROOVE role the one its PART and CYCLE make, the rows inside the panel with their pulse, every text
+  whole; the FILTER card's and drawer's curves show each edge's peak over the 0 dB line where the response peaks there
+  and under it where it dips, the drawer's cells CUTOFF | HP RESONANCE over LP RESONANCE, SLOPE beside. A run with a
+  host transport at 96 BPM (`--transport 96`, FILTER 40 / 90 / HP RESONANCE 64 / LP RESONANCE 100) must show HOST
+  synced and both peaks; the `--gui-test` run turns FOLLOW to OWN (the own tempo plays, + raises it) and back, and
+  steps a lane's role in the panel and the selected lane's in the drawer (PART and CYCLE follow).
   Then the window's controls are used (M, S, VOL, a map dot, LANES +, a preset loaded from the browser, an engine kept
   from the engine browser, a lane's channel and EFFECTS ON LOAD in SETTINGS, a colour, a drag in SPACE, HOW MANY and
-  HOW ACTIVE blocks, a card dragged and double-clicked back, GROOVE PART, the strip's HIGH PASS, a parameter in each
+  HOW ACTIVE blocks, a card dragged and double-clicked back, the strip's HIGH PASS, a parameter in each
   expanded tab, a matrix SOURCE click, MOD CC, KEYS, a SAVE into U01, a row; each effect drawer with all its
   parameters, the rows usable above it, switching and closing; a preview on a stopped lane, its MANY step, CLOSE
   restoring engine, HOW MANY and a card, KEEP keeping the engine with the lane stopped, PLAY ALL's memory intact; a click
-  on a row's name and event line selecting, M selecting, the M header's MUTE ALL on and off (the lanes' own M kept), a row's one ENGINE icon button selecting its lane and opening the browser; each lane's STOP / PLAY, in its row and in the drawer, sharing STOP ALL / PLAY ALL's memory, and nothing on an empty lane; the movement: a tile entering its source's mode, a drag setting the amount with the value kept, the wheel, a double-click removing, a control no source moves dimmed and refusing, CLEAR <SOURCE>, DONE, Esc, the tile again, the right-click menu's Move with and Remove movement, a tag entering its mode, MAP arming the mode and a plain click on LEVEL linking it at +25 % (the value kept, still armed), MAP again disarming, MAP dropped on a control, the SOUND zone's dice rolling the selected lane's cards alone (UNDO taking them back, none to click on an empty lane), an empty lane's dice beside the drawer's SOUND key (`TXG_W_EDICE`) and its row's giving it an engine, playing, the other lanes, their cards, the effects and the movement kept, UNDO emptying it again, CLEAR ALL then UNDO, a full matrix refused with a message, a link kept through the state) and checked against the parameters,
+  on a row's name and event line selecting, M selecting, the M header's MUTE ALL on and off (the lanes' own M kept), a row's one ENGINE icon button selecting its lane and opening the browser; each lane's STOP / PLAY, in its row and in the drawer, sharing STOP ALL / PLAY ALL's memory, and nothing on an empty lane; LFO: a tile entering its source's mode, a drag setting the amount with the value kept, the wheel, a double-click removing, a control no source moves dimmed and refusing, CLEAR <SOURCE>, DONE, Esc, the tile again, the right-click menu's Move with and Remove LFO link, a tag entering its mode, MAP arming the mode and a plain click on LEVEL linking it at +25 % (the value kept, still armed), MAP again disarming, MAP dropped on a control, the SOUND zone's dice rolling the selected lane's cards alone (UNDO taking them back, none to click on an empty lane), an empty lane's dice beside the drawer's SOUND key (`TXG_W_EDICE`) and its row's giving it an engine, playing, the other lanes, their cards, the effects and the LFO links kept, UNDO emptying it again, CLEAR ALL then UNDO, a full matrix refused with a message, a link kept through the state) and checked against the parameters,
   the events sent to the host, the lane's engine, the mute and solo masks and the saved state (solo, lane, view,
   colour, keys, the user scene). The window at 1200 x 720, 1950 x 1210, 1440 x 1080, 960 x 600 and 840 x 504 (the smallest): the MAP a half
   circle (one scale both ways) with its labels inside the place; MAP | SPACE | M/S in one row with the place's head

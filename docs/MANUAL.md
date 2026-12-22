@@ -436,7 +436,7 @@ the right from 1 to 30 dB of reduction, a bright mark holds the peak for a secon
 
 ### FILTER
 
-![FILTER: HIGH PASS, LOW PASS, RESONANCE, SLOPE](manual/img/filter.png)
+![FILTER: HIGH PASS, LOW PASS, HP RESONANCE, LP RESONANCE](manual/img/filter.png)
 
 A high-pass into a low-pass, right after the drive. Each one is a real filter over its whole knob, and the card
 shows its cutoff in Hz.
@@ -445,9 +445,9 @@ shows its cutoff in Hz.
 | --- | --- | --- |
 | K1 | **HIGH PASS** | OFF (0), then 20 Hz to 20 kHz |
 | K2 | **LOW PASS** | 20 Hz to 20 kHz, then OFF (127) |
-| K3 | **HP RESO** | The HIGH PASS's resonance, a peak at its edge, gentle: 0 to 127 |
-| K4 | **LP RESO** | The LOW PASS's resonance, the same at its edge |
-| ALGORITHM | | The SLOPE: how steep the edges are, 12, 18 or 24 dB per octave |
+| K3 | **HP RESONANCE** | The HIGH PASS's resonance, a peak at its edge, gentle: 0 to 127 |
+| K4 | **LP RESONANCE** | The LOW PASS's resonance, the same at its edge |
+| ALGORITHM | | The SLOPE: how steep the edges are, 12, 18 or 24 dB per octave (it has no knob: the page's last line shows it) |
 
 Bring HIGH PASS and LOW PASS together for a band (with the resonances up, a peaky bell); cross them and the sound
 closes. A preset saved before the two resonances had one RESONANCE for both edges: it loads into both.
