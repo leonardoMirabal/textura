@@ -1107,7 +1107,7 @@ static int gui_test5g(const clap_plugin_t *p, const txg_gui_shot_t *xs)
     printf("gui 5g: LFO 2's grip on LEVEL: %+d %%, mode %d, LEVEL %g\n", gui_amt(p, 2), gui_mode(p, xs), gui_value(p, lev));
     CHECK(gui_amt(p, 2) == 25 && gui_mode(p, xs) == 2, "the grip's drop");
     gui_key(p, xs, FRK_ESCAPE);
-    /* B11: CLEAR ALL MOVEMENT (asked), then UNDO */
+    /* B11: CLEAR ALL LFO LINKS (asked), then UNDO */
     n = gui_links(p);
     if (!gui_hit(p, xs, W_FXOPEN, 6) || !gui_hit(p, xs, W_CLRALL, -1) || !gui_hit(p, xs, W_CLRYES, -1)) return 5;
     a = gui_links(p);

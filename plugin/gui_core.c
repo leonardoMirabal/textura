@@ -105,7 +105,7 @@ enum { PB_USER = 100, PB_LAND = 101 };   /* the presets browser's banks past the
 /* the strip's sections, in signal order (the expanded view's tabs: these, LFO 1 .. 8, ENV and FOLLOW, the matrix) */
 enum { SEC_COMP, SEC_DRIVE, SEC_FILTER, SEC_DELAY, SEC_REVERB, SEC_MS, SEC_MOVE, SEC_N };
 enum { TAB_LFO0 = SEC_MOVE, TAB_ENV = TAB_LFO0 + 8, TAB_MAT, TAB_N };
-static const char *const SEC_NAME[SEC_N] = { "COMP", "DRIVE", "FILTER", "DELAY", "REVERB", "M/S", "MOVEMENT" };
+static const char *const SEC_NAME[SEC_N] = { "COMP", "DRIVE", "FILTER", "DELAY", "REVERB", "M/S", "LFO" };
 static const float SEC_WT[SEC_N] = { 1.f, 1.f, 1.6f, 1.f, 1.f, 1.f, 1.3f };
 /* the effects' ids (params.c: the globals' scope 4) */
 #define G_ID(i) TXP_ID_GLOB(i)
@@ -3465,7 +3465,7 @@ static void draw_fxd(txg_t *g, frui_canvas *c)
                 LBL(g, c, rx - wk + 10.f, by0 + bh * 0.5f + CAP(g, 9.5f) * 0.5f, 9.5f, C_INK, "KEEP");
                 wid_add(g, TXG_W_CLRNO, -1, rx - wk, by0, wk, bh);
             } else {
-                const char *ct = "CLEAR ALL MOVEMENT";
+                const char *ct = "CLEAR ALL LFO LINKS";
                 float wb = LBLW(g, 9.5f, ct) + 20.f;
                 int hot = na && g->hover_kind == TXG_W_CLRALL;
                 lx = rx - wb;
@@ -3633,7 +3633,7 @@ static void draw_save(txg_t *g, frui_canvas *c)
 /* RANDOM's list: under the top bar's dice, right-aligned to it. Four ticks (txp_ui_dice: kept with the project), CLOSE,
  * ROLL (red: txp_ui_roll), what a roll keeps. Esc, a click outside or CLOSE close it */
 #define RND_W 300.f
-static const char *const RND_N[4] = { "ENGINES", "SOUND", "EFFECTS", "MOVEMENT" };
+static const char *const RND_N[4] = { "ENGINES", "SOUND", "EFFECTS", "LFO" };
 static const char *const RND_D[4] = { "a new engine on every lane", "each engine's controls",
                                       "COMP to M/S: types and amounts; long, unreal reverbs can come up",
                                       "LFOs, ENVs, FOLLOWs and where they go" };
@@ -3890,7 +3890,7 @@ static void manual_open(txg_t *g)         /* (a test run: said, never opened) */
 #define TC_LH 18.75f                     /* (its text's line: 12.5 x 1.5) */
 #define TC_GAP 14.f                      /* (the card to the part it is about) */
 static const char *const TOUR_T[TOUR_N] = { "Start from a place", "Lanes: one source each", "Place them",
-                                            "Shape the selected lane", "The effects, in signal order", "Movement",
+                                            "Shape the selected lane", "The effects, in signal order", "LFO",
                                             "Roll the dice", "Help is here" };
 static const char *const TOUR_P[TOUR_N] = {
     "Pick a preset with the arrows or the list. Each is a whole place: up to sixteen lanes of sound, the effects and the "

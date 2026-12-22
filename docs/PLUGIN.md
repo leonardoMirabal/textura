@@ -240,7 +240,7 @@ value (`mamt_at`: the reach's end where the pointer is on the control's own trac
 shift 1 %; a double-click removes; ~0 at release frees the slot; a plain click on a control the source has no link to makes one at +25 %, `g->mv_click`, MAP staying armed). Outside the mode: a control's tags enter their
 source's mode (`TXG_W_TAG`), a tile's MAP dragged onto a control makes a link at +25 % and opens the mode
 (`TXG_W_GRIP`), the right-click menu offers Move with each source and Remove movement (`draw_menu`, `TXG_W_MENU`),
-and CLEAR ALL MOVEMENT asks once (`TXG_W_CLRALL`, `TXG_W_CLRYES`, `TXG_W_CLRNO`). Every change is a host parameter's
+and CLEAR ALL LFO LINKS asks once (`TXG_W_CLRALL`, `TXG_W_CLRYES`, `TXG_W_CLRNO`). Every change is a host parameter's
 write (a new link in the first empty slot, spread 0; a full matrix: a message, nothing written); the window keeps the
 matrix before each change (`lh_push`, 32 back) and UNDO undoes those first (`lh_undo`), then the app's own; a matrix
 change from anywhere else (a preset, the host) forgets them.
@@ -318,7 +318,7 @@ change from anywhere else (a preset, the host) forgets them.
   TIME, FEEDBACK and GRAINS; REVERB: its tail), at the right every parameter in small titled groups (`grp_t`,
   `groups`). MOVEMENT's drawer has the tabs LFO 1 .. 8 (the LFO's tile, NOW, what it moves, its ten parameters), ENV ·
   FOLLOW (a tile over each of ENV 1 and 2, FOLLOW 1 and 2, their parameters) and MATRIX (MOD 1 .. 16: SOURCE, TARGET,
-  DEPTH, SPREAD; MOD CC), and CLEAR ALL MOVEMENT at the right of the tabs.
+  DEPTH, SPREAD; MOD CC), and CLEAR ALL LFO LINKS at the right of the tabs.
 - **Engine browser** (the header reads ENGINE FOR LANE n): the families and their engines from the app's own tables, each with its source. Type to search;
   arrows, left / right for the family. The engine under the cursor (a click, the arrows once they rest, ▶ PREVIEW)
   **always plays on the lane**, a stopped one too: the window sends `TXP_EV_PREVIEW` (`txp_ui_preview`), and the slot

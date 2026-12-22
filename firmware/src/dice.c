@@ -333,9 +333,9 @@ static uint8_t dice_pan(const scn_t *t, uint32_t m, uint32_t nf)
 
 /* ---- the roll: what plays captured (the undo, as a load's), changed, applied as a load */
 static void dice_say(uint32_t what, int lane, const scn_t *t)   /* the toast (ui.c): "LANE 2 . RANDOM", "BROOK";
-                                                 * "RANDOM . ROLLED", "ENGINES SOUND MOVEMENT" (all four: EVERYTHING) */
+                                                 * "RANDOM . ROLLED", "ENGINES SOUND LFO" (all four: EVERYTHING) */
 {
-    static const char *const W[DICE_N] = {"ENGINES", "SOUND", "FX", "MOVEMENT"};
+    static const char *const W[DICE_N] = {"ENGINES", "SOUND", "FX", "LFO"};
     char a[8], b[24];
     uint32_t i;
     if (lane >= 0) {

@@ -72,7 +72,7 @@ needs no copy of Frodhes to build or install.
 - **RANDOM**: roll the dice for new sounds, effects and movement in one go (OCT− + OCT+), or for one lane's sound;
   empty lanes get a sound too, spread evenly left to right, and a stopped lane stays stopped.
 - **PERFORM**: one page for playing the effects live: HIGH PASS, LOW PASS, DELAY MIX and REVERB MIX.
-- **Movement**: 8 LFOs, 2 envelopes, 2 envelope followers and a 16-slot mod matrix. A groove makes the small events lean
+- **LFO**: 8 LFOs, 2 envelopes, 2 envelope followers and a 16-slot mod matrix. A groove makes the small events lean
   toward a shared, slowly drifting pulse, felt rather than heard, never a beat.
 - **For playing**: PLAY mode turns the keys into a pitched keyboard for the selected lane, with scales; tap tempo or
   MIDI clock.
@@ -97,7 +97,7 @@ Audio Unit on macOS.
 - **Binaural** by default (OUTPUT HEADPHONES, at the effects strip's end and in SETTINGS, with AMOUNT and HEAD SIZE).
 - **Dice**: one click rolls everything, its list picks what a roll may change; each lane has its own dice.
 - **HELP**: a short tour the first time the window opens, and again from HELP in one click.
-- **Movement**: LFOs, envelopes, followers and the mod matrix, drawn in the window.
+- **LFO**: LFOs, envelopes, followers and the mod matrix, drawn in the window.
 - **Engine browser** with preview: hear a sound before you keep it.
 - macOS 11 or newer (universal: Apple silicon and Intel), Windows x64, Linux x86_64 and aarch64.
 - **Install**: the plugin files come with each release on the [Releases](https://github.com/leonardoMirabal/textura/releases)

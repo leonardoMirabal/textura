@@ -308,14 +308,14 @@ OUTPUT ([BINAURAL](#binaural)).
 | **DELAY** | Its echoes | MIX, TIME | Its echoes: spaced by TIME, fading by FEEDBACK, each a cloud of GRAINS. TIME: TIME, FEEDBACK, SYNC, FREEZE · GRAINS: GRAINS, SIZE, SPRAY, SPREAD, REVERSE · COLOUR: PITCH, INTERVALS, TONE, GRAIN, MOD, MOD RATE · MIX |
 | **REVERB** | Its tail (dim while TYPE is OFF) | TYPE, MIX | Its tail: after PREDELAY, as long as DECAY, as dense as SIZE. SPACE: SIZE, DECAY, PREDELAY · COLOUR: TONE, LOWCUT, SHIMMER, SHIFT, MOD · TYPE, MIX |
 | **M/S** | Its meters, live: **L R M S** (the sides' in red) | MID, SIDE | The stereo picture, the correlation and the meters. LEVEL: MID, SIDE · WIDTH: WIDTH, MONO ([M/S](#ms)) |
-| **MOVEMENT** | Two source tiles (the connected ones first): each one's name, kind, **MAP**, live trace and how many controls it moves | a click on a tile or its MAP: its mode | [the movement](#the-movement) |
+| **LFO** | Two source tiles (the connected ones first): each one's name, kind, **MAP**, live trace and how many controls it moves | a click on a tile or its MAP: its mode | [the movement](#the-movement) |
 
 **Click a section's header** (or **ALL ›**) to open its **drawer**. It rises from the strip in place of the lane's
 drawer: a large live picture at the left, every parameter of the effect at the right in small titled groups. The place
 and the rows stay above it and work as always (select a lane, drag a dot, set HOW MANY); the rows scroll. The open
 section is lit with a red top edge and reads **CLOSE ×** (COMP, whose ON switch takes its head's room: **›** and **×**
 alone). Click another section to switch; click CLOSE or press Esc to
-close. MOVEMENT opens the same drawer with the tabs **LFO 1** to **LFO 8**, **ENV · FOLLOW** and **MATRIX**. What each
+close. LFO opens the same drawer with the tabs **LFO 1** to **LFO 8**, **ENV · FOLLOW** and **MATRIX**. What each
 effect parameter does: [the effects](MANUAL.md#7-the-effects) in the FM-1 manual.
 
 ![The DELAY drawer: its echoes and its sixteen parameters, the rows above it](plugin/img/effects.png)
@@ -394,7 +394,7 @@ The app holds 16 links (its matrix). You connect sources to controls in a **sour
 
 ![LFO 1's mode: the red bar, the controls LFO 1 can move outlined, the ones it moves red with their amount](plugin/img/movement-mode.png)
 
-1. **Click MAP** on a source's tile (or the tile itself): one of the two in the strip's MOVEMENT, the large one in an
+1. **Click MAP** on a source's tile (or the tile itself): one of the two in the strip's LFO, the large one in an
    LFO's tab, or one over each envelope and follower in ENV · FOLLOW. MAP turns red: it is armed, and the window
    enters **LFO 1 MODE**: a red bar under the top bar says so, with **CLEAR LFO 1** and **DONE**. The rest of the
    window moves down; the bar never covers a control.
@@ -432,7 +432,7 @@ cannot be moved.
 - **Right-click a control** (Control-click on a Mac): **Move with LFO 1** ... **Move with FOLLOW 2** enters that
   source's mode (a new link starts at +25 %; the menu shows the amounts it has), **Remove movement** removes the
   control's links. A control no source can move says so.
-- **CLEAR ALL MOVEMENT**, at the right of the MOVEMENT drawer's tabs, asks once (**Remove all 5 links? CLEAR /
+- **CLEAR ALL LFO LINKS**, at the right of the LFO drawer's tabs, asks once (**Remove all 5 links? CLEAR /
   KEEP**).
 - **UNDO** in the top bar undoes the window's link changes first, one at a time (CLEAR ALL included), then the app's
   own undo. Every link is three host parameters (a matrix slot's SOURCE, TARGET and DEPTH): your DAW records them,
@@ -440,9 +440,9 @@ cannot be moved.
 
 ![The right-click menu on LEVEL: Move with each source, its amount, Remove movement](plugin/img/movement-menu.png)
 
-#### The MOVEMENT drawer
+#### The LFO drawer
 
-![The MOVEMENT drawer on LFO 1: its tile, what it moves and its ten parameters](plugin/img/lfo.png)
+![The LFO drawer on LFO 1: its tile, what it moves and its ten parameters](plugin/img/lfo.png)
 
 - **LFO 1** to **LFO 8**: the LFO's tile (its MAP, the trace of the last seconds, red when it moves something; a
   click: its mode), how many controls it moves, its value **NOW**, what it moves (each target with its amount), and
@@ -459,7 +459,7 @@ cannot be moved.
 
 ![The matrix: sixteen routes and MOD CC](plugin/img/matrix.png)
 
-How the modulation works: [movement](MANUAL.md#8-movement-lfos-envelopes-followers-and-the-matrix) in the FM-1 manual.
+How the modulation works: [LFO](MANUAL.md#8-lfo-lfos-envelopes-followers-and-the-matrix) in the FM-1 manual.
 
 ### SAVE
 
@@ -511,7 +511,7 @@ Three kinds of dice roll new sounds, as the FM-1's OCT- and OCT+ pressed togethe
 | **ENGINES** | A new engine on every lane, each a different one where it can be |
 | **SOUND** | Each engine's cards |
 | **EFFECTS** | COMP to M/S: their types and amounts. A long, unreal reverb can come up |
-| **MOVEMENT** | The LFOs, the envelopes and the followers, and 2 to 6 routes: what they move, and how far |
+| **LFO** | The LFOs, the envelopes and the followers, and 2 to 6 routes: what they move, and how far |
 
 - A roll **keeps** LANES and each lane's LEVEL, PAN, HOW MANY, HOW ACTIVE and MIDI CH. Levels stay even (each
   engine's own trim), the limiter stays on, DRIVE and COMP's make-up stay moderate, and the movement's amounts stay
@@ -641,7 +641,7 @@ source, in every preset, takes it, for its dot, its event line and its row.
 
 What a source moves is red, everywhere in the window:
 
-- **In the strip's MOVEMENT**: two source tiles, the connected ones first, each with its MAP, kind, live trace and
+- **In the strip's LFO**: two source tiles, the connected ones first, each with its MAP, kind, live trace and
   how many controls it moves. `+n` in the header says how many more sources are connected.
 - **A value a source moves** has a red name, its reach and live tick on its fader, and a red tag for each source
   ([the movement](#the-movement)); a row's PAN reads `~R12` while it moves.
@@ -825,7 +825,7 @@ plays in the plugin as on the FM-1, with nothing thinned.
   FX CHANNEL in SETTINGS if your controller sends effect CCs on channel 5.
 - **A preset changed my effects / did not change them**: EFFECTS ON LOAD (the presets browser or SETTINGS).
 - **Everything moves on its own**: an LFO, envelope or follower is routed. Red values show what moves; open the
-  strip's MOVEMENT, MATRIX, and set the slot's SOURCE to NONE.
+  strip's LFO, MATRIX, and set the slot's SOURCE to NONE.
 - **The keys change HOW MANY instead of playing**: KEYS ON SELECTED CH is at FM-1 KEYS (SETTINGS, MIDI IN).
 - **The events fall into a rhythm**: that is the groove. Turn Groove amount down (SETTINGS, TIMING).
 - **A 17th instance is silent**: 16 per DAW process is the limit.

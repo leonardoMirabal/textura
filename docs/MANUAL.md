@@ -39,7 +39,7 @@ an electric piano for the same keyboard by the same author.
 5. [The sounds](#5-the-sounds): [all 103 at a glance](#all-103-sounds-at-a-glance), then each family and its engines
 6. [Presets, landscapes and scenes](#6-presets-landscapes-and-scenes): [RANDOM](#random)
 7. [The effects](#7-the-effects)
-8. [Movement: LFOs, envelopes, followers and the matrix](#8-movement-lfos-envelopes-followers-and-the-matrix)
+8. [LFO: LFOs, envelopes, followers and the matrix](#8-lfo-lfos-envelopes-followers-and-the-matrix)
 9. [Groove, tempo and sync](#9-groove-tempo-and-sync)
 10. [PLAY mode and scales](#10-play-mode-and-scales)
 11. [Sound and volume tips](#11-sound-and-volume-tips)
@@ -1853,7 +1853,7 @@ smoothly; nothing clicks.
 **The effects and presets.** Every preset brings its effects with it, unless you choose otherwise in LOAD OPTIONS
 ([section 6](#6-presets-landscapes-and-scenes)).
 
-## 8. Movement: LFOs, envelopes, followers and the matrix
+## 8. LFO: LFOs, envelopes, followers and the matrix
 
 Anything that moves by itself comes from a **source** routed through the **mod matrix** onto a **target**.
 
