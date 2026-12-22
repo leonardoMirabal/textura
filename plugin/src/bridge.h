@@ -110,6 +110,10 @@ typedef struct {
                                           * host's value never shows) */
     uint8_t modm;                        /* what the modulation moves now (TXP_MOD_*) */
     uint8_t lpan, ldist;                 /* PAN and DIST as the modulation has them now (0 .. 127) */
+    uint8_t llevel, lcnt, lact;          /* LEVEL (0 .. 127), HOW MANY (0 .. 6) and HOW ACTIVE (0 OFF, 1 .. 9) as the
+                                          * modulation has them now, in their host values: the lane's own (a route on
+                                          * ALL LANES with SPREAD: this lane's lag, as the audio gets it, mod.c m_final);
+                                          * not moved: the values themselves */
     uint8_t mcnt, mact;                  /* stopped by STOP ALL: the HOW MANY and HOW ACTIVE PLAY ALL brings back
                                           * (0: none remembered) */
     /* its GROOVE's role and pulse as the FM-1's GROOVE LANES page shows them (ui.c ui_role, draw_groove_row): the role

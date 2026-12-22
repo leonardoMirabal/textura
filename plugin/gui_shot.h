@@ -53,5 +53,8 @@ typedef struct {
     /* lane k's GROOVE as the app published it last: g[0] its role (0 .. 12), g[1] the part it plays, g[2] its sound's
      * weight, g[3] the span in beats, g[4] its slots, g[5] its cursor (-1 none) */
     bool (*groove)(const clap_plugin_t *plugin, int k, int g[6]);
+    /* lane k's values as the modulation has them now, as the app published them last (bridge.h txp_ui_lane_t): v[0] what
+     * it moves (TXP_MOD_*), v[1] LEVEL, v[2] HOW MANY, v[3] HOW ACTIVE, v[4] PAN (false: the lane is empty) */
+    bool (*live)(const clap_plugin_t *plugin, int k, int v[5]);
 } txg_gui_shot_t;
 #endif

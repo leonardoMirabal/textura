@@ -5,7 +5,7 @@
  *
  *   txp_clap_render PLUGIN.clap SCRIPT OUT.wav [--rate HZ] [--block N] [--keep-latency] [--state-check] [--cpu-from MS]
  *                   [--fuzz SEED] [--inactive] [--state-in FILE] [--state-out FILE] [--shot OUT.png] [--shot-w PX]
- *                   [--gui-test] [--transport BPM] [--tempo]
+ *                   [--gui-test] [--transport BPM] [--tempo] [--live]
  *
  * --rate     the host's rate (44100 by default); --block  frames a process call (512)
  * --fuzz SEED  before the activation, every automatable parameter at a random value (one flush)
@@ -21,6 +21,8 @@
  *            against the parameters, the host's events, the masks and the saved state (exit 5 when one fails)
  * --transport BPM  a host transport in every process call: playing from frame 0 at BPM, 4/4, its beats and seconds
  * --tempo    after the render: the tempo as the app published it (playing, own, the host's, FOLLOW, synced; BPM x 10)
+ * --live     after the render: each used lane's values as the modulation has them now, as the app published them
+ *            (what it moves, LEVEL, HOW MANY, HOW ACTIVE, PAN)
  * --state-check  after the render: save the state, load it into a second instance, check every parameter reads
  *            back the same (exit 3 when not) and that it saves the same text again (exit 4 when not: both kept as
  *            OUT.wav.state1, .state2)
@@ -2162,7 +2164,7 @@ int main(int argc, char **argv)
     double rate = 44100.0;
     uint32_t block = 512, keep = 0, state_check = 0, i, lat, total, nproc = 0, ei = 0, cpu_from = 0, fuzz = 0, inactive = 0;
     const char *state_in = 0, *state_out = 0, *shot = 0;
-    int shot_w = 1200, shot_h = 0, gui_test = 0, list = 0, tempo_out = 0;
+    int shot_w = 1200, shot_h = 0, gui_test = 0, list = 0, tempo_out = 0, live_out = 0;
     double tp_bpm = 0.0;                 /* (--transport: the host's tempo, playing from frame 0) */
     uint32_t set_id[16], np_set = 0, get_id[16], n_get = 0;
     double set_v[16];
@@ -2196,6 +2198,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--list")) list = 1;
         else if (!strcmp(argv[i], "--transport") && i + 1 < (uint32_t)argc) tp_bpm = atof(argv[++i]);
         else if (!strcmp(argv[i], "--tempo")) tempo_out = 1;
+        else if (!strcmp(argv[i], "--live")) live_out = 1;
         else if (!strcmp(argv[i], "--get") && i + 1 < (uint32_t)argc && n_get < 16u) get_id[n_get++] = (uint32_t)strtoul(argv[++i], 0, 0);
         else if (!strcmp(argv[i], "--param") && i + 1 < (uint32_t)argc && np_set < 16u) {
             char *eq = strchr(argv[++i], '=');
@@ -2214,7 +2217,7 @@ int main(int argc, char **argv)
 #else
     snprintf(bin, sizeof bin, "%s", plug);
 #endif
-    if (shot || tempo_out) {             /* (the plugin offers its test extension only so; set before
+    if (shot || tempo_out || live_out) { /* (the plugin offers its test extension only so; set before
                                           * the load: a Windows DLL's static CRT copies the environment then) */
 #ifdef _WIN32
         _putenv_s("TEXTURA_PLUGIN_GUI_SHOT", "1");
@@ -2374,6 +2377,13 @@ states:
         int t[5];
         if (!xs || !xs->headless(p, 1200, 720) || !xs->tempo(p, t)) { fprintf(stderr, "tempo: not published\n"); return 5; }
         printf("tempo %d own %d host %d follow %d synced %d\n", t[0], t[1], t[2], t[3], t[4]);
+    }
+    if (live_out) {                      /* --live: the lanes' values as the modulation has them, as the app has them */
+        const txg_gui_shot_t *xs = p->get_extension(p, TXG_EXT_GUI_SHOT);
+        int v[5], k;
+        if (!xs || !xs->headless(p, 1200, 720)) { fprintf(stderr, "live: not published\n"); return 5; }
+        for (k = 0; k < 16; k++)
+            if (xs->live(p, k, v)) printf("live %d mod %d level %d many %d active %d pan %d\n", k, v[0], v[1], v[2], v[3], v[4]);
     }
     for (i = 0; i < n_get; i++) printf("param %#x = %g\n", get_id[i], gui_value(p, get_id[i]));   /* --get ID: a value at the end */
     if (state_out) {

@@ -559,9 +559,19 @@ static void sb_ui(txp_ui_snap_t *u)       /* what the window shows (the app's th
         l->gcur = (int16_t)gr_cursor(k);
         l->lpan = sc.pan[k];
         if (mod_live(PID(ls, PL_PAN), &v)) { l->modm |= TXP_MOD_PAN; l->lpan = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
-        if (mod_holds(PID(ls, PL_LEVEL))) l->modm |= TXP_MOD_LEVEL;
-        if (mod_holds(PID(ls, PL_COUNT))) l->modm |= TXP_MOD_COUNT;
-        if (mod_holds(PID(ls, PL_ACTIVE))) l->modm |= TXP_MOD_ACTIVE;
+        /* LEVEL, HOW MANY, HOW ACTIVE: the values the routes give this lane now (mod.c m_final: each lane its own target,
+         * an ALL LANES route's SPREAD lag in it), in the host's units: HOW ACTIVE's ACTIVITY 0 .. 127 back onto its 9
+         * steps (scape.c sc_act_val's inverse) */
+        l->llevel = (uint8_t)sc_vol_of(k);
+        l->lcnt = l->cnt;
+        l->lact = (uint8_t)(sc.run[k] ? sc_act_of(sc.step[k]) + 1u : 0u);
+        if (mod_live(PID(ls, PL_LEVEL), &v)) { l->modm |= TXP_MOD_LEVEL; l->llevel = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
+        if (mod_live(PID(ls, PL_COUNT), &v)) { l->modm |= TXP_MOD_COUNT; l->lcnt = (uint8_t)(v < 0 ? 0 : v > (int32_t)LS_NCNT - 1 ? LS_NCNT - 1u : (uint32_t)v); }
+        if (mod_live(PID(ls, PL_ACTIVE), &v)) {
+            uint32_t a = (uint32_t)(v < 0 ? 0 : v > 127 ? 127 : v);
+            l->modm |= TXP_MOD_ACTIVE;
+            l->lact = (uint8_t)(sc.run[k] ? 1u + (a * 2u * (LS_NACT - 1u) + 127u) / 254u : 0u);
+        }
         if (l->dist != 0xFF) {
             uint32_t id = PID(ls, PL_CARD0 + l->dist);
             l->ldist = sb_card127(id, p_get(id));

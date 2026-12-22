@@ -684,9 +684,11 @@ static int pmod(const txg_t *g, uint32_t id, int *live)
     if (k >= 0) {
         const txp_ui_lane_t *l = &u->lane[k];
         if (i == TXP_PL_PAN && (l->modm & TXP_MOD_PAN)) { *live = l->lpan; return 1; }
-        if (i == TXP_PL_LEVEL) return (l->modm & TXP_MOD_LEVEL) != 0;
-        if (i == TXP_PL_COUNT) return (l->modm & TXP_MOD_COUNT) != 0;
-        if (i == TXP_PL_ACTIVE) return (l->modm & TXP_MOD_ACTIVE) != 0;
+        if (i == TXP_PL_LEVEL && (l->modm & TXP_MOD_LEVEL)) { *live = l->llevel; return 1; }   /* (the lane's own: an ALL LANES
+                                          * route's SPREAD lag in it) */
+        if (i == TXP_PL_COUNT && (l->modm & TXP_MOD_COUNT)) { *live = l->lcnt; return 1; }
+        if (i == TXP_PL_ACTIVE && (l->modm & TXP_MOD_ACTIVE)) { *live = l->lact; return 1; }
+        if (i == TXP_PL_LEVEL || i == TXP_PL_COUNT || i == TXP_PL_ACTIVE) return 0;
         if (i >= TXP_PL_CARD0 && i < TXP_PL_CARD0 + (int)TXP_CARD_N && (u->card[k].mod >> (i - TXP_PL_CARD0) & 1u)) {
             *live = u->card[k].live[i - TXP_PL_CARD0];
             return 1;
@@ -1770,6 +1772,10 @@ static void steps(txg_t *g, frui_canvas *c, int k, int act, float x, float yc, i
             R(g, c, bx, yc + 3.f, bw, 6.f, bc);
             if (i < mem) RRS(g, c, bx, yc + 3.f, bw, 6.f, 1.f, C_DIM);
         }
+        if (m && live >= 0 && !T) {      /* (where the app has it now, the lane's own: a red tick after its last block) */
+            int lb = live > n ? n : live;
+            R(g, c, x + (bw + 2.f) * (float)lb - 2.f, yc + 1.f, 2.f, 10.f, C_RED);
+        }
     }
     wid_add2(g, act ? TXG_W_ACT : TXG_W_MANY, k, id, 0, x - 2.f, yc - 14.f, RW_STEP + 4.f, 28.f);
     wid_track(g, x, RW_STEP);
@@ -1901,7 +1907,10 @@ static void draw_rows(txg_t *g, frui_canvas *c)
                 RR(g, c, rc.vol, ty, RW_VOL, 4.f, 2.f, C_FAINT);
                 RR(g, c, rc.vol, ty, RW_VOL * v, 4.f, 2.f, mf < 1.f ? C_DIM : C_INK);
                 RR(g, c, rc.vol + RW_VOL * v - 4.f, ty - 4.f, 8.f, 12.f, 2.f, mf < 1.f ? C_DIM : C_INK);
-                if (nl) RR(g, c, rc.vol + RW_VOL * ctl_live(g, lk, nl, v) - 1.5f, ty - 3.f, 3.f, 10.f, 1.5f, C_RED);
+                if (mod || nl) {         /* (its live tick: where the app has it, the lane's own; else its links') */
+                    float lv = mod ? (float)l->llevel / 127.f : ctl_live(g, lk, nl, v);
+                    RR(g, c, rc.vol + RW_VOL * lv - 1.5f, ty - 3.f, 3.f, 10.f, 1.5f, C_RED);
+                }
             }
             wid_add2(g, TXG_W_VOL, k, id, 0, rc.vol - 4.f, yc - 14.f, RW_VOL + 8.f, 28.f);
             wid_track(g, rc.vol, RW_VOL);
@@ -4475,7 +4484,7 @@ int txg_tick(txg_t *g)
     {
         static txp_ui_snap_t u;          /* (the main thread's alone) */
         u = g->sn.ui;
-        for (k = 0; k < (int)TXP_LANES; k++) { u.lane[k].lpan = u.lane[k].ldist = 0; memset(u.card[k].live, 0, sizeof u.card[k].live); }
+        for (k = 0; k < (int)TXP_LANES; k++) { u.lane[k].lpan = u.lane[k].ldist = u.lane[k].llevel = u.lane[k].lcnt = u.lane[k].lact = 0; memset(u.card[k].live, 0, sizeof u.card[k].live); }
         memset(u.lfo, 0, sizeof u.lfo);
         memset(u.envf, 0, sizeof u.envf);
         u.comp_gr10 = u.comp_in10 = u.comp_out10 = 0; u.out_db10 = 0;

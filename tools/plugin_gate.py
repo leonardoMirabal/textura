@@ -526,6 +526,34 @@ def check_tempo(exe, bundle, tmp):
     return good
 
 
+def check_live(exe, bundle, tmp):
+    """the lanes' LEVEL, HOW MANY and HOW ACTIVE as the modulation has them now, published per lane (bridge.h
+    txp_ui_lane_t llevel, lcnt, lact): LFO 1 (sine, fast) on ALL LANES' three at -50 %, the four lanes started over MIDI;
+    SPREAD 0: every lane the same values; SPREAD 32: each lane its own lag, so the lanes' values differ (each moved:
+    TXP_MOD_LEVEL | COUNT | ACTIVE)"""
+    scr = os.path.join(tmp, "live.txt")
+    with open(scr, "w") as f:
+        for ch in range(4):
+            f.write("300 midi 0x%X 21 64\n300 midi 0x%X 22 64\n" % (0xB0 + ch, 0xB0 + ch))
+        f.write("4000 end\n")
+
+    def live(spread):
+        extra = ["--param", "0x500=0", "--param", "0x501=100", "--param", "0x509=127"]
+        for s, tgt in enumerate((77, 79, 80)):   # (mod.c: ALL LANES' LEVEL, HOW MANY, HOW ACTIVE)
+            extra += ["--param", "%#x=1" % (0x700 + 4 * s), "--param", "%#x=%d" % (0x701 + 4 * s, tgt),
+                      "--param", "%#x=50" % (0x702 + 4 * s), "--param", "%#x=%d" % (0x703 + 4 * s, spread)]
+        r = plug_render(exe, bundle, scr, os.path.join(tmp, "plug-live.wav"), 48000, test=False, extra=extra + ["--live"])
+        return [tuple(int(x) for x in m) for m in
+                re.findall(r"live (\d+) mod (\d+) level (\d+) many (\d+) active (\d+) pan \d+", r.stdout)] if r.returncode == 0 else []
+    a, b = live(0), live(32)
+    moved = lambda v: len(v) == 4 and all(x[1] & 13 == 13 for x in v)
+    good = (moved(a) and moved(b) and len(set(x[2:] for x in a)) == 1 and len(set(x[2] for x in b)) > 1 and
+            len(set(x[3] for x in b)) > 1 and len(set(x[4] for x in b)) > 1)
+    print("%s  live LEVEL / HOW MANY / HOW ACTIVE per lane (LFO 1 on ALL LANES): SPREAD 0 %s; SPREAD 32 %s" % (
+        "ok  " if good else "FAIL", [x[2:] for x in a], [x[2:] for x in b]))
+    return good
+
+
 def check_muteall(exe, bundle, tmp):
     """MUTE ALL (the FM-1's F#5, no parameter): F#5 over MIDI with FM-1 KEYS mutes every lane, a preset's load keeps
     it (the output silent), F#5 again brings them back; the state never saves it, and a state with a "muteall" key
@@ -815,6 +843,7 @@ def main():
         ok = check_two_reso(exe, bundle, tmp) and ok
         ok = check_muteall(exe, bundle, tmp) and ok
         ok = check_tempo(exe, bundle, tmp) and ok
+        ok = check_live(exe, bundle, tmp) and ok
     if "gui" in only:
         ok = check_gui(args, exe, bundle, tmp) and ok
     if "cpu" in only:

@@ -365,6 +365,16 @@ static bool s_groove(const clap_plugin_t *plugin, int k, int gv[6])
     gv[0] = l->grole; gv[1] = l->gpart; gv[2] = l->gwl; gv[3] = l->gbeats; gv[4] = l->gns; gv[5] = l->gcur;
     return true;
 }
+static bool s_live(const clap_plugin_t *plugin, int k, int v[5])
+{
+    txg_clap_t *c = GUI(plugin);
+    txp_snap_t sn;
+    const txp_ui_lane_t *l;
+    if (!c || k < 0 || k >= (int)TXP_LANES || txp_ui_snap(c->pc, &sn) || !sn.ui.lane[k].used) return false;
+    l = &sn.ui.lane[k];
+    v[0] = l->modm; v[1] = l->llevel; v[2] = l->lcnt; v[3] = l->lact; v[4] = l->lpan;
+    return true;
+}
 static const txg_gui_shot_t EXT_SHOT = { s_tick, s_grab, s_input, s_headless, s_find, s_masks, s_lane, s_sel, s_comp, s_run, s_ms,
-                                         s_save, s_first_run, s_tour_dir, s_fits, s_tempo, s_groove };
+                                         s_save, s_first_run, s_tour_dir, s_fits, s_tempo, s_groove, s_live };
 const void *txg_clap_shot_ext(void) { return &EXT_SHOT; }
