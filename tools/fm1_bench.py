@@ -259,6 +259,9 @@ def main():
     ap.add_argument("--notes", metavar="FILE", help="with --release: the json's changes, FILE's first paragraph")
     ap.add_argument("--app", action="store_true", help="the real app (firmware/src/textura.c), not the bench")
     ap.add_argument("--measure", action="store_true", help="with --app: the measuring link's report only, no image")
+    ap.add_argument("--no-dbg", action="store_true", help="with --app: no debug ask (TX_DBG off: no CC 116 reply, "
+                    "no screen timing), as --release builds it; without either the app is a dev build with TX_DBG on, "
+                    "for the HIL tools (fm1_dbg.py, hil_cpu.py, hil_suite.py, fm1_uitour.py)")
     ap.add_argument("--define", action="append", default=[], help="-D NAME for bench/txfm1.c (with --app: for "
                     "firmware/src/textura.c, e.g. TX_NO_C1_YIELD)")
     ap.add_argument("--no-hot", action="store_true", help="with --app: no hot-code layout (firmware/c1_hot.txt not "
@@ -310,7 +313,7 @@ def main():
              f"{cc} -c firmware/crt0.S -o o/crt0.o", f"{cc} -c firmware/hal/fm1_vec.S -o o/fm1_vec.o",
              f"{cc} -c firmware/hal/fm1_isr.S -o o/fm1_isr.o",
              (f'{cc} {cf} {inc} -DFELUCCA_ID=\\"{a.id}\\" -DFELUCCA_USB_PID={USB_PID:#06x} -DAPP_VER=\\"{a.release or "dev"}\\" '
-              + "".join(f"-D{d} " for d in a.define) +
+              + ("" if a.release or a.no_dbg else "-DTX_DBG ") + "".join(f"-D{d} " for d in a.define) +
               "-c firmware/src/textura.c -o o/textura.o"
               if a.app else
               f'{cc} {cf} {inc} -DFM1_PROF_TICK -DFELUCCA_ID=\\"{a.id}\\" -DFELUCCA_USB_PID={USB_PID:#06x} -DAPP_VER=\\"bench\\" '
@@ -413,7 +416,8 @@ def main():
     shutil.copy2(o / "stack.txt", OUT / "stack.txt")
     (OUT / f"{out}.bin").write_bytes(img)
     print(f"  image  {len(img)} B of {fm1pkg_make.APP_SLOT} ({100 * len(img) // fm1pkg_make.APP_SLOT} %), "
-          f"free {fm1pkg_make.APP_SLOT - len(img)} B")
+          f"free {fm1pkg_make.APP_SLOT - len(img)} B"
+          + (("" if a.release or a.no_dbg else ", dev (TX_DBG: the debug ask)") if a.app else ""))
     print(f"  RAM    .data+.bss {ram} B + pool {pool} B of {RAM_LEN} (free {RAM_LEN - ram - pool})")
     if sym("_rtd_end"):                         # (the app: RAMTEXT holds the RAM code, then .rtdata)
         rt, rd = sym("_rt_end") - sym("_rt_start"), sym("_rtd_end") - sym("_rtd_start")

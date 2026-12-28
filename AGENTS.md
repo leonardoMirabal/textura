@@ -65,6 +65,11 @@ still to be designed (**todo**).
 - Setup: `make setup` fetches the tooling into `.local/` (venv, JieLi toolchain, 3 SDK files, Emscripten, Chromium,
   fonts); Docker runs the toolchain on macOS. Firmware: `make fm1-app` (the app image, `build/fm1/textura-app.fwsc`),
   `make fm1-bench`; the platform sources are in `firmware/` (Frodhes v0.9.5's, headers kept).
+- `TX_DBG` (the FM-1 app's dev define): the debug ask (CC 116 on channel 16, `tx_dbg_reply`, and the screen's draw
+  time) that `fm1_dbg.py`, `hil_cpu.py`, `hil_suite.py` and `fm1_uitour.py` read. `make fm1-app` builds it in (a dev
+  build, for the HIL tools); `make fm1-app REL=X.Y.Z` (the release) and `DBG=0` leave it out (CI builds `DBG=0`, the
+  fit a release ships). The panel hook (`tx_inj`) and the grain delay's room (`LN_BUS_TIMED`) stay in both. The app
+  leaves out the test engine (`TX_APP`); the host builds keep it.
 - On USB the FM-1 reads **Textura FM-1** (the device, its MIDI port and its audio interface; maker "Textura"). The
   "FM-1" keeps the web installers working: thefirmwarehub.com probes only ports named like an FM-1, and a unit on
   Textura must always take another firmware from there. It has its own
@@ -102,7 +107,7 @@ still to be designed (**todo**).
 - CI, as Frodhes' (`.github/workflows/`): `ci.yml` on every push to main and PR. A Markdown-only PR runs only the
   guard. Otherwise the host tests run on arm64 Linux in three parts (engines: `tx-test` + `tx-libcalls`;
   `tx-pristine`; `fw-test`), each after the guard. The job `host` is the required check. `firmware` builds
-  `make fm1-app` with the toolchain and SDK fetched as `make setup` does. `web` runs `make fw-web-check` in
+  `make fm1-app DBG=0` with the toolchain and SDK fetched as `make setup` does. `web` runs `make fw-web-check` in
   Playwright's image. A failure cancels the run. `release.yml`: a `textura-vX.Y.Z` tag passes the CI gate
   (`tools/ci_gate.sh`; else the tests run there), builds `make fm1-app REL=X.Y.Z` in CI and publishes a full
   release with `textura-app-X.Y.Z.fwsc` and `.json`. Notes come from `docs/releases/<tag>.md` when it exists. The

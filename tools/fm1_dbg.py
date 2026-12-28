@@ -83,7 +83,7 @@ def main():
     i, o = mido.open_input(ins[0]), mido.open_output(outs[0])
     it = ask(i, o)
     if not it:
-        raise SystemExit("fm1_dbg: no answer (an app built without LN_BUS_TIMED, or not the Textura app)")
+        raise SystemExit("fm1_dbg: no answer (a release, or an app built with DBG=0: no TX_DBG; or not the Textura app)")
     if a.json:
         print(json.dumps(it, sort_keys=True))
     else:

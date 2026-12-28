@@ -1,8 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Textura engine registry: every engine in the build (the player's selector and the bench list come from here). */
+/* Textura engine registry: every engine in the build (the player's selector and the bench list come from here).
+ * The FM-1 app (TX_APP) leaves out the test engine: no family, preset or dice path plays it there, and every lookup
+ * is by name (tx_engine_find), never by place, so nothing stored shifts; the host builds keep it, first, as before. */
 #include "tx_engine.h"
 
+#ifndef TX_APP
 extern const tx_engine_t tx_eng_test;
+#endif
 extern const tx_engine_t tx_eng_drip;
 extern const tx_engine_t tx_eng_candle;
 extern const tx_engine_t tx_eng_sparks;
@@ -40,7 +44,9 @@ extern const tx_engine_t tx_eng_ice;
 extern const tx_engine_t tx_eng_source;
 
 const tx_engine_t *const tx_engines[] = {
+#ifndef TX_APP
     &tx_eng_test,
+#endif
     &tx_eng_drip,
     &tx_eng_candle,
     &tx_eng_sparks,

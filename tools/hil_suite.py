@@ -11,7 +11,8 @@ and its headphone jack into the MOTU M6 inputs 5/6 (device "M6", 48 kHz, channel
 carries which side, and its polarity, is found from the signal). The M6's MIDI OUT is cabled into the FM-1's TRS
 MIDI IN: --midi trs sends everything there, --midi both splits each preset's commands over the two (the program
 change over one, the OUTPUT NRPN over the other, alternating) and runs the `midi` check. Debug replies (CC 116, the
-CPU) always come back over USB. The M6's gain is never touched. NRPN and program change as in docs/MANUAL.md
+CPU) always come back over USB; a release (or make fm1-app DBG=0) has no debug ask (TX_DBG off): the checks that read
+it are skipped then. The M6's gain is never touched. NRPN and program change as in docs/MANUAL.md
 (12. MIDI): NRPN on channel 5, program change on channel 1 (F001 .. F100: 0 .. 99, F101 ..: 116 ..).
 
 Checks (each prints ok / FAIL with its numbers; the exit code is the number of failures):
@@ -1525,17 +1526,23 @@ def check_midi(src, rep, presets, sec, state):
     loud = [p for p in allp if p["name"] == "STEADY RAIN"] or presets[:1]     # (steady textures: a 6 s window is
                                                                                   # the preset; thunder's would not be)
     quiet = [p for p in allp if p["name"] == "DESERT WIND"] or presets[-1:]
+    asks = {via: live.ask(via=via) for via in state.vias()}
+    dbg = any(asks.values())        # (none on any path: a release or a DBG=0 build, no TX_DBG: nothing to ask)
     for via in state.vias():
-        it = live.ask(via=via)
-        rep.ok(f"midi  {via.upper()} debug reply (CC 116)", bool(it), f"{len(it)} items")
-        live.nrpn(4, G_OUTPUT, OUT_HEADPHONES, via=via)
-        time.sleep(0.3)
-        hp = live.ask(via=via).get(69)
-        live.nrpn(4, G_OUTPUT, OUT_SPEAKERS, via=via)
-        time.sleep(0.3)
-        sp = live.ask(via=via).get(69)
-        rep.ok(f"midi  {via.upper()} NRPN OUTPUT read back", hp is not None and bool(hp & 1) and sp is not None and not sp & 1,
-               f"HEADPHONES -> {hp}, SPEAKERS -> {sp}")
+        it = asks[via]
+        if not dbg:
+            rep.skip(f"midi  {via.upper()} debug reply (CC 116), NRPN OUTPUT read back",
+                     "no debug reply on any path (a release or DBG=0 build: no TX_DBG)")
+        else:
+            rep.ok(f"midi  {via.upper()} debug reply (CC 116)", bool(it), f"{len(it)} items")
+            live.nrpn(4, G_OUTPUT, OUT_HEADPHONES, via=via)
+            time.sleep(0.3)
+            hp = live.ask(via=via).get(69)
+            live.nrpn(4, G_OUTPUT, OUT_SPEAKERS, via=via)
+            time.sleep(0.3)
+            sp = live.ask(via=via).get(69)
+            rep.ok(f"midi  {via.upper()} NRPN OUTPUT read back", hp is not None and bool(hp & 1) and sp is not None and not sp & 1,
+                   f"HEADPHONES -> {hp}, SPEAKERS -> {sp}")
         for p in (quiet[0], loud[0]):
             state.first(p)
             live.nrpn(4, G_SCNFX, FX_ALWAYS, via=via)

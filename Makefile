@@ -32,7 +32,7 @@
 #   make fm1-app       the whole app linked for the FM-1 (tools/fm1_bench.py --app: no flashing): does it fit,
 #                      every section and object over 1 KB (build/fm1/textura-app-objects.txt); ARGS=--measure: no image
 #                      REL=X.Y.Z: a release (VERSION X.Y.Z, build/fm1/textura-app-X.Y.Z.fwsc and .json; NOTES=FILE: the
-#                      json's changes)
+#                      json's changes); without REL a dev build (TX_DBG: the debug ask the HIL tools read), DBG=0 none
 #   make fm1-timing    the same table on the FM-1 over USB-MIDI (tools/fm1_timing.py; installs nothing; DEVICE lock)
 #   make fm1-dbg       the app's debug items on the FM-1 (tools/fm1_dbg.py: stacks' deepest, UI draw time, core 1,
 #                      the interrupt; ARGS="--watch 5"; installs nothing; DEVICE lock)
@@ -418,7 +418,7 @@ fm1-bench: $(FM1)/gen/fm1_cfg.h
 	python3 -I tools/fm1_bench.py $(ARGS)
 
 fm1-app:
-	python3 -I tools/fm1_bench.py --app $(if $(REL),--release $(REL) $(if $(NOTES),--notes $(NOTES),),) $(ARGS)
+	python3 -I tools/fm1_bench.py --app $(if $(REL),--release $(REL) $(if $(NOTES),--notes $(NOTES),),) $(if $(filter 0,$(DBG)),--no-dbg,) $(ARGS)
 
 fm1-dbg:
 	python3 -I tools/lock.py run DEVICE --why "make fm1-dbg" --wait 3600 -- .local/venv/bin/python -I tools/fm1_dbg.py $(ARGS)

@@ -100,6 +100,7 @@ jobs:
   # The FM-1 app (make fm1-app): the JieLi toolchain (x86_64 Linux only, tools/get_toolchain.sh) and the 3 AC79 SDK
   # files (tools/get_sdk.sh, sha256-checked) fetched from their own sources, run in Docker as on the development
   # machine; the image's checks (size, RAM, the hot code, the USB name) must pass. The package is kept as an artifact.
+  # It is built as a release is (DBG=0: no debug ask, TX_DBG off), so the fit checked is the one a release ships.
   firmware:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -121,7 +122,7 @@ jobs:
           [ -e .local/jieli/toolchain ] || sh tools/get_toolchain.sh .local/jieli
           sh tools/get_sdk.sh .local/fw-AC79_AIoT_SDK
       - name: build the app
-        run: make fm1-app
+        run: make fm1-app DBG=0
       - uses: actions/upload-artifact@v4
         with:
           name: textura-app

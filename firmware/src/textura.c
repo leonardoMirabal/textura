@@ -186,7 +186,13 @@ static int32_t tx_inj_steps(uint32_t e);        /* (the dev hook's turns: tx_inj
 /* ---- MIDI: notes on SELECTED CH (1) play the selected lane, on a lane's MIDI CH (lane n: n) that lane, pitched,
  * through SCALE (notes.c nt_midi); control changes reach the params table (a lane's on its MIDI CH, the effects on the
  * mix on channel 5: params.c); the clock and the transport go to tempo.c */
-#ifdef LN_BUS_TIMED
+/* the debug ask (CC 116 on channel 16, tx_dbg_reply) and the screen's draw time (ui_draw_timed): the FM-1's dev
+ * builds only (TX_DBG: tools/fm1_bench.py --app without --release or --no-dbg; the HIL tools ask it), never a release.
+ * LN_BUS_TIMED itself stays in every FM-1 build: it sizes the grain delay's room (lanes.c ln_bus) */
+#if defined(LN_BUS_TIMED) && defined(TX_DBG)
+#define TX_DBG_ASK
+#endif
+#ifdef TX_DBG_ASK
 /* the main loop's screen drawing (ui_draw, one part of the screen a call), timed when it drew: each call's time less
  * the audio interrupt's when one came in it (its last_us); the longest and the sum since the last ask (items 56, 57,
  * 58 below), tools/fm1_dbg.py */
@@ -202,7 +208,7 @@ static void ui_draw_timed(void)
     ui_us_sum += d; ui_us_n++;
 }
 #endif
-#ifdef LN_BUS_TIMED
+#ifdef TX_DBG_ASK
 /* the grain delay's measured room (lanes.c ln_bus), for a check on the FM-1: CC 116 on channel 16 asks, the reply is
  * CC 100 id / 101 - 102 value (14 bits, as Frodhes' CC 116 items) on channel 1: 20 the cap now, 21 the lowest cap,
  * 22 the room now (us), 23 the least room, 24 the longest audio interrupt (us), 25 the reverb (us, held), 26 the
@@ -329,7 +335,13 @@ static void tx_midi_poll(void)
         if (st == 0xF2u) { tempo_spp((uint32_t)(d1 & 127u) | (uint32_t)(d2 & 127u) << 7, src); continue; }
         if (t == 0xB0u && ch == 15u && d1 >= 116u && d1 <= 118u && tx_inj_cc(d1, d2)) continue;   /* (the dev hook) */
 #ifdef LN_BUS_TIMED
-        if (t == 0xB0u && ch == 15u && d1 == 116u) { tx_dbg_reply(); continue; }   /* (the grain room's check) */
+        if (t == 0xB0u && ch == 15u && d1 == 116u) {   /* (the grain room's check; a release takes the ask unanswered,
+                                                 * as the dev builds take it: never a control change) */
+#ifdef TX_DBG_ASK
+            tx_dbg_reply();
+#endif
+            continue;
+        }
 #endif
         if (t == 0xB0u) { if (!p_cc(ch, d1, d2)) mod_cc_in(d1, d2); continue; }   /* (not ours: the mod wheel, MOD CC) */
         if (t == 0xD0u) { mod_at(d1); continue; }
@@ -369,7 +381,7 @@ static void app_main(void)
         gr_poll();
         scn_poll();
         dice_poll();
-#ifdef LN_BUS_TIMED
+#ifdef TX_DBG_ASK
         ui_draw_timed();
 #else
         ui_draw();

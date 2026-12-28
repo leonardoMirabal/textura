@@ -1,8 +1,8 @@
 name: release
 # As Frodhes' release.yml, for Textura. A version tag (textura-v0.2.5 ...) builds the FM-1 app in CI and publishes
 # the GitHub release with its assets: textura-app-X.Y.Z.fwsc and textura-app-X.Y.Z.json (make fm1-app REL=X.Y.Z:
-# VERSION X.Y.Z in the app; the json: version, commit, date, identity, USB name and id, sha256, changes). A full
-# release (not a draft, not a prerelease), marked latest; the repository's visibility is not touched (a private
+# VERSION X.Y.Z in the app, no debug ask (TX_DBG off); the json: version, commit, date, identity, USB name and id,
+# sha256, changes). A full release (not a draft, not a prerelease), marked latest; the repository's visibility is not touched (a private
 # repository's release stays private). The notes: docs/releases/<tag>.md when the tag has one (its first paragraph
 # is the json's changes), else "Textura X.Y.Z". Every step is safe to rerun (a rerun replaces the assets).
 # The emulator on GitHub Pages (prepared, off until the repository variable PAGES_ENABLED is 'true'; it is unset
