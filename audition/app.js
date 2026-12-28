@@ -105,7 +105,7 @@ async function init() {
   window.txTest.src = () => ({ eng: srcEng, panel: !$("src-panel").hidden, laneMode, lane, run: [...laneRun], step: [0, 1, 2, 3].map(laneStepOf), cnt: [0, 1, 2, 3].map(laneCntOf),
                                held: [...srcHeld], intens: [0, 1, 2, 3].map(k => layers[k].eng === srcEng && srcIds ? srcGet(k, "ACTIVITY") : -1),
                                lit: [...document.querySelectorAll("#kb .key.lane-bar")].length,
-                               quick: quick.map(q => ({ step: q.step, cur: { ...q.cur } })), eng: [0, 1, 2, 3].map(engName), snd: [...laneSnd],
+                               quick: quick.map((q, k) => ({ step: q.step, pos: quickPos(k), cur: { ...q.cur } })), eng: [0, 1, 2, 3].map(engName), snd: [...laneSnd],
                                sel: [...document.querySelectorAll("#kb .key.lane-sel")].map(k => +k.dataset.n),
                                glow: [...document.querySelectorAll("#kb .key.lane-glow")].map(k => +k.dataset.n),
                                blink: [...document.querySelectorAll("#kb .key.lane-blink")].map(k => [+k.dataset.n, k.style.getPropertyValue("--blink")]),
@@ -116,7 +116,7 @@ async function init() {
   window.txTest.vol = (k, v) => laneVol(k, v);
   window.txTest.family = f => { setFamily(f); return { fam, snd: [...laneSnd], names: FAMILIES[fam][1].map((_, i) => soundName(i)) }; };
   window.txTest.gov = (budget) => { if (budget) M._txw_gov_budget(budget); return [0, 1, 2, 3].map(k => [M._txw_gov_cur(k), M._txw_gov_user(k)]); };
-  window.txTest.gen = k => ({ on: gen[k].on, state: genState(k), step: gen[k].step });
+  window.txTest.gen = k => ({ on: gen[k].on, state: genState(k), step: gen[k].step, act: genGet(k, "ACTIVITY") });
   window.txTest.midi = (st, d1, d2) => midiMsg({ data: [st, d1, d2] });
   window.txTest.midiMap = () => ({ map: { ...midiMap }, learn, sustain, sustained: [...sustained] });
   window.txTest.keys = () => [...document.querySelectorAll("#kb .key")].map(k => +k.dataset.n);

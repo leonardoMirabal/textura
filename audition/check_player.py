@@ -436,8 +436,17 @@ def main():
             time.sleep(1.6)
             st = page.evaluate("window.txTest.src()")
             fl = st["quick"][2]["cur"].get("FLOW", -1)
-            check(st["eng"][2] == "stream" and st["run"][2] and st["held"][2] and abs(fl - (10 + 117 * 0.25)) < 20 and st["lit"] == 5,
-                  f"quick lane: stream, one of it at activity 4 of 9, holds itself, FLOW {fl:.1f} (39 at the faders, the generator wandering around it), {st['lit']} keys lit")
+            # the generator's activity wanders around the fader (a random walk, 1 sd = min(a quarter of it, 20); the tails
+            # are the design), so FLOW is not held to the fader's 39 but to the activity it follows right now: the
+            # mapping is exact up to the glide's lag, and the wander is held to 5 sd of its width (a rare tail passes)
+            g2 = page.evaluate("window.txTest.gen(2)")
+            act, base = g2["state"][0], g2["act"]
+            wid = min(base // 4, 20)
+            fx = 10 + 117 * st["quick"][2]["pos"]
+            print(f"      (FLOW {fl:.1f}, its target {fx:.1f}, activity {act} around the fader's {base}, sd {wid})")
+            check(st["eng"][2] == "stream" and st["run"][2] and st["held"][2] and abs(fl - fx) < 8
+                  and abs(act - base) <= 5 * max(wid, 1) and st["lit"] == 5,
+                  f"quick lane: stream, one of it at activity 4 of 9, holds itself, FLOW {fl:.1f} (target {fx:.1f} from the generator's activity {act}, wandering around the fader's {base}), {st['lit']} keys lit")
             key(73)                                          # C#5: lane 4; thunder there (one-shot: re-pressed at its rate)
             page.evaluate(f"window.txTest.selectEngine({names.index('thunder')})")
             key(79)                                          # G5: the most
