@@ -130,6 +130,17 @@ static volatile int32_t mpos_nudge;
 static volatile uint8_t mpos_snap, m_start;
 static volatile uint32_t mpos_snap_v;
 #define MPOS_W ((uint32_t)TX_POS_WRAP << 8)
+/* RATE below x1 (rate.c): the laps the song position has made (the absolute tick count is laps x TX_POS_WRAP + mpos:
+ * a slow lane's position is exact over any span, tx_rate_pos), and the ratio each LFO and envelope runs at (its one
+ * lane's, when every route it has is on one lane; else the master's; rt_q's form, 0: x1); the envelopes' carry */
+static volatile uint32_t mpos_laps, mpos_snap_l;
+static volatile uint32_t m_lq[TX_LFO_N], m_eq[TX_ENV_N];
+static uint32_t m_eacc[TX_ENV_N];
+static uint32_t mpos_at(uint32_t q)             /* the song position at ratio q (the interrupt's) */
+{
+    tx_ratio_t r = rt_unpack(q);
+    return q && r.num < r.den ? tx_rate_pos(r, mpos_laps, mpos, TX_POS_WRAP) : mpos;
+}
 
 /* ---- the interrupt */
 static void mod_key_isr(uint32_t k, uint32_t vel)   /* a note on (a key, the generator, a lane's start: lanes.c) */
@@ -169,6 +180,12 @@ static void mod_env_block(uint32_t trig, uint32_t start)
         else if (t < TX_ET_EV1 + 4u) tg = ln.lev[t - TX_ET_EV1] != 0;
         else if (t >= TX_ET_LFO1 && t < TX_ET_LFO1 + TX_LFO_N) tg = m_lprev[t - TX_ET_LFO1] < 0 && mod_lfo[t - TX_ET_LFO1].out >= 0;
         else if (t == TX_ET_START) tg = start;
+        if (m_eq[i] && (m_eq[i] & 0xFFFFu) < m_eq[i] >> 16) {   /* RATE below x1: a step every den / num blocks (a
+                                                 * trigger at once), each a block's; num | den << 16 */
+            m_eacc[i] += m_eq[i] & 0xFFFFu;
+            if (m_eacc[i] >= m_eq[i] >> 16) m_eacc[i] -= m_eq[i] >> 16;
+            else if (!tg) { mod_ext[ME_ENV1 + i] = (int16_t)e->out; continue; }
+        }
         mod_sp_swap(e->p, MSP_ENV0 + i);
         tx_env_block(e, tg, gate);
         mod_sp_swap(e->p, MSP_ENV0 + i);
@@ -220,10 +237,10 @@ static void mod_block(void)
     {                                           /* the song position */
         uint32_t f = mpos_frac + mpos_inc, p = mpos + (f >> 8);
         mpos_frac = f & 255u;
-        if (mpos_snap) { p = mpos_snap_v; mpos_snap = 0; }
+        if (mpos_snap) { p = mpos_snap_v; mpos_laps = mpos_snap_l; mpos_snap = 0; }
         else if (mpos_nudge) { p += (uint32_t)mpos_nudge; mpos_nudge = 0; }
-        if ((int32_t)p < 0) p += MPOS_W;
-        while (p >= MPOS_W) p -= MPOS_W;
+        if ((int32_t)p < 0) { p += MPOS_W; mpos_laps--; }
+        while (p >= MPOS_W) { p -= MPOS_W; mpos_laps++; }
         mpos = p;
     }
     m_trig = 0; m_start = 0;
@@ -233,7 +250,8 @@ static void mod_block(void)
         mod_sp_swap(l->p, MSP_LFO0 + i);
         if ((trig && (m == TX_LM_KEY || m == TX_LM_ONESHOT)) || (m >= TX_LM_LANE1 && m <= TX_LM_LANE4 && trig >> (m - TX_LM_LANE1) & 1u) ||
             (start && l->p[TX_LP_RESTART])) tx_lfo_restart(l);
-        tx_lfo_block(l, m_lmod >> i & 1u ? m_lrate[i] : l->p[TX_LP_RATE], m_lmod >> (i + 8u) & 1u ? m_llev[i] : l->p[TX_LP_LEVEL], mpos);
+        tx_lfo_block(l, m_lmod >> i & 1u ? m_lrate[i] : l->p[TX_LP_RATE], m_lmod >> (i + 8u) & 1u ? m_llev[i] : l->p[TX_LP_LEVEL],
+                     m_lq[i] ? mpos_at(m_lq[i]) : mpos);   /* (synced: at its lane's RATE below x1) */
         mod_sp_swap(l->p, MSP_LFO0 + i);
     }
     mod_env_block(trig, start);
@@ -599,9 +617,13 @@ static void mod_pos_poll(void)
     ms = mblk_ms; p = mpos;
     el = ms - beat_t0;
     if ((int32_t)el < 0) el = 0;
-    want = ((beat_k0 * 4u) % TX_POS_WRAP + (el / bm % 768u) * 96u) % TX_POS_WRAP;
+    {
+        uint32_t t0 = (beat_k0 * 4u) % TX_POS_WRAP + (el / bm % 768u) * 96u;   /* (the laps: as the ticks, RATE) */
+        mpos_snap_l = (beat_k0 * 4u) / TX_POS_WRAP + t0 / TX_POS_WRAP;
+        want = t0 % TX_POS_WRAP;
+    }
     want = (want << 8) + (el % bm) * 24576u / bm;
-    if (want >= MPOS_W) want -= MPOS_W;
+    if (want >= MPOS_W) { want -= MPOS_W; mpos_snap_l++; }
     err = (int32_t)(want - p);
     if (err > (int32_t)(MPOS_W / 2u)) err -= (int32_t)MPOS_W;
     if (err < -(int32_t)(MPOS_W / 2u)) err += (int32_t)MPOS_W;
@@ -609,12 +631,32 @@ static void mod_pos_poll(void)
                                                  * anew, tempo.c: the position snaps there, not glides) */
     else if (!mpos_nudge) mpos_nudge = err / 8;
 }
+/* each LFO's and envelope's RATE: the lane all its routes are on, or the master (none, several lanes, the effects) */
+static void mod_rate_poll(void)
+{
+    uint32_t i, s;
+    for (i = 0; i < TX_LFO_N + TX_ENV_N; i++) {
+        uint32_t src = i < TX_LFO_N ? MS_LFO1 + i : MS_ENV1 + i - TX_LFO_N, q;
+        int one = -2;
+        for (s = 0; s < MOD_NS; s++) {
+            int o;
+            if (mslot[s].src != src || !mslot[s].tgt || mslot[s].tgt >= MT_N) continue;
+            o = mod_tgt_one(mslot[s].tgt);
+            one = o < 0 || (one != -2 && one != o) ? -1 : o;
+            if (one == -1) break;
+        }
+        q = one >= 0 && (uint32_t)one < SC_N ? rt_q[one] : rt_qm;
+        if (i < TX_LFO_N) { if (m_lq[i] != q) m_lq[i] = q; }
+        else if (m_eq[i - TX_LFO_N] != q) m_eq[i - TX_LFO_N] = q;
+    }
+}
 static void mod_poll(void)
 {
     uint32_t k, t;
     const mbuf_t *b;
     for (k = 0; k < SC_N; k++) mod_ext[ME_ACT1 + k] = (int16_t)(sc.run[k] ? sc_act_val(sc.step[k]) * 258u : 0u);
     mod_pos_poll();
+    mod_rate_poll();
     for (k = 0; k < SC_N; k++)                  /* HOW MANY changed by hand under a route: the new base */
         if (m_cb_ok[k] && sc_cnt_of(k) != m_capplied[k]) { m_cbase[k] = (uint8_t)sc_cnt_of(k); m_capplied[k] = m_cbase[k]; }
     mod_routes();

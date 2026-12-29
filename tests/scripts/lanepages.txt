@@ -1,4 +1,4 @@
-# the lane pages (SELECT from the home page, past the selected lane's SOUND pages: the source first, then the mixer): HOW MANY, HOW ACTIVE, PAN, ON / MUTE, each the four lanes as rows, Kn
+# the lane pages (SELECT from the home page, past the selected lane's SOUND pages: the source first, then the mixer): HOW MANY, HOW ACTIVE, RATE, PAN, ON / MUTE, each the four lanes as rows, Kn
 # lane n's (no lane to pick first); the home page is the lanes' volumes (MIXER VOLUME is gone); no button lights for
 # them; HOME: the home page, HOME again back to the page left (P7), its footer naming it. F034: waterfall, brook, wren,
 # wind
@@ -10,7 +10,7 @@
 2580 turn 0 1
 2590 expect state page SOUND_2/2
 2600 turn 0 1
-2620 expect state page LANES_1/4
+2620 expect state page LANES_1/5
 2620 expect state lab1 HOW_MANY
 2620 expect state leds OCT+_REC
 2650 shot
@@ -22,23 +22,35 @@
 2720 expect state edited 1
 # HOW ACTIVE: K3 two up, lane 3 only
 2800 turn 0 1
-2820 expect state page LANES_2/4
+2820 expect state page LANES_2/5
 2830 turn 4 2
 2850 expect state act2 3
 2850 expect state act1 3
 # (the card shows the step as the keys give it, 1 .. 9: "3", not "3/8")
 2850 expect state card2 3
 2850 expect state card1 3
+# RATE: K1 two down (lane 1 at /2), K4 one up (lane 4 at x1.5); ALGORITHM: the MASTER RATE
+2860 turn 0 1
+2870 expect state page LANES_3/5
+2870 expect state lab1 RATE
+2872 turn 2 -2
+2874 turn 5 1
+2880 expect state rate0 /2
+2880 expect state rate3 x1.5
+2880 expect state rate1 x1
+2895 expect state ratepv0 112
+2895 expect state ratepv3 137
+2885 shot
 # PAN: K4 to the right by 10, lane 4 only
 2900 turn 0 1
-2920 expect state page LANES_3/4
+2920 expect state page LANES_4/5
 2925 expect state pan3 92
 2930 turn 5 10
 2950 expect state pan3 102
 2950 expect state pan2 30
 # ON / MUTE: K1 down mutes lane 1, up: on again; K2 down: lane 2 muted
 3000 turn 0 1
-3020 expect state page LANES_4/4
+3020 expect state page LANES_5/5
 3030 turn 2 -1
 3050 expect state mute0 1
 3060 turn 2 1

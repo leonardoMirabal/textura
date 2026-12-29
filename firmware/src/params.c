@@ -11,11 +11,14 @@
  *                     scene's records of them are skipped)
  *           42 .. 47  reserved (a lane's COMPRESSOR, one firmware's: a scene's records of them are ignored)
  *           48 49     GROOVE: the lane's PART (AUTO PULSE OFFBEAT FILL FREE), CYCLE (AUTO, 2 .. 9 pulses over the span)
+ *           50        RATE: the lane's offset over the MASTER RATE (rate.c: /256 .. x16, 16 = x1; CC 12)
  *   global  0 .. 11   GRAIN DELAY (tx_fx_grain_params order)   12 its SYNC (tempo.c)
  *           16 .. 25  REVERB (tx_fx_reverb_params order)
  *           26 .. 31  COMPRESSOR: COMP THR ATK REL RAT MKUP (tx_comp_params order; Frodhes' COMPRESSOR's)
  *           32 .. 37  TEMPO: BPM (40 .. 240) FINE (BPM in tenths) STATUS (read only) TRANSPORT TAP (over 63: a tap)
  *                     PRESETS CHANGE TEMPO (a scene's load sets its tempo: NO / YES, in the settings)
+ *           39        MASTER RATE (rate.c: the landscape's time, /256 .. x16, 16 = x1; CC 13; in the settings with the
+ *                     tempo, and in a scene beside it: a load sets it only with PRESETS CHANGE TEMPO at YES)
  *           38        EFFECTS ON LOAD (ALWAYS, the plugin's default: a scene's load sets the DRIVE, FILTER,
  *                     COMPRESSOR, GRAIN and REVERB; SMART: it sets them unless the player has turned one since the
  *                     last load that did, then they stay, "FX: YOURS"; NEVER, the FM-1's default: they stay; in the
@@ -110,10 +113,10 @@ typedef char p_lanes_fit[SC_N <= 16u ? 1 : -1];
 #endif
 #define NOID_P 0xFFFFu
 enum { PL_SOUND, PL_COUNT, PL_ACTIVE, PL_LEVEL, PL_PAN, PL_CARD0 = 8, PL_ODRIVE0 = 32, PL_OFILTER0 = 36, PL_GPART = 48,
-       PL_GCYC };   /* (PL_OFILTER0:
+       PL_GCYC, PL_RATE };   /* (PL_OFILTER0:
                                                  * the retired lane FILTER's ids, 36 .. 41) */
 enum { PG_GRAIN0 = 0, PG_GSYNC = 12, PG_REVERB0 = 16, PG_COMP0 = 26, PG_BPM = 32, PG_FINE, PG_STATUS, PG_RUN, PG_TAP,
-       PG_SCNTEMPO, PG_SCNFX, PG_CLOCK = 40, PG_INUSB, PG_INTRS, PG_OUT, PG_COLOR, PG_OUTPUT, PG_BINAMT, PG_BINHEAD, PG_DRIVE0 = 48, PG_MF0 = 52, PG_N_ = 56,
+       PG_SCNTEMPO, PG_SCNFX, PG_RATE, PG_CLOCK = 40, PG_INUSB, PG_INTRS, PG_OUT, PG_COLOR, PG_OUTPUT, PG_BINAMT, PG_BINHEAD, PG_DRIVE0 = 48, PG_MF0 = 52, PG_N_ = 56,
        PG_GRV0 = 56, PG_GTYPE, PG_GSHIFT, PG_SCALE, PG_ROOT, PG_SELCH, PG_LCH0, PG_SCMODE = PG_LCH0 + 4, PG_TRANS,
        PG_MS0 = 96, PG_MFHR = 100 };   /* (PG_MS0: the M/S, MID SIDE WIDTH MONO; past every lane's channel of the plugin's 16;
                          * PG_MFHR: the FILTER's HP RESO, appended after it. PG_OUTPUT:
@@ -154,7 +157,7 @@ static uint8_t p_chg = 5u;                      /* FX CHANNEL (1-based; 0 OFF) *
 /* how a value reads */
 enum { F_NUM, F_ENUM, F_ONOFF, F_SOUND, F_COUNT, F_ACTIVE, F_PAN, F_HZ_FL, F_MS_GD, F_MS_GS, F_MS_PD, F_SEMI,
        F_PLUS1, F_DIV, F_BPM, F_BPM10, F_STATUS, F_RUN, F_THR, F_R10, F_GAIN, F_MIX, F_HZ_LO, F_HZ_HI, F_GRV, F_MCH, F_NOTE,
-       F_TRANS, F_DB, F_W2, F_PCT };   /* (F_DB: the M/S's MID, SIDE: -INF, -57.0 .. +6.0 dB; F_W2: its WIDTH, 2 % a step;
+       F_TRANS, F_DB, F_W2, F_PCT, F_RATE };   /* (F_DB: the M/S's MID, SIDE: -INF, -57.0 .. +6.0 dB; F_W2: its WIDTH, 2 % a step;
                                  * F_PCT: 0 .. 100 %, OUTPUT's binaural AMOUNT) */
 static const char *const N_DRIVE[] = {"FDRV", "KHLON", "TSH8", "OHCD", "BHLUE"};
 static const char *const N_REVERB[] = {"OFF", "ROOM", "HALL", "INFINITE", "DARK", "DRIFT", "SWELL", "PLATE"};
@@ -295,6 +298,7 @@ static const p_gx_t PGX[] = {
     {PG_GRV0, "AMOUNT", 127, F_NUM, TX_GR_AMOUNT_DEF}, {PG_GTYPE, "TYPE", TX_GR_NTYPES - 1u, F_GRV, TX_GR_TYPE_DEF},
     {PG_GSHIFT, "SHIFT", 31, F_NUM, 0}, {PGX_LANE | PL_GPART, "PART", TX_GRP_N - 1, F_ENUM, 0},
     {PGX_LANE | PL_GCYC, "CYCLE", 8, F_GRV, 0},
+    {PGX_LANE | PL_RATE, "RATE", TX_RATE_N - 1u, F_RATE, TX_RATE_X1}, {PG_RATE, "MASTER RATE", TX_RATE_N - 1u, F_RATE, PGX_NODEF},
     {PG_SCMODE, "MODE", 2, F_ENUM, PGX_NODEF}, {PG_SCALE, "SCALE", NT_NSCALE - 1u, F_ENUM, PGX_NODEF},
     {PG_ROOT, "ROOT", 11, F_NOTE, PGX_NODEF}, {PG_TRANS, "TRANSP", 48, F_TRANS, PGX_NODEF},
     {PG_SELCH, "SELECTED CH", 16, F_MCH, PGX_NODEF}, {PG_LCH0, "LANE 1 CHANNEL", 16, F_MCH, PGX_NODEF},
@@ -545,6 +549,7 @@ static int32_t p_get(uint32_t id)
         case PG_OUT: return (int32_t)tm_get(TG_OUT);
         case PG_SCNTEMPO: return (int32_t)tm_get(TG_SCNTEMPO);
         case PG_SCNFX: return scn_fx_mode;
+        case PG_RATE: return rt_master;
         case PG_COLOR: return p_color;
         case PG_OUTPUT: return p_output;
         case PG_BINAMT: return p_binamt;
@@ -576,6 +581,7 @@ static int32_t p_get(uint32_t id)
     case PL_PAN: return sc.pan[s];
     }
     if (i == PL_GPART || i == PL_GCYC) return gr_set[i - PL_GPART][s];
+    if (i == PL_RATE) return rt_lane[s];
     if (i >= PL_CARD0 && i < PL_CARD0 + SCD_MAX) return p_card_get(s, i - PL_CARD0);
     return 0;
 }
@@ -599,6 +605,7 @@ static void p_set(uint32_t id, int32_t v)
         case PG_OUT: tempo_out((uint32_t)v); break;
         case PG_SCNTEMPO: tempo_scene_flag((uint32_t)v); break;
         case PG_SCNFX: scn_fx_mode = (uint8_t)v; break;
+        case PG_RATE: rt_set_master((uint32_t)v); break;
         case PG_COLOR: color_apply((uint32_t)v); break;
         case PG_OUTPUT: p_output = (uint8_t)v; ln_fx(LN_FX_PHONES, 0, 0, (uint32_t)v); break;
         case PG_BINAMT: p_binamt = (uint8_t)v; if (!mod_holds(id)) ln_fx(LN_FX_PHONES, 0, 1, (uint32_t)v); break;   /* (lanes.c:
@@ -653,6 +660,7 @@ static void p_set(uint32_t id, int32_t v)
     case PL_PAN: sc_pan(s, (uint32_t)v); return;
     }
     if (i == PL_GPART || i == PL_GCYC) { gr_set[i - PL_GPART][s] = (uint8_t)v; return; }
+    if (i == PL_RATE) { rt_set_lane(s, (uint32_t)v); return; }
     if (i >= PL_CARD0 && i < PL_CARD0 + SCD_MAX) { p_card_set(s, i - PL_CARD0, (uint32_t)v); return; }
 }
 /* a value as the screen writes it, and its unit apart (0: none); p_text_v: the text of value v (the desktop plugin's
@@ -712,6 +720,7 @@ static const char *p_text_v(uint32_t id, int32_t v, char *t)
     }
     case F_W2: p_fmt_int(t, v * 2); return "%";   /* (the M/S's WIDTH) */
     case F_PCT: p_fmt_int(t, v); return "%";      /* (OUTPUT's binaural AMOUNT) */
+    case F_RATE: rt_text(tx_rate_step((uint32_t)v), t); return 0;   /* (a step: "x1", "/4", "x1.5") */
     case F_THR: {                               /* "-20": 0 .. -40 dBFS (Frodhes' THR) */
         int32_t d = (v * 400 + 635) / 1270;
         if (d) { t[0] = '-'; p_fmt_int(t + 1, d); } else p_strcpy(t, "0", 1);
@@ -776,7 +785,7 @@ static void p_init(void)
 /* ---- MIDI: CC numbers (the lane's channel: P_CC_LANE; channel 5: P_CC_GLOBAL), NRPN */
 typedef struct { uint8_t cc, idx; } p_cc_t;
 static const p_cc_t P_CC_LANE[] = {
-    {7, PL_LEVEL}, {10, PL_PAN}, {20, PL_SOUND}, {21, PL_COUNT}, {22, PL_ACTIVE},
+    {7, PL_LEVEL}, {10, PL_PAN}, {20, PL_SOUND}, {21, PL_COUNT}, {22, PL_ACTIVE}, {12, PL_RATE},
     {14, PL_CARD0}, {15, PL_CARD0 + 1}, {16, PL_CARD0 + 2}, {17, PL_CARD0 + 3}, {18, PL_CARD0 + 4}, {19, PL_CARD0 + 5},
     {23, PL_CARD0 + 6}, {24, PL_CARD0 + 7},
 };
@@ -795,7 +804,7 @@ static const p_cc_t P_CC_GLOBAL[] = {
     {76, PG_DRIVE0 + TX_DR_AMOUNT}, {77, PG_DRIVE0 + TX_DR_TONE}, {78, PG_DRIVE0 + TX_DR_MIX}, {79, PG_DRIVE0 + TX_DR_TYPE},
     {75, PG_MF0 + TX_MF_LOW}, {74, PG_MF0 + TX_MF_HIGH}, {71, PG_MF0 + TX_MF_RESO}, {70, PG_MF0 + TX_MF_SLOPE},
     {29, PG_MFHR},                              /* (the FILTER's HP RESO: CC 29, free on every channel's lists; 71 LP RESO) */
-    {3, PG_BPM}, {9, PG_TAP}, {80, PG_RUN}, {84, PG_GRV0}, {72, PG_SCALE}, {73, PG_ROOT}, {68, PG_SCMODE}, {69, PG_TRANS},
+    {3, PG_BPM}, {9, PG_TAP}, {13, PG_RATE}, {80, PG_RUN}, {84, PG_GRV0}, {72, PG_SCALE}, {73, PG_ROOT}, {68, PG_SCMODE}, {69, PG_TRANS},
     {25, PG_MS0 + TX_MS_MID}, {26, PG_MS0 + TX_MS_SIDE}, {27, PG_MS0 + TX_MS_WIDTH}, {28, PG_MS0 + TX_MS_MONO},   /* (the
                                                  * M/S: CC 25 .. 28, free on every channel's lists) */
 };

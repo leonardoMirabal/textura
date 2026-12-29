@@ -53,7 +53,7 @@
 4191 expect state page SOUND_1/2
 4192 turn 0 1
 4193 turn 0 1
-4195 expect state page LANES_1/4
+4195 expect state page LANES_1/5
 4198 btn 1
 4278 expect state sel 4
 4278 expect state page LANDSCAPE

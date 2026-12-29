@@ -101,10 +101,10 @@ enum { G_LAND, G_SOUND, G_LANES, G_FX, G_COMP, G_DRIVE, G_MFILT, G_GRAIN, G_REVE
 static const char *const G_TITLE[G_N] = {"LANDSCAPE", "SOUND", "LANES", "PERFORM", "COMPRESSOR", "DRIVE", "FILTER",
                                          "GRAIN", "REVERB", "M/S", "LFO", "ENV", "MATRIX", "GROOVE", "TEMPO", "SCALE", "MIDI",
                                          "MIDI IN", "OUTPUT", "DISPLAY"};
-static const uint8_t G_NSUB[G_N] = {1, 0, 4, 1, 2, 1, 1, 4, 3, 1, 3, 2, 1, 2, 1, 1, 1, 1, 1, 1};   /* (SOUND: as many as its cards
+static const uint8_t G_NSUB[G_N] = {1, 0, 5, 1, 2, 1, 1, 4, 3, 1, 3, 2, 1, 2, 1, 1, 1, 1, 1, 1};   /* (SOUND: as many as its cards
                                                  * need; ENV: a FOLLOW has one) */
 /* the pages' titles on the screen, by what they do, the groups' pages in order (SOUND: "SOUND"; a FOLLOW: "FOLLOW") */
-static const char *const PG_T[] = {"TEXTURA", "HOW MANY", "HOW ACTIVE", "PAN", "ON / MUTE", "PERFORM", "COMPRESSOR",
+static const char *const PG_T[] = {"TEXTURA", "HOW MANY", "HOW ACTIVE", "RATE", "PAN", "ON / MUTE", "PERFORM", "COMPRESSOR",
                                    "COMP RELEASE", "DRIVE", "FILTER", "DELAY", "DELAY MOTION", "GRAINS", "GRAIN TONE",
                                    "REVERB", "REVERB SPACE", "SHIMMER", "M/S", "LFO", "LFO PHASE", "LFO LEVEL", "ENV",
                                    "ENV SHAPE", "MOD MATRIX", "GROOVE", "GROOVE LANES", "TEMPO", "SCALE", "MIDI CLOCK",
@@ -182,8 +182,9 @@ static const uint16_t G_ALG_[G_N] = {NOID, NOID, NOID, ALG_REVERB, ALG_COMP, ALG
                                                  * page, named on the ALGORITHM line */
 static const char *const G_ALGN_[G_N] = {0, 0, 0, "REVERB TYPE", "COMP", "DRIVE TYPE", "SLOPE", "FREEZE", "REVERB TYPE", 0, 0, 0,
                                          0, "GROOVE TYPE", 0, "SCALE", 0, "SELECTED CH", 0, 0};
-#define G_ALG(g) G_ALG_[g]
-#define G_ALGN(g) G_ALGN_[g]
+#define UI_RATE (ui_g == G_LANES && ui_sub == 2u)   /* the lanes' RATE page: ALGORITHM the MASTER RATE */
+#define G_ALG(g) ((g) == G_LANES && ui_sub == 2u ? PID(P_GLOBAL, PG_RATE) : G_ALG_[g])
+#define G_ALGN(g) ((g) == G_LANES && ui_sub == 2u ? "MASTER" : G_ALGN_[g])
 enum { E_HEADER = 0, E_TITLE = 1, E_ROW0 = 2, E_FOOTER = 6, E_N = 7 };
 
 static uint8_t ui_g, ui_sub;                    /* the page: its group, its sub-page */
@@ -466,8 +467,8 @@ static uint32_t ui_row_id(uint32_t k)
         uint32_t i = ui_sub * 4u + k;
         return sc.snd[sc.sel] >= 0 && i < p_cards(sc.sel)->n ? PID(P_LS(sc.sel), PL_CARD0 + i) : NOID;
     }
-    if (ui_g == G_LANES) return ui_sub < 3u && sc.snd[k] >= 0 ? PID(P_LS(k), ui_sub == 2u ? PL_PAN : PL_COUNT + ui_sub) : NOID;   /* (HOW MANY, HOW
-                                                 * ACTIVE, PAN: lane k's; ON / MUTE: drawn, turned here) */
+    if (ui_g == G_LANES) return ui_sub < 4u && sc.snd[k] >= 0 ? PID(P_LS(k), ui_sub == 3u ? PL_PAN : ui_sub == 2u ? PL_RATE : PL_COUNT + ui_sub) : NOID;   /* (HOW MANY, HOW
+                                                 * ACTIVE, RATE, PAN: lane k's; ON / MUTE: drawn, turned here) */
     if (ui_g < G_FX || UI_GLANES) return NOID;
     {
         uint32_t id = FX_IDS[G_FX0[ui_g] + (ui_g == G_ENV && ui_env >= TX_ENV_N ? 2u : ui_sub)][k];
@@ -1358,7 +1359,7 @@ static void draw_footer(void)
         else ft_c(7, ui_g == G_TEMPO ? "PLAY: TAP, HOLD: START / STOP" : ui_g == G_MIDI ? "CLOCK OUT: IN MASTER" :
                  "THE SCREEN'S COLOUR, KEPT", FC_LAB);
         if (ui_g == G_LANES) {                  /* (SELECT walks them) */
-            p_strcpy(t, "SELECT: NEXT > ", 31); p_cat(t, ui_title_of(ui_sub < 3u ? G_LANES : G_FX, ui_sub < 3u ? ui_sub + 1u : 0u), 31);
+            p_strcpy(t, "SELECT: NEXT > ", 31); p_cat(t, ui_title_of(ui_sub < 4u ? G_LANES : G_FX, ui_sub < 4u ? ui_sub + 1u : 0u), 31);
             ft_c(22, t, FC_DIM);
         }
         else if (ui_g == G_SOUND) ft_c(22, "OCT - / +: OTHER LANE", FC_DIM);
@@ -2000,7 +2001,7 @@ static void ui_knob(uint32_t k, int32_t d)
     if (ui_latched()) { ui_learn(k, d); ui_latch_t = fm1_ms - (LATCH_MS - 800u); if (!ui_latch_t) ui_latch_t = 1u; return; }
                                                 /* (latched: this turn's detents, until 800 ms after the last) */
     ui_hot(k);
-    if (ui_g == G_LANES && ui_sub == 3u) { if (sc.snd[k] >= 0 && sc.mute[k] != (d < 0)) ui_lane_mute(k); return; }   /* (ON
+    if (ui_g == G_LANES && ui_sub == 4u) { if (sc.snd[k] >= 0 && sc.mute[k] != (d < 0)) ui_lane_mute(k); return; }   /* (ON
                                                  * / MUTE: up on, down muted) */
     if (UI_GLANES) { if (sc.snd[k] >= 0) ui_role_set(k, (uint32_t)clampi((int32_t)ui_role(k) + d, 0, ROLE_N - 1)); return; }
     if (ui_g != G_LAND) {

@@ -1,0 +1,162 @@
+# RATE (rate.c): each lane's time over the MASTER RATE (lane 50, CC 12 on the lane's channel; global 39, CC 13 on the
+# globals' channel; LANES 3/5, K1 .. K4 the lanes, ALGORITHM the master); the lane plays at master x lane, clamped to
+# /256 .. x16 (" CAP"); its engine told TX_PID_RATE (ratepv: 128 + 16 log2 r), its generator the ratio; a synced LFO or
+# an envelope runs at its one lane's ratio, else the master's (lfoq, envq); the song position of a slow lane is the
+# song's scaled, exact from START and from a Song Position (lbeat: its beat; mlaps: the song's laps of 192 bars)
+1700 expect state rate0 x1
+1700 expect state ratepv0 128
+1700 expect state p032 16
+1700 expect state p427 16
+# CC 12: lane 1 /4 (61), lane 2 /64 (21), lane 3 /256 (0), lane 4 x16 (127)
+1710 midi 0xB0 12 61
+1710 midi 0xB1 12 21
+1710 midi 0xB2 12 0
+1710 midi 0xB3 12 127
+1740 expect state rate0 /4
+1740 expect state rate1 /64
+1740 expect state rate2 /256
+1740 expect state rate3 x16
+1740 expect state p032 12
+1740 expect state ratepv0 96
+1740 expect state ratepv1 32
+1740 expect state ratepv2 0
+1740 expect state ratepv3 192
+1740 expect state genrate0 1/4
+1740 expect state genrate3 16/1
+# CC 13: the master /2 (72): lane 1 /8, lane 3 clamped at /256, lane 4 x8
+1750 midi 0xB4 13 72
+1780 expect state p427 14
+1780 expect state rate0 /8
+1780 expect state rate2 /256_CAP
+1780 expect state rate3 x8
+1780 expect state ratepv0 80
+1780 expect state ratepv2 0
+1780 expect state genrate2 1/256
+# MATRIX slot 1: LFO 1 > L1 PAN: LFO 1 at lane 1's /8; LFO 2 (no route) and the envelopes at the master's /2
+1800 btn 10
+1820 expect state page MATRIX
+1830 turn 2 1
+1840 turn 3 2
+1850 turn 4 30
+1870 expect state card0 LFO_1
+1870 expect state card1 L1_PAN
+1880 expect state lfoq0 /8
+1880 expect state lfoq1 /2
+1880 expect state envq0 /2
+# the master back to x1 (85): LFO 1 at lane 1's /4, the others x1
+1900 midi 0xB4 13 85
+1930 expect state lfoq0 /4
+1930 expect state lfoq1 x1
+1930 expect state rate2 /256
+# a clock leads (100 BPM, 25 ms a pulse): START: the song at 0, every lane's song at 0
+2000 midi 0xFA 0 0
+2000 midi 0xF8 0 0
+2025 midi 0xF8 0 0
+2050 midi 0xF8 0 0
+2075 midi 0xF8 0 0
+2100 midi 0xF8 0 0
+2125 midi 0xF8 0 0
+2150 midi 0xF8 0 0
+2175 midi 0xF8 0 0
+2200 midi 0xF8 0 0
+2225 midi 0xF8 0 0
+2250 midi 0xF8 0 0
+2275 midi 0xF8 0 0
+2300 midi 0xF8 0 0
+2325 midi 0xF8 0 0
+2350 midi 0xF8 0 0
+2375 midi 0xF8 0 0
+2400 midi 0xF8 0 0
+2425 midi 0xF8 0 0
+2450 midi 0xF8 0 0
+2475 midi 0xF8 0 0
+2500 midi 0xF8 0 0
+2525 midi 0xF8 0 0
+2550 midi 0xF8 0 0
+2575 midi 0xF8 0 0
+2600 midi 0xF8 0 0
+2625 midi 0xF8 0 0
+2650 midi 0xF8 0 0
+2675 midi 0xF8 0 0
+2700 midi 0xF8 0 0
+2725 midi 0xF8 0 0
+2750 midi 0xF8 0 0
+2775 midi 0xF8 0 0
+2800 midi 0xF8 0 0
+2825 midi 0xF8 0 0
+2850 midi 0xF8 0 0
+2875 midi 0xF8 0 0
+2900 midi 0xF8 0 0
+2925 midi 0xF8 0 0
+2950 midi 0xF8 0 0
+2975 midi 0xF8 0 0
+2990 expect state mlaps 0
+2990 expect state lbeat0 0
+2990 expect state lbeat1 0
+2990 expect state lbeat3 1
+# Stop, a Song Position of 4096 16ths (98 304 ticks: a lap of 73 728 and 24 576), Continue: lane 1 (/4) at beat 256,
+# lane 2 (/64) at 16, exact; lane 4 (x8: the song's own) a lap past, at 257
+3000 midi 0xFC 0 0
+3010 midi 0xF2 0 32
+3020 midi 0xFB 0 0
+3020 midi 0xF8 0 0
+3045 midi 0xF8 0 0
+3070 midi 0xF8 0 0
+3095 midi 0xF8 0 0
+3120 midi 0xF8 0 0
+3145 midi 0xF8 0 0
+3170 midi 0xF8 0 0
+3195 midi 0xF8 0 0
+3220 midi 0xF8 0 0
+3245 midi 0xF8 0 0
+3270 midi 0xF8 0 0
+3295 midi 0xF8 0 0
+3320 midi 0xF8 0 0
+3345 midi 0xF8 0 0
+3370 midi 0xF8 0 0
+3395 midi 0xF8 0 0
+3420 midi 0xF8 0 0
+3445 midi 0xF8 0 0
+3470 midi 0xF8 0 0
+3495 midi 0xF8 0 0
+3520 midi 0xF8 0 0
+3545 midi 0xF8 0 0
+3570 midi 0xF8 0 0
+3595 midi 0xF8 0 0
+3620 midi 0xF8 0 0
+3645 midi 0xF8 0 0
+3670 midi 0xF8 0 0
+3695 midi 0xF8 0 0
+3720 midi 0xF8 0 0
+3745 midi 0xF8 0 0
+3770 midi 0xF8 0 0
+3795 midi 0xF8 0 0
+3820 midi 0xF8 0 0
+3845 midi 0xF8 0 0
+3870 midi 0xF8 0 0
+3895 midi 0xF8 0 0
+3920 midi 0xF8 0 0
+3945 midi 0xF8 0 0
+3970 midi 0xF8 0 0
+3995 midi 0xF8 0 0
+4000 expect state mlaps 1
+4000 expect state lbeat0 256
+4000 expect state lbeat1 16
+4000 expect state lbeat3 257
+4010 midi 0xFC 0 0
+# the RATE page (LANES 3/5): K2 one down (lane 2 /96), ALGORITHM one down (the master /1.5)
+4600 btn 8
+4620 turn 0 1
+4622 turn 0 1
+4624 turn 0 1
+4626 turn 0 1
+4628 turn 0 1
+4640 expect state page LANES_3/5
+4640 expect state lab0 RATE
+4650 turn 3 -1
+4660 turn 1 -1
+4680 expect state p427 15
+4680 expect state msg MASTER_/1.5
+4690 expect state p132 3
+4700 shot
+4800 end

@@ -321,7 +321,8 @@ static void sc_quick_tick(uint32_t k, int jump)
 }
 /* a one-shot engine's next press: an exponential gap around the mean at the place (C4's gap .. C6's; the press rate
  * ra + (rb - ra) x^2.5 between them: each step sounds the same more, tx_core_lin.h) */
-static uint32_t sc_quick_gap(uint32_t k)
+static uint32_t rt_gap(uint32_t k, uint32_t ms, uint32_t r, uint32_t rb);   /* (rate.c: RATE's spacing) */
+static uint32_t sc_quick_gap_r(uint32_t k, int rated)
 {
     const ls_quick_t *q = sc.q[k];
     uint32_t x = sc_quick_pos(k), mean, nl, b, ra, rb, r;
@@ -331,8 +332,11 @@ static uint32_t sc_quick_gap(uint32_t k)
     mean = 10000000u / (r ? r : 1u);                         /* ms */
     nl = (tx_neglog2_f(tx_rand(&sc.rng)) * 2839u) >> 12;           /* -ln u, Q12 */
     mean = ((mean >> 4) * nl) >> 8;
-    return mean < SC_PRESS_MS ? SC_PRESS_MS : mean > 600000u ? 600000u : mean;
+    mean = mean < SC_PRESS_MS ? SC_PRESS_MS : mean > 600000u ? 600000u : mean;
+    if (rated) mean = rt_gap(k, mean, r, rb);              /* (RATE: rate.c; the first press keeps real time) */
+    return mean < SC_PRESS_MS ? SC_PRESS_MS : mean;
 }
+static uint32_t sc_quick_gap(uint32_t k) { return sc_quick_gap_r(k, 1); }
 
 /* ---- the player's lane actions */
 static void sc_start(uint32_t k, int on)        /* laneStart: the lane plays on its own, or stops (tails ring) */
@@ -341,11 +345,11 @@ static void sc_start(uint32_t k, int on)        /* laneStart: the lane plays on 
     sc.q_next[k] = 0;
     if (on && !sc_is_src(k)) sc_quick_tick(k, 1);   /* (a classic engine: its settings first, no glide) */
     if (on && sc_oneshot(k)) {                  /* (its first strike after a gap: within ~2.5 s, so the rarest step */
-        uint32_t g = sc_quick_gap(k);           /* is never silent) */
+        uint32_t g = sc_quick_gap_r(k, 0);      /* is never silent) */
         if (g > SC_PRESS_MS + 2500u) g = SC_PRESS_MS + tx_rand(&sc.rng) % 2500u;
         sc.q_next[k] = fm1_ms + g + 1u;
     }
-    if (on && sc_turned(k)) sc.q_next[k] = fm1_ms + sc_quick_gap(k) + 1u;   /* (held now, turned over later) */
+    if (on && sc_turned(k)) sc.q_next[k] = fm1_ms + sc_quick_gap_r(k, 0) + 1u;   /* (held now, turned over later) */
     sc_sync(k);
 }
 static void sc_step(uint32_t k, uint32_t w);

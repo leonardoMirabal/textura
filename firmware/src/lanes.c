@@ -28,6 +28,7 @@
 #include "tx_core_mix.h"
 #include "tx_fx.h"
 #include "tx_core_gen.h"
+#include "tx_rate.h"
 #include "tx_core_gov.h"
 #include "tx_core_ring.h"
 
@@ -95,7 +96,7 @@
 #endif
 
 enum { LN_EV_KEY, LN_EV_PARAM, LN_EV_PAN, LN_EV_SWAP, LN_EV_OFF, LN_EV_FX, LN_EV_GEN_ON, LN_EV_GEN_PARAM,
-       LN_EV_GEN_MUTE, LN_EV_HOST, LN_EV_GSYNC, LN_EV_TRIM, LN_EV_GATE };
+       LN_EV_GEN_MUTE, LN_EV_HOST, LN_EV_GSYNC, LN_EV_TRIM, LN_EV_GATE, LN_EV_RATE };
 
 /* the source's hosted engine (tx_eng_source.c): its own parameters, set over the source's curves until the sound
  * (PRESET or TYPE) changes */
@@ -137,6 +138,8 @@ static struct {
     uint32_t dropped;                           /* events lost to a full queue (a test reads it: must stay 0) */
     tx_gen_t gen[LN_N];                         /* the lanes' generators */
     uint8_t gen_on[LN_N], gen_mute[LN_N];       /* mute: no notes (a classic engine: its activity map plays it) */
+    uint8_t rate_pv[LN_N];                      /* the lane's RATE as its engine has it (TX_PID_RATE's value; 128: x1, as
+                                                 * an engine starts: a new one is told only when it differs) */
     int8_t int_id[LN_N];                        /* the lane engine's ACTIVITY (the source's), -1: none */
     uint32_t gen_seed[LN_N];                    /* set by ln_gen_on before its event */
     tx_gov_t gov;
@@ -282,7 +285,7 @@ static void ln_init(void)
 #ifdef LN_BUS_TIMED
     ln.mix.bus = ln_bus;
 #endif
-    for (i = 0; i < LN_N; i++) { tx_gen_init(&ln.gen[i], 1u + i); ln.int_id[i] = -1; ln.ar[i] = (uint8_t)i; }
+    for (i = 0; i < LN_N; i++) { tx_gen_init(&ln.gen[i], 1u + i); ln.int_id[i] = -1; ln.ar[i] = (uint8_t)i; ln.rate_pv[i] = 128u; }
     ln.spare = LN_N;   /* (the player's first
                                                          * generator call: its parameter, seeded 1 + lane) */
     tx_gov_init(&ln.gov, LN_N, LN_GOV_POOL_US);
@@ -348,6 +351,7 @@ static int ln_gen_on(uint32_t k, uint32_t on, uint32_t seed)
 }
 static int ln_gen_param(uint32_t k, uint32_t id, uint32_t v) { return ln_q(LN_EV_GEN_PARAM, k, id, v, 0); }
 static int ln_gen_mute(uint32_t k, uint32_t m) { return ln_q(LN_EV_GEN_MUTE, k, m != 0, 0, 0); }
+static int ln_rate(uint32_t k, uint32_t m, uint32_t l) { return ln_q(LN_EV_RATE, k, m, l, 0); }   /* (rate.c) */
 /* the lane's source: its hosted engine's parameter id set to v (rel: released, back to the source's own) */
 static int ln_host(uint32_t k, uint32_t id, uint32_t v, uint32_t rel) { return ln_q(LN_EV_HOST, k, id, v, rel != 0); }
 static int ln_gsync(uint32_t smp) { return ln_q(LN_EV_GSYNC, 0, smp >> 16 & 0xFFu, smp & 0xFFu, smp >> 8 & 0xFFu); }   /* the grain delay's
@@ -430,6 +434,7 @@ static void ln_event(const ln_ev_t *v)
             while (*a && *a == *b) { a++; b++; }
             if (*a == *b) ln.int_id[k] = (int8_t)ln_act_id(e);   /* (the player's: the source only) */
             ln.gov.cur[k] = 0; tx_gov_user(&ln.gov, k, e->particles_def);
+            if (ln.rate_pv[k] != 128u) e->param(ln.mix.st[k], TX_PID_RATE, ln.rate_pv[k]);   /* (the lane's RATE) */
         }
         if (!tx_ring_holds(&ln_out[k].ring)) ln.busy[k] = 0;
         break;
@@ -454,6 +459,15 @@ static void ln_event(const ln_ev_t *v)
         break;
     case LN_EV_GEN_MUTE:
         if (k < LN_N) ln.gen_mute[k] = v->a;
+        break;
+    case LN_EV_RATE:                            /* RATE (rate.c): the master's step a, the lane's b */
+        if (k < LN_N) {
+            tx_ratio_t r = tx_rate_of(v->a, v->b, 0);
+            uint8_t pv = tx_rate_pid(r);
+            tx_gen_rate(&ln.gen[k], r.num, r.den);
+            if (pv != ln.rate_pv[k] && ln.mix.e[k]) ln.mix.e[k]->param(ln.mix.st[k], TX_PID_RATE, pv);
+            ln.rate_pv[k] = pv;
+        }
         break;
     case LN_EV_GSYNC: tx_fx_grain_sync(&ln.fx.gd, (uint32_t)v->b | (uint32_t)v->c << 8 | (uint32_t)v->a << 16); break;
     case LN_EV_HOST:
