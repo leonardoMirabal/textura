@@ -215,7 +215,7 @@ static void surface(rain_t *s)
     if (s->hk) { a = b = HSURF[s->hk - 1u]; fr = 0; }        /* the ice kinds: their own surface */
     int32_t q4 = (a->q4 * (128 - (int32_t)fr) + b->q4 * (int32_t)fr) >> 7;
     int32_t lq = (log2_q16(a->pq) * (128 - (int32_t)fr) + log2_q16(b->pq) * (int32_t)fr) >> 7;
-    uint32_t pq = tx_exp2(lq);
+    uint32_t pq = tx_exp2_f(lq);
 #define MIX(x, y) (((int32_t)(x) * (128 - (int32_t)fr) + (int32_t)(y) * (int32_t)fr) >> 7)
     if (q4 < 4) q4 = 4;
     if (s->lite || s->hk == NHK) {   /* the lite surface (a host's cheaper rain, under its own sounds; sleet, whose
@@ -224,8 +224,8 @@ static void surface(rain_t *s)
         s->nbl = LITE_NB;
         s->bq = (int32_t)(65536u / (uint32_t)q4);
         for (i = 0; i < LITE_NB; i++) {
-            uint32_t hz = tx_exp2(473750 + (int32_t)i * 65536 + 16384);
-            s->bf[i] = tx_svf_coef(hz);
+            uint32_t hz = tx_exp2_f(473750 + (int32_t)i * 65536 + 16384);
+            s->bf[i] = tx_svf_coef_f(hz);
             s->bgin[i] = (int32_t)tx_svf_gin_noise(hz, (uint32_t)q4 * 4u);
             s->bg[i] = (db_q11(MIX(a->g[2 * i], b->g[2 * i]) * 10 + ((int32_t)(2 * i) - 9) * 30)
                         + db_q11(MIX(a->g[2 * i + 1], b->g[2 * i + 1]) * 10 + ((int32_t)(2 * i + 1) - 9) * 30));
@@ -234,8 +234,8 @@ static void surface(rain_t *s)
         s->nbl = NB;
         s->bq = (int32_t)(65536u / (uint32_t)q4);            /* 16384 / Q */
         for (i = 0; i < NB; i++) {
-            uint32_t hz = tx_exp2(473750 + (int32_t)i * 32768);   /* 150 Hz x 2^(i/2) .. 1.7 kHz */
-            s->bf[i] = tx_svf_coef(hz);
+            uint32_t hz = tx_exp2_f(473750 + (int32_t)i * 32768);   /* 150 Hz x 2^(i/2) .. 1.7 kHz */
+            s->bf[i] = tx_svf_coef_f(hz);
             s->bgin[i] = (int32_t)tx_svf_gin_noise(hz, (uint32_t)q4 * 4u);
             s->bg[i] = db_q11(MIX(a->g[i], b->g[i]) * 10 + ((int32_t)i - 9) * 30);   /* + 6 dB / oct: a plate radiates
                                                               * better as f rises (below coincidence), then the surface */
@@ -243,15 +243,15 @@ static void surface(rain_t *s)
     }
     s->pq = (int32_t)(16384u / (pq < 2u ? 2u : pq));
     for (i = 0; i < NPANEL; i++) {
-        uint32_t hz = tx_exp2(MIX(log2_q16(a->pf[i]) >> 4, log2_q16(b->pf[i]) >> 4) << 4);
-        s->pf[i] = tx_svf_coef(hz);
+        uint32_t hz = tx_exp2_f(MIX(log2_q16(a->pf[i]) >> 4, log2_q16(b->pf[i]) >> 4) << 4);
+        s->pf[i] = tx_svf_coef_f(hz);
         s->pgin[i] = (int32_t)tx_svf_gin_noise(hz, pq * 16u);
         s->pg[i] = db_q11(MIX(a->pg, b->pg) * 10 - (int32_t)i * 15 + 120);
     }
     s->spg = db_q11(MIX(a->sp, b->sp) * 10);
     {   /* the air path runs on the splash already at the bands' scale: its gain re the splash's, Q15 (x 4: the scales) */
         int32_t l = (17 << 16) + (MIX(a->air, b->air) - MIX(a->sp, b->sp)) * 10890;   /* log2 Q16 */
-        int32_t r = l >= (15 << 16) ? 32767 : (int32_t)tx_exp2(l);
+        int32_t r = l >= (15 << 16) ? 32767 : (int32_t)tx_exp2_f(l);
         s->airg = r > 32767 ? 32767 : r;
     }
     s->spa = (int32_t)corner_a((uint32_t)MIX(a->spc, b->spc) * 100u);
@@ -376,7 +376,7 @@ static void set_param(rain_t *s, unsigned id, unsigned v)
         rates(s);
     }
     if (id == P_SURFACE || id == P_INSIDE || id == P_HAIL) {   /* the top: the surface's damping, or inside the roof */
-        uint32_t in = tx_knob_exp(127u - s->p[P_INSIDE], 600u, 315000);   /* 600 Hz .. 16.6 kHz */
+        uint32_t in = tx_knob_exp_f(127u - s->p[P_INSIDE], 600u, 315000);   /* 600 Hz .. 16.6 kHz */
         if (id != P_INSIDE) surface(s);
         s->olpa = (int32_t)corner_a(in < s->top ? in : s->top);
     } else rates(s);

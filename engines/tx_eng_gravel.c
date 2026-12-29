@@ -98,15 +98,15 @@ static void set_param(gravel_t *s, unsigned id, unsigned v)
     s->p[id] = (uint8_t)v;
     switch (id) {
     case P_SIZE: s->size_l2 = (int32_t)(v * 2745u); break;               /* 0 .. log2(40) = 5.32 */
-    case P_AMOUNT: s->n_q4 = tx_knob_exp(v, 32u, 10 << 16); break;      /* 2 .. 2048, Q4 */
-    case P_SHAKE: s->t60 = tx_knob_exp(v, 20u, 435412); break;          /* 20 .. 2000 ms */
-    case P_RATE: tx_cloud_rate(&s->cloud, tx_knob_exp(v, 128u, 283264)); break;   /* 0.5 .. 10 /s */
+    case P_AMOUNT: s->n_q4 = tx_knob_exp_f(v, 32u, 10 << 16); break;      /* 2 .. 2048, Q4 */
+    case P_SHAKE: s->t60 = tx_knob_exp_f(v, 20u, 435412); break;          /* 20 .. 2000 ms */
+    case P_RATE: tx_cloud_rate(&s->cloud, tx_knob_exp_f(v, 128u, 283264)); break;   /* 0.5 .. 10 /s */
     case P_SPREAD: s->vary = (int32_t)v * 103; break;
     case P_GROUND: {
         unsigned i;
         s->gq = (int32_t)((16u << 14) / (64u + v * 128u / 127u));   /* 1 / Q, Q 4 .. 12 */
         s->gwet = (int32_t)v * 258;
-        for (i = 0; i < NG; i++) s->gf[i] = tx_sin_q15(GROUND_HZ[i] * 97391u >> 1);
+        for (i = 0; i < NG; i++) s->gf[i] = tx_sin_f(GROUND_HZ[i] * 97391u >> 1);
         break;
     }
     default: break;

@@ -89,7 +89,7 @@ static void set_param(aeol_t *s, unsigned id, unsigned v)
     case P_LOCK: s->lock = (int32_t)v * 258; break;
     case P_ANGLE: {
         uint32_t ph = (uint32_t)v * 8454894u;                  /* 0 .. 90 deg as a phase */
-        s->sinA = tx_sin_q15(ph); s->cosA = tx_sin_q15(ph + 0x40000000u);
+        s->sinA = tx_sin_f(ph); s->cosA = tx_sin_f(ph + 0x40000000u);
         break;
     }
     default: break;

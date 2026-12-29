@@ -124,10 +124,10 @@ static void set_param(ice_t *s, unsigned id, unsigned v)
     case P_DIST: s->x_l2 = 587592 + (int32_t)(v * 3428u); break;          /* log2(500 cm) + v log2(100) / 127 */
     case P_RATE: case P_ICE:
         s->k = &LK[s->p[P_ICE] >> 5];
-        tx_cloud_rate(&s->cloud, (tx_knob_exp(s->p[P_RATE], 26u, 435383) * s->k->rate) >> 8);   /* 0.1 .. 10 /s */
+        tx_cloud_rate(&s->cloud, (tx_knob_exp_f(s->p[P_RATE], 26u, 435383) * s->k->rate) >> 8);   /* 0.1 .. 10 /s */
         tx_cloud_burst(&s->cloud, s->k->burst, s->k->spread);
         break;
-    case P_COLD: s->q = (int32_t)tx_knob_exp(v, 60u, 200540); break;      /* Q 60 .. 500 (3.06 oct) */
+    case P_COLD: s->q = (int32_t)tx_knob_exp_f(v, 60u, 200540); break;      /* Q 60 .. 500 (3.06 oct) */
     default: break;
     }
     tone_set(s, s->h_l2);
@@ -148,7 +148,7 @@ static void ice_init(void *st, uint32_t seed)
     tx_pool_init(&s->pool, NV, 6);
     tx_pulses_init(&s->clicks);
     s->q = 60;
-    s->bf = tx_svf_coef(80u);
+    s->bf = tx_svf_coef_f(80u);
     s->bgin = (int32_t)tx_svf_gin_noise(80u, 256u);
     s->k = &LK[0];
     for (i = 0; i < NP; i++) set_param(s, i, PARAMS[i].def);

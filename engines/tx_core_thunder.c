@@ -118,7 +118,7 @@ void tx_flash_start(tx_flash_t *f, tx_rng_t *r, uint32_t dist_m, uint32_t height
     f->sd_q16 = (int32_t)((323100000u >> 8) * tort_q8 >> 16);   /* 27.08 deg = 323.1e6 phase units, >> 16 */
     for (i = 0; i < 4; i++) f->th[i] = 0;
     /* level: sqrt(E_l) (ours), the area of one segment at 1 km */
-    f->area0 = (int32_t)(((uint64_t)tx_exp2((el_l2 >> 1) + (AREA_L2 << 16)) * (uint32_t)level_q15) >> 15);   /* x sqrt(E_l / 1e4) */
+    f->area0 = (int32_t)(((uint64_t)tx_exp2_f((el_l2 >> 1) + (AREA_L2 << 16)) * (uint32_t)level_q15) >> 15);   /* x sqrt(E_l / 1e4) */
     /* N-wave: f_m = 683.5 Hz x (E_l / 1e4)^-1/2; T(1 km) = 0.33 / f_m; x sqrt((1 + 0.524 ln(r / 10)) / 3.413) */
     lf = 617690 - el_l2 / 2;                                 /* log2(683.5 Hz) = 9.417 */
     {
@@ -126,7 +126,7 @@ void tx_flash_start(tx_flash_t *f, tx_rng_t *r, uint32_t dist_m, uint32_t height
         uint32_t x = 65536u + (uint32_t)(((int64_t)(lr > 0 ? lr : 0) * 23808) >> 16);   /* 1 + 0.524 ln(r / 10) */
         ls = (log2_q16(x) - (16 << 16) - 116104) / 2;        /* log2 sqrt(x / 3.413): log2 3.413 = 1.7714 */
     }
-    T_us = tx_exp2(1201413 - lf + ls);                       /* 0.33e6 / f_m us (log2 330000 = 18.332) x stretch */
+    T_us = tx_exp2_f(1201413 - lf + ls);                       /* 0.33e6 / f_m us (log2 330000 = 18.332) x stretch */
     l2 = (int32_t)(T_us * 2u * 441u / 10000u);               /* 2L = 2 T fs */
     l2 = l2 < 8 ? 8 : l2 > (int32_t)TX_TH_LMAX ? (int32_t)TX_TH_LMAX : l2;
     f->l2 = (uint16_t)l2;
@@ -134,9 +134,9 @@ void tx_flash_start(tx_flash_t *f, tx_rng_t *r, uint32_t dist_m, uint32_t height
     /* air: f_c = 1000 Hz (600 m / r)^(2/3), 150 .. 12000 Hz */
     {
         int32_t lc = (2 * (log2_q16(600u) - log2_q16(dist_m))) / 3;
-        uint32_t fc = tx_exp2(lc + 653125);                  /* 1000 x 2^lc: log2(1000) = 9.966 */
+        uint32_t fc = tx_exp2_f(lc + 653125);                  /* 1000 x 2^lc: log2(1000) = 9.966 */
         fc = fc < 60u ? 60u : fc > 12000u ? 12000u : fc;
-        f->lpa = 32768 - (int32_t)tx_exp2((15 << 16) - (int32_t)(fc * 862u >> 6));
+        f->lpa = 32768 - (int32_t)tx_exp2_f((15 << 16) - (int32_t)(fc * 862u >> 6));
     }
     /* the roll beyond the shadow (ours): past ~3.6 km the direct sound falls as 1 / r^2 (the air bends it up over
      * you) while the roll scattered by the air and the ground falls as 1 / r: relatively louder (x r / 3.6 km, +8 dB

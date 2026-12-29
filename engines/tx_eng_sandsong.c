@@ -134,7 +134,7 @@ static uint32_t key_hz(song_t *s, unsigned note, unsigned vel)
     int32_t d_l2 = s->grain_l2 - ((int32_t)note - 60) * 10923   /* 2^(-2/12) per semitone; */
                  - (tx_vary_tone(&s->vy) >> 2);              /* the press's sand: brighter = finer */
     int32_t f_l2 = 674457 - d_l2 / 2 + (int32_t)vel * 70;        /* log2(1253) = 10.291; vel 127: +0.136 oct */
-    return tx_exp2(f_l2);
+    return tx_exp2_f(f_l2);
 }
 
 static void avalanche(song_t *s, const tx_event_t *e)

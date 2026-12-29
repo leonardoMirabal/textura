@@ -40,12 +40,12 @@ static void spawn(tx_scrape_t *s)
     } else {
         a = tri(&s->rng);
         a = a < 0 ? -a : a;
-        gap = (uint32_t)(((uint64_t)((tx_neglog2_q12(tx_rand(&s->rng)) * TX_LN2_Q12) >> 12) * s->gap_q8) >> 12);
+        gap = (uint32_t)(((uint64_t)((tx_neglog2_f(tx_rand(&s->rng)) * TX_LN2_Q12) >> 12) * s->gap_q8) >> 12);
     }
     a = (int32_t)(((uint32_t)(a < 655 ? 655 : a > 32767 ? 32767 : a) * (uint32_t)s->amod) >> 15);
     if (a < 64) a = 64;
-    l = tx_neglog2_q12((uint32_t)a << 17);                   /* -log2(A), Q12 */
-    dur = (uint32_t)(((uint64_t)s->kdur_q8 * tx_exp2((int32_t)(l * 16u / 5u) + (16 << 16))) >> 16);   /* K A^-0.2 */
+    l = tx_neglog2_f((uint32_t)a << 17);                   /* -log2(A), Q12 */
+    dur = (uint32_t)(((uint64_t)s->kdur_q8 * tx_exp2_f((int32_t)(l * 16u / 5u) + (16 << 16))) >> 16);   /* K A^-0.2 */
     if (dur < (2u << 8)) dur = 2u << 8;
     s->pos = 0;
     s->step = (1u << 30) / dur;                              /* (64 << 16) x 256 / dur_q8 */

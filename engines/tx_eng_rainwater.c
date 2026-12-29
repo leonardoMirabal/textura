@@ -110,10 +110,10 @@ static void set_param(rw_t *s, unsigned id, unsigned v)
     if (v > PARAMS[id].max) v = PARAMS[id].max;
     s->p[id] = (uint8_t)v;
     if (id == P_DIST) {                                      /* high-cut 20 kHz .. 2.5 kHz (log), level 1 .. 1/4 */
-        uint32_t fc = tx_knob_exp(127u - v, 2500u, 196608);
-        s->olpa = 32768 - (int32_t)tx_exp2((15 << 16) - (int32_t)((fc > 20000u ? 20000u : fc) * 862u >> 6));
+        uint32_t fc = tx_knob_exp_f(127u - v, 2500u, 196608);
+        s->olpa = 32768 - (int32_t)tx_exp2_f((15 << 16) - (int32_t)((fc > 20000u ? 20000u : fc) * 862u >> 6));
         if (s->olpa < 64) s->olpa = 64;
-        s->ga = (int32_t)tx_exp2((15 << 16) - (int32_t)v * 1032);   /* -12 dB over the range */
+        s->ga = (int32_t)tx_exp2_f((15 << 16) - (int32_t)v * 1032);   /* -12 dB over the range */
     } else rates(s);
 }
 

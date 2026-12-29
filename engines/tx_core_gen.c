@@ -105,7 +105,7 @@ void tx_gen_param(tx_gen_t *g, unsigned id, unsigned v)
         g->thr = (65536u - j16) + (uint32_t)(((uint64_t)j16 * exp16(&g->rng)) >> 16);
         if (g->thr < 64u) g->thr = 64u;
         if (g->thr > (6u << 16)) g->thr = 6u << 16;
-        g->first = 6615u + tx_rand_below(&g->rng, 103635u);   /* 0.15 .. 2.5 s */
+        g->first = 6615u + tx_rand_below_f(&g->rng, 103635u);   /* 0.15 .. 2.5 s */
         return;
     }
     if (id == TX_GEN_RECENTRE) {                             /* the memory forgotten, a recall glides out (~3 s) */

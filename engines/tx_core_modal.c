@@ -25,7 +25,7 @@ uint32_t tx_mode_decay(uint32_t f_hz, uint32_t q_x16, uint32_t sigma0_q8)
 
 void tx_mode_strike(tx_mode_t *m, int32_t a)
 {
-    int32_t c = tx_sin_q15(m->ph + 0x40000000u), s = tx_sin_q15(m->ph), x, y, t;
+    int32_t c = tx_sin_f(m->ph + 0x40000000u), s = tx_sin_f(m->ph), x, y, t;
     uint32_t ang = 0;
     unsigned i;
     x = (m->amp >> 1) + (((a >> 15) * c) >> 1);             /* the phasor A + a e^(-i phi), halved */

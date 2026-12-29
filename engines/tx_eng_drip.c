@@ -135,27 +135,27 @@ static void set_param(drip_t *s, unsigned id, unsigned v)
     switch (id) {
     case P_SIZE: s->size_l2 = -131072 + (int32_t)(v * 300480u / 127u); break;   /* log2(0.25 mm) + v log2(24) */
     case P_SCATTER: s->scatter_q16 = (int32_t)(v * 516u); break;              /* 0 .. 1 octave */
-    case P_RATE: tx_cloud_rate(&s->cloud, tx_knob_exp(v, 26u, 500695)); break;  /* 0.1 * 2^(7.64 v / 127) /s, Q8 */
+    case P_RATE: tx_cloud_rate(&s->cloud, tx_knob_exp_f(v, 26u, 500695)); break;  /* 0.1 * 2^(7.64 v / 127) /s, Q8 */
     case P_CLUMP: tx_cloud_clump(&s->cloud, v * 2u); break;
     case P_DEPTH: s->rise_p16 = 65535u - v * 516u; break;
     case P_HEIGHT: {
-        uint32_t h = tx_knob_exp(v, 655u, 539301);           /* m Q16: 0.01 * 2^(8.23 v / 127) = 1 cm .. 3 m */
+        uint32_t h = tx_knob_exp_f(v, 655u, 539301);           /* m Q16: 0.01 * 2^(8.23 v / 127) = 1 cm .. 3 m */
         uint32_t x = (uint32_t)(((uint64_t)h * 23789u) >> 16); /* 2 g h / V_T^2 / ln 2, Q16 */
-        uint32_t e = x >= (16u << 16) ? 0u : tx_exp2((16 << 16) - (int32_t)x);   /* exp(-2gh/V_T^2), Q16 */
+        uint32_t e = x >= (16u << 16) ? 0u : tx_exp2_f((16 << 16) - (int32_t)x);   /* exp(-2gh/V_T^2), Q16 */
         s->u_q8 = (2260u * isqrt32((65536u - e) << 16)) >> 16;                     /* 8.83 m/s Q8 x sqrt, Q16 */
         if (s->u_q8 < 8u) s->u_q8 = 8u;
         break;
     }
-    case P_DRIBBLE: s->dr_rate = v ? tx_knob_exp(v, 1024u, 560000) : 0u; break;   /* 4 x 2^(8.55 v / 127) /s: 4 .. 1500, Q8 */
+    case P_DRIBBLE: s->dr_rate = v ? tx_knob_exp_f(v, 1024u, 560000) : 0u; break;   /* 4 x 2^(8.55 v / 127) /s: 4 .. 1500, Q8 */
     case P_CAVE:
         if (v) {   /* T60 = 0.4 s x 2^(3.32 v / 127); a line of L samples (22.05 kHz) loses 60 dB x L / (T60 fs) */
-            uint32_t t60 = tx_knob_exp(v, 410u, 217900);     /* ms: 400 .. 4000 (2^3.32: v x 1716 Q16) */
+            uint32_t t60 = tx_knob_exp_f(v, 410u, 217900);     /* ms: 400 .. 4000 (2^3.32: v x 1716 Q16) */
             unsigned i;
             for (i = 0; i < CV_N; i++) {
                 /* log2 g = -9.966 L / (T60 fs), Q16 (653100 = 9.966 x 65536; L / 22.05 kHz in ms; L with its
                  * allpass's mean delay) */
                 int32_t l2 = -(int32_t)((653100u * (CV_LEN[i] + AP_LEN[i]) / 22u) / t60);
-                s->cv_g[i] = (int32_t)tx_exp2(l2 + (15 << 16));
+                s->cv_g[i] = (int32_t)tx_exp2_f(l2 + (15 << 16));
             }
             s->cv_hold = t60 * 88u;                          /* 2 T60 in samples (44.1 per ms) */
         }

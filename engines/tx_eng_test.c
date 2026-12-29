@@ -61,11 +61,11 @@ static void set_param(test_t *s, unsigned id, unsigned v)
     if (v > PARAMS[id].max) v = PARAMS[id].max;
     s->p[id] = (uint8_t)v;
     switch (id) {
-    case P_RATE: tx_cloud_rate(&s->cloud, tx_knob_exp(v, 128u, 12 << 16)); break;   /* 0.5 * 2^(12 v / 127) /s */
+    case P_RATE: tx_cloud_rate(&s->cloud, tx_knob_exp_f(v, 128u, 12 << 16)); break;   /* 0.5 * 2^(12 v / 127) /s */
     case P_BURST: tx_cloud_burst(&s->cloud, v >> 2, 40); break;
     case P_DECAY: {
-        uint32_t t60 = tx_knob_exp(v, 20u, 500695);          /* ms: 20 * 2^(7.64 v / 127) */
-        s->d32 = tx_exp2((16 << 16) - (int32_t)(473915u / t60));   /* 2^(-6.908 * 32 / (fs T60 ln 2)), Q16 */
+        uint32_t t60 = tx_knob_exp_f(v, 20u, 500695);          /* ms: 20 * 2^(7.64 v / 127) */
+        s->d32 = tx_exp2_f((16 << 16) - (int32_t)(473915u / t60));   /* 2^(-6.908 * 32 / (fs T60 ln 2)), Q16 */
         break;
     }
     case P_SPREAD: s->spread_q16 = (int32_t)v * 12384; break;   /* 24 semitones * 65536 / 127 */
@@ -132,7 +132,7 @@ static void test_param(void *st, uint8_t id, uint8_t val)
 static void spawn(test_t *s, const tx_event_t *e)
 {
     int32_t amp_l2 = e->size_l2 / 2;                             /* amplitude ~ sqrt(E): +3 dB per energy octave */
-    uint32_t g = tx_exp2(amp_l2 * 16 + (ENV_BASE << 16));        /* 2^(26 + amp_l2) <= 2^29 */
+    uint32_t g = tx_exp2_f(amp_l2 * 16 + (ENV_BASE << 16));        /* 2^(26 + amp_l2) <= 2^29 */
     uint32_t vq = (uint32_t)e->vel * e->vel * 2u;                /* velocity^2, ~Q15 */
     uint32_t env = (g >> 15) * vq, stolen;                     /* Q30 x Q15 (32-bit: g <= 2^28) */
     int32_t note_q16;

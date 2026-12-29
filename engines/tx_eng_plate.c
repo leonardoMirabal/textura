@@ -78,14 +78,14 @@ static void set_param(plate_t *s, unsigned id, unsigned v)
     if (v > PARAMS[id].max) v = PARAMS[id].max;
     s->p[id] = (uint8_t)v;
     if (id == P_SIZE || id == P_THICK) {
-        uint32_t S_cm2 = tx_knob_exp(s->p[P_SIZE], 500u, 348778);      /* 0.05 .. 2 m^2 (5.32 oct) */
-        s->h_um = tx_knob_exp(s->p[P_THICK], 300u, 217706);             /* 0.3 .. 3 mm (3.32 oct) */
+        uint32_t S_cm2 = tx_knob_exp_f(s->p[P_SIZE], 500u, 348778);      /* 0.05 .. 2 m^2 (5.32 oct) */
+        s->h_um = tx_knob_exp_f(s->p[P_THICK], 300u, 217706);             /* 0.3 .. 3 mm (3.32 oct) */
         s->f0_q8 = 6141u * s->h_um / S_cm2;                  /* pi 1527 h / (2 S) = 23.99 h_um / S_cm2 Hz */
         s->dirty = 1;
     }
-    if (id == P_MALLET) s->fc_hz = tx_knob_exp(v, 83u, 283660);        /* f_c 83 .. 1667 Hz (4.32 oct) */
-    if (id == P_CRASH) s->crash = v ? tx_exp2((10 << 16) + (int32_t)(v * 1310720u / 127u)) : 0;   /* C 2^10 .. 2^30 */
-    if (id == P_DAMP) { s->sig_q8 = tx_knob_exp(v, 128u, 387110); s->dirty = 1; }   /* 0.5 .. 30 / s */
+    if (id == P_MALLET) s->fc_hz = tx_knob_exp_f(v, 83u, 283660);        /* f_c 83 .. 1667 Hz (4.32 oct) */
+    if (id == P_CRASH) s->crash = v ? tx_exp2_f((10 << 16) + (int32_t)(v * 1310720u / 127u)) : 0;   /* C 2^10 .. 2^30 */
+    if (id == P_DAMP) { s->sig_q8 = tx_knob_exp_f(v, 128u, 387110); s->dirty = 1; }   /* 0.5 .. 30 / s */
 }
 
 /* sin(pi f / fs) x 2 in Q16, from f in Hz Q8 (series to x^5: < 3e-6 below fs / 6) */
@@ -148,7 +148,7 @@ static void plate_init(void *st, uint32_t seed)
     tx_noise_band(&s->xlo, 700, 11, TX_NOISE_LOW);
     s->rng = seed | 1u;
     for (i = 0; i < NBANK; i++) {
-        s->f[i] = tx_svf_coef(TX_PLATE_BAND_HZ[i]);
+        s->f[i] = tx_svf_coef_f(TX_PLATE_BAND_HZ[i]);
         s->gin[i] = (int32_t)tx_svf_gin_noise(TX_PLATE_BAND_HZ[i], 50);
     }
     s->limit = 10;
@@ -199,7 +199,7 @@ static void strike(plate_t *s, const tx_event_t *e)
     ehz = (E_REF / s->h_um) * (v * v * 500u / 16129u);   /* energy per Hz, Q30: ~ v^2 / h */
     for (i = 0; i < s->nm; i++) {
         tx_pmode_t *p = &s->m[i];
-        int32_t sx = tx_sin_q15((uint32_t)s->mm[i] * px << 15), sy = tx_sin_q15((uint32_t)s->mn[i] * py << 15);
+        int32_t sx = tx_sin_f((uint32_t)s->mm[i] * px << 15), sy = tx_sin_f((uint32_t)s->mn[i] * py << 15);
         int32_t psi = (sx * sy) >> 15;
         uint32_t psi2 = (uint32_t)(psi * psi) >> 15;   /* sin sin, ^2 (Q15) */
         /* E_m = E_hz |F|^2 4 psi^2 / n, 1 / n = 4 F0 / pi Hz; amplitude sqrt(2 E_m) */

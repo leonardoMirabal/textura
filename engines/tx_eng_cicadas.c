@@ -101,7 +101,7 @@ static void set_param(cicadas_t *s, unsigned id, unsigned v)
     switch (id) {
     case P_RATE: s->rate_l2 = 435412 + (int32_t)(v * 683u); break;      /* log2(100 Hz) + v log2(2.5) / 127, Q16 */
     case P_CARRIER: s->car_l2 = 630302 + (int32_t)(v * 1614u); break;   /* log2(800 Hz) + v log2(8.75) / 127 */
-    case P_Q: s->q_x16 = (int32_t)tx_exp2(262144 + (int32_t)(v * 1504u)); break;   /* 64 .. 480 (Q 4 .. 30) */
+    case P_Q: s->q_x16 = (int32_t)tx_exp2_f(262144 + (int32_t)(v * 1504u)); break;   /* 64 .. 480 (Q 4 .. 30) */
     case P_COHERE: s->jit = (127 - (int32_t)v) * 258; break;           /* Q15: 1 .. 0 */
     case P_DIST: s->dist_l2 = -113738 + (int32_t)(v * 3482u); break;  /* log2(0.3 m) + v log2(100) / 127 */
     default: break;
@@ -162,19 +162,19 @@ static void spawn(cicadas_t *s, const tx_event_t *e)
         f_l2 = s->car_l2 + ((int32_t)e->note - 60) * 2731 + (tx_vary_tone(&s->vy) >> 3);  /* a quarter tone per key; the character */
         if (k) {
             f_l2 += (tx_gauss_q12(r) * 3718) >> 12;          /* carrier CV 8 % */
-            rl2 += 38336 + (int32_t)tx_rand_below(r, 92736u);   /* 1.5 .. 4 x farther */
+            rl2 += 38336 + (int32_t)tx_rand_below_f(r, 92736u);   /* 1.5 .. 4 x farther */
         }
-        c->f = tx_exp2(f_l2);
+        c->f = tx_exp2_f(f_l2);
         if (c->f > 8000u) c->f = 8000u;
         tune(s, c);
-        rr = (int32_t)tx_exp2(rl2 + (10 << 16));             /* mm */
+        rr = (int32_t)tx_exp2_f(rl2 + (10 << 16));             /* mm */
         c->gain = (int32_t)((uint32_t)G_REF * 1000u / (uint32_t)(rr < 300 ? 300 : rr));
         {
             int32_t rt = s->rate_l2 + (k ? (tx_gauss_q12(r) * 4648) >> 12 : 0);   /* rate CV 10 % */
-            c->per_q8 = (TX_FS << 7) / tx_exp2(rt) ;          /* fs / (2 R), Q8 */
+            c->per_q8 = (TX_FS << 7) / tx_exp2_f(rt) ;          /* fs / (2 R), Q8 */
         }
-        if (!c->alive) { c->next_q8 = k ? tx_rand_below(r, 65535u) % (c->per_q8 * 2u) : 0; c->env = 0; c->npend = 0; }
-        c->pinc = (uint32_t)(((uint64_t)s->p[P_PHRASE] * 1963000u * (60000u + tx_rand_below(r, 11000u))) >> 16);   /* sin^2 at 0 .. 20 Hz x 0.92-1.08 */
+        if (!c->alive) { c->next_q8 = k ? tx_rand_below_f(r, 65535u) % (c->per_q8 * 2u) : 0; c->env = 0; c->npend = 0; }
+        c->pinc = (uint32_t)(((uint64_t)s->p[P_PHRASE] * 1963000u * (60000u + tx_rand_below_f(r, 11000u))) >> 16);   /* sin^2 at 0 .. 20 Hz x 0.92-1.08 */
         c->alive = 1; c->em = e->emitter; c->note = e->note; c->vel = e->vel;
     }
 }

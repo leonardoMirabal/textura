@@ -177,14 +177,14 @@ static void surface(sand_t *s, pour_t *v)
     int32_t k_l2 = s->size_l2 - ((int32_t)v->note - 60) * 5461;   /* bigger = lower */
     unsigned i;
     for (i = 0; i < NM; i++) {
-        uint32_t hz = i < sf->nm ? (uint32_t)(((uint64_t)sf->hz[i] * tx_exp2((16 << 16) - k_l2)) >> 16) : 0;
-        v->f[i] = hz ? tx_svf_coef(hz) : 0;
+        uint32_t hz = i < sf->nm ? (uint32_t)(((uint64_t)sf->hz[i] * tx_exp2_f((16 << 16) - k_l2)) >> 16) : 0;
+        v->f[i] = hz ? tx_svf_coef_f(hz) : 0;
         v->gin[i] = hz ? (int32_t)tx_svf_gin_noise(hz, sf->q * 16u) : 0;
         v->g[i] = hz ? 1024 : 0;
     }
     /* tube: L = 0.316 m x 2^k (0.1 .. 1 m over SIZE), delay 2L / c samples */
     {
-        uint32_t L_mm = tx_exp2(k_l2 * 5 / 3 + 544200);      /* 316 mm x 2^(1.66 k): 0.1 .. 1 m over SIZE */
+        uint32_t L_mm = tx_exp2_f(k_l2 * 5 / 3 + 544200);      /* 316 mm x 2^(1.66 k): 0.1 .. 1 m over SIZE */
         uint32_t d = L_mm * 66u;                             /* 2 L / c x fs x 256 = L_mm x 65.8 (Q8 samples) */
         v->dly_q8 = d < (8u << 8) ? (8u << 8) : d > ((DMAX - 2u) << 8) ? ((DMAX - 2u) << 8) : d;
     }

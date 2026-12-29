@@ -58,11 +58,11 @@ static void whoosh_spawn(tx_wind_t *w, int32_t size_q15, int32_t lfc)
     for (i = 0; i < w->limit && i < TX_WIND_NW; i++) if (!w->wv[i].on) { v = &w->wv[i]; break; }
     if (!v || !w->whoosh) return;
     v->on = 1;
-    v->k = 65536 / (((34 + (int32_t)tx_rand_below(&w->rng, 104u)) * w->k.wt) >> 8);   /* the pulse's pole: 0.2 .. 0.8 s (x kind) */
+    v->k = 65536 / (((34 + (int32_t)tx_rand_below_f(&w->rng, 104u)) * w->k.wt) >> 8);   /* the pulse's pole: 0.2 .. 0.8 s (x kind) */
     v->x1 = 1 << 19; v->x2 = 0;
-    v->lf0 = lfc + w->k.wo + (int32_t)tx_rand_below(&w->rng, 65536u) * 2;   /* 0 .. +2 octaves over the rush (+ kind) */
-    v->dep = 39322 + (int32_t)tx_rand_below(&w->rng, 65536u);  /* its sweep: 0.6 .. 1.6 octaves */
-    v->q = 262144 / (w->k.wq0 + (int32_t)tx_rand_below(&w->rng, (uint32_t)(w->k.wq1 - w->k.wq0 + 1)));   /* Q (kind) */
+    v->lf0 = lfc + w->k.wo + (int32_t)tx_rand_below_f(&w->rng, 65536u) * 2;   /* 0 .. +2 octaves over the rush (+ kind) */
+    v->dep = 39322 + (int32_t)tx_rand_below_f(&w->rng, 65536u);  /* its sweep: 0.6 .. 1.6 octaves */
+    v->q = 262144 / (w->k.wq0 + (int32_t)tx_rand_below_f(&w->rng, (uint32_t)(w->k.wq1 - w->k.wq0 + 1)));   /* Q (kind) */
     v->amp = size_q15;
     v->g = 0;
     w->events++; w->total++;
@@ -81,13 +81,13 @@ static void gust(tx_wind_t *w, int32_t a, int32_t rise, int32_t decay)
 
 void tx_wind_press(tx_wind_t *w, uint8_t vel)
 {
-    int32_t a = (8000 + (int32_t)vel * 200) * (19661 + (int32_t)tx_rand_below(&w->rng, 26214u)) >> 15;   /* x 0.6 .. 1.4 */
+    int32_t a = (8000 + (int32_t)vel * 200) * (19661 + (int32_t)tx_rand_below_f(&w->rng, 26214u)) >> 15;   /* x 0.6 .. 1.4 */
     w->held = 1;
-    if (w->press_wait && tx_rand_below(&w->rng, 3u)) return;   /* presses within ~0.4 s of a gust: a third of them a
+    if (w->press_wait && tx_rand_below_f(&w->rng, 3u)) return;   /* presses within ~0.4 s of a gust: a third of them a
                                                               * whoosh, none a new gust (a burst of keys is not a gale) */
     if (!w->press_wait) {
         w->press_wait = 70u;
-        gust(w, a, 26 + (int32_t)tx_rand_below(&w->rng, 43u), 138 + (int32_t)tx_rand_below(&w->rng, 206u));
+        gust(w, a, 26 + (int32_t)tx_rand_below_f(&w->rng, 43u), 138 + (int32_t)tx_rand_below_f(&w->rng, 206u));
     }
     whoosh_spawn(w, 16384 + (int32_t)vel * 160, w->lfr ? w->lfr : 539284 /* 300 Hz */);
 }

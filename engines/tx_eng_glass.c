@@ -110,7 +110,7 @@ static void set_param(glass_t *s, unsigned id, unsigned v)
     s->p[id] = (uint8_t)v;
     switch (id) {
     case P_SIZE: s->size_l2 = -331546 + (int32_t)(v * 1412u); break;   /* log2(0.03 m) + v log2(6.67) / 127, Q16 */
-    case P_RING: s->q_x16 = tx_knob_exp(v, 3200u, 321580); break;      /* Q 200 .. 6000 (x 30), Q x 16 */
+    case P_RING: s->q_x16 = tx_knob_exp_f(v, 3200u, 321580); break;      /* Q 200 .. 6000 (x 30), Q x 16 */
     case P_BOUNCE: s->e_q15 = 3277 + (int32_t)v * 129; break;          /* 0.1 .. 0.6 */
     case P_HEIGHT: s->h_l2 = -152170 + (int32_t)(v * 1709u); break;    /* log2(0.2 m) + v log2(10) / 127 */
     case P_KIND: s->kind = (uint8_t)(v * 3u >> 7); /* fall through: the stream */

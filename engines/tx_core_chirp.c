@@ -21,8 +21,8 @@ void tx_chirp_start(tx_chirp_t *c, uint32_t x_cm, uint32_t h_mm, uint32_t q, int
     c->lk = 2 * lx - L2_8PI - lkap + L2_FS + (32 << 16);     /* log2(K fs 2^32), K = x^2 / (8 pi kappa) */
     lt0 = (c->lk - (L2_FSTART + L2_INC_HZ)) / 2;             /* T0: f(T0) = 16 kHz */
     lte = (c->lk - (L2_FEND + L2_INC_HZ)) / 2;               /* f = 40 Hz */
-    T0 = lt0 < (1 << 16) ? 2u : tx_exp2(lt0);
-    Tlow = lte > (24 << 16) ? 0xFFFFFFu : tx_exp2(lte);
+    T0 = lt0 < (1 << 16) ? 2u : tx_exp2_f(lt0);
+    Tlow = lte > (24 << 16) ? 0xFFFFFFu : tx_exp2_f(lte);
     Tair = tx_chirp_air(x_cm);
     c->Tend = Tlow < 4u * Tair ? Tlow : 4u * Tair;          /* the flexural chirp runs on past the air wave's arrival
                                                               * (ending it there cut a ring at ~-60 dBFS: session 5's
@@ -35,7 +35,7 @@ void tx_chirp_start(tx_chirp_t *c, uint32_t x_cm, uint32_t h_mm, uint32_t q, int
     la = lx - (1 << 16) - log2_q16(q ? q : 1u) + 34656 + (108233 - (1 << 16) - lkap) / 2;   /* -log2 ln 2 = 0.5288; log2 pi */
     c->latt = la;
     c->g = 0;
-    c->inc = tx_exp2(c->lk - 2 * log2_q16(T0));
+    c->inc = tx_exp2_f(c->lk - 2 * log2_q16(T0));
     c->ph = 0;
     c->on = 1;
 }

@@ -124,8 +124,8 @@ static void set_bank(crumple_t *s)
     unsigned i;
     int32_t g = 2048 / 2;
     for (i = 0; i < NM; i++) {
-        uint32_t hz = (uint32_t)(((uint64_t)m->f[i] * tx_exp2(s->size_l2 + (16 << 16))) >> 16);
-        s->bf[i] = tx_svf_coef(hz);
+        uint32_t hz = (uint32_t)(((uint64_t)m->f[i] * tx_exp2_f(s->size_l2 + (16 << 16))) >> 16);
+        s->bf[i] = tx_svf_coef_f(hz);
         s->bg[i] = g;
         g = g * m->tilt >> 8;
     }
@@ -134,7 +134,7 @@ static void set_bank(crumple_t *s)
     else {
         int32_t lmax = (int32_t)(((int64_t)RANGE_L2 * (m->alpha - 4096u)) >> 12);   /* Q12 */
         s->pinv = (int32_t)((1u << 24) / (m->alpha - 4096u));
-        s->pm = 0xFFFFFFFFu - (lmax >= (31 << 12) ? 1u : tx_exp2((32 << 16) - lmax * 16));   /* 2^32 (1 - 2^-Lmax) */
+        s->pm = 0xFFFFFFFFu - (lmax >= (31 << 12) ? 1u : tx_exp2_f((32 << 16) - lmax * 16));   /* 2^32 (1 - 2^-Lmax) */
     }                     /* 1 / Q in Q14 */
     s->bdecay = 32768 - (int32_t)(32768u * 23u / m->burst_us);   /* exp(-1 / (tau fs)): 1 - 22.7 us / tau */
 }
@@ -198,7 +198,7 @@ static int32_t draw_size(crumple_t *s)
     int32_t x;
     if (!s->pinv) return (int32_t)(((v >> 16) * (uint32_t)RANGE_L2) >> 16);
     u = 0xFFFFFFFFu - (uint32_t)(((uint64_t)v * s->pm) >> 32);
-    x = (int32_t)(((int64_t)tx_neglog2_q12(u) * s->pinv) >> 12);
+    x = (int32_t)(((int64_t)tx_neglog2_f(u) * s->pinv) >> 12);
     return x > RANGE_L2 ? RANGE_L2 : x;
 }
 
@@ -247,8 +247,8 @@ static void hero_start(crumple_t *s, unsigned o, int32_t a, unsigned shi)
     int32_t kl2 = s->size_l2 - ((int32_t)s->sh[shi].note - 60) * 5461;   /* a key up: a smaller sheet, higher */
     for (i = 0; i < s->limit && pick == NH; i++) if (!s->hnum[i] && tx_ireso_quiet(&s->hero[i])) pick = i;
     if (pick == NH) { s->dropped++; return; }
-    f = m->h_lo + tx_rand_below(&s->cloud.rng, (uint32_t)(m->h_hi - m->h_lo));
-    f = (uint32_t)(((uint64_t)f * tx_exp2(-kl2 + (16 << 16))) >> 16);
+    f = m->h_lo + tx_rand_below_f(&s->cloud.rng, (uint32_t)(m->h_hi - m->h_lo));
+    f = (uint32_t)(((uint64_t)f * tx_exp2_f(-kl2 + (16 << 16))) >> 16);
     if (f > 20000u) f = 20000u;
     tx_ireso_set(&s->hero[pick], f, 160);                    /* Q 10 (ours) */
     s->hero[pick].g = 128;

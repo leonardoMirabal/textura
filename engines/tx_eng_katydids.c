@@ -191,7 +191,7 @@ static void set_rhythm(katy_t *s)
 {
     int32_t tc10 = 100 + s->p[P_TEMP] * 250 / 127, T, x;
     unsigned i;
-    s->q15 = (int32_t)tx_exp2((tc10 - 250) * 655 + (15 << 16));   /* 2^((T - 25) / 10), Q15 */
+    s->q15 = (int32_t)tx_exp2_f((tc10 - 250) * 655 + (15 << 16));   /* 2^((T - 25) / 10), Q15 */
     T = call_T(s, 32768);
     x = call_len(s, sp_of(s)->f1);
     tx_chorus_set(&s->ch, s->ch.s_q15, 1966, (uint32_t)(T / 4 < 2646 ? T / 4 : 2646), (uint32_t)x);
@@ -215,7 +215,7 @@ static void set_param(katy_t *s, unsigned id, unsigned v)
         unsigned i;
         s->sz_l2 = l2;
         if (d) for (i = 0; i < NV; i++) if (s->v[i].alive) {
-            s->v[i].f1 = (uint32_t)(((uint64_t)s->v[i].f1 * tx_exp2(d + (16 << 16))) >> 16);
+            s->v[i].f1 = (uint32_t)(((uint64_t)s->v[i].f1 * tx_exp2_f(d + (16 << 16))) >> 16);
             if (s->v[i].f1 > 16000u) s->v[i].f1 = 16000u;
             tune(sp_of(s), &s->v[i], s->v[i].f1);
         }
@@ -240,7 +240,7 @@ static void katy_init(void *st, uint32_t seed)
         uint32_t q = i < TX_ITONE_ENV / 5u ? (0x40000000u / (TX_ITONE_ENV / 5u)) * i   /* its last third (the */
                    : i < (TX_ITONE_ENV * 2u) / 3u ? 0x40000000u                        /* references: up in */
                    : 0x40000000u + (0x40000000u / (TX_ITONE_ENV - (TX_ITONE_ENV * 2u) / 3u)) * (i - (TX_ITONE_ENV * 2u) / 3u);
-        int32_t v = tx_sin_q15(q);                           /* 10-20 ms, the dips between ~-12 dB) */
+        int32_t v = tx_sin_f(q);                           /* 10-20 ms, the dips between ~-12 dB) */
         s->env2[i] = (int16_t)((v * v) >> 15);
     }
     s->env2[TX_ITONE_ENV] = 0;
@@ -391,7 +391,7 @@ static void spawn(katy_t *s, const tx_event_t *e)
                                                              * chorus's alternation quiets the near one among others) */
         return;
     }
-    kf = (uint32_t)(((uint64_t)sp_of(s)->f1 * tx_exp2(((int32_t)e->note - 60) * 2731 + (16 << 16))) >> 16);
+    kf = (uint32_t)(((uint64_t)sp_of(s)->f1 * tx_exp2_f(((int32_t)e->note - 60) * 2731 + (16 << 16))) >> 16);
     for (i = 0; i < s->limit; i++) {
         const singer_t *v = &s->v[i];
         uint32_t d;
@@ -433,10 +433,10 @@ static void far_draw(katy_t *s, far_t *f)
     int32_t rl2 = s->dist_l2 + ((int32_t)100 - (int32_t)s->kvel) * 1638 + 65536 + tx_pop_far_l2(r, 2 << 16), rr, f_l2;
     uint32_t hz;
     if (rl2 > 9 << 16) rl2 = 9 << 16;
-    rr = (int32_t)tx_exp2(rl2 + (10 << 16));
+    rr = (int32_t)tx_exp2_f(rl2 + (10 << 16));
     f->amp = (int32_t)((uint32_t)FAR_G[(s->p[P_SPECIES] * NSP) >> 7] * 1000u / (uint32_t)(rr < 300 ? 300 : rr));
     f_l2 = ((int32_t)s->knote - 60) * 2731 + s->sz_l2 + ((tx_gauss_q12(r) * 2789) >> 12);   /* the field: CV 6 % */
-    hz = (uint32_t)(((uint64_t)sp->f1 * tx_exp2(f_l2 + (16 << 16))) >> 16);
+    hz = (uint32_t)(((uint64_t)sp->f1 * tx_exp2_f(f_l2 + (16 << 16))) >> 16);
     if (hz > 16000u) hz = 16000u;
     f->inc = hz * 97391u;                                    /* 2^32 / fs per Hz */
     {   /* the shared resonances at the key's carrier (this one's, the last drawn) */
@@ -447,15 +447,15 @@ static void far_draw(katy_t *s, far_t *f)
         s->fr2.g = sp->katydid ? 550 : (sp->l2 * 5) >> 8;
     }
     f->tf = 32768 + ((tx_gauss_q12(r) * 1638) >> 12);
-    f->len = (uint16_t)(tx_exp2(((tx_gauss_q12(r) * 14000) >> 12) + (8 << 16)));
+    f->len = (uint16_t)(tx_exp2_f(((tx_gauss_q12(r) * 14000) >> 12) + (8 << 16)));
     if (f->len < 160u) f->len = 160u;
     if (f->len > 420u) f->len = 420u;
-    f->nsyl = sp->katydid == 2u ? (uint8_t)(2u + tx_rand_below(r, 4u)) : sp->katydid ? 1u : (uint8_t)sp->nsyl;
-    hz = sp->katydid == 2u ? (TOOTH_HZ * tx_exp2(((tx_gauss_q12(r) * 4096) >> 12) + (16 << 16))) >> 16 : 0u;   /* sd 1/8 oct */
+    f->nsyl = sp->katydid == 2u ? (uint8_t)(2u + tx_rand_below_f(r, 4u)) : sp->katydid ? 1u : (uint8_t)sp->nsyl;
+    hz = sp->katydid == 2u ? (TOOTH_HZ * tx_exp2_f(((tx_gauss_q12(r) * 4096) >> 12) + (16 << 16))) >> 16 : 0u;   /* sd 1/8 oct */
     f->tr = (uint16_t)(sp->katydid == 2u ? ms10(s, 10000u / (hz ? hz : 1u)) : ms10(s, sp->pspc));   /* tooth groups | pulses */
     if (f->tr < 8u) f->tr = 8u;
     f->sing = 0; f->syl = 0; f->sln = 0; f->on = 1;
-    f->bl = 1u + ((tx_pop_pause(law(s), r, act(s)) * (1u + tx_rand_below(r, 255u))) >> 8);   /* entering after a pause */
+    f->bl = 1u + ((tx_pop_pause(law(s), r, act(s)) * (1u + tx_rand_below_f(r, 255u))) >> 8);   /* entering after a pause */
 }
 
 /* FIELD's far callers this block: FIELD^2 / 576 of them (at most NFK; above, each stands for more: louder), their
@@ -570,7 +570,7 @@ static unsigned strikes(katy_t *s, singer_t *v, unsigned n)
     int32_t g = (int32_t)(((int64_t)v->gain * s->level) >> 15);
     int32_t len = call_len_v(s, v->f1, v);
     unsigned legs = sp->katydid ? 1u : 2u, L, cnt[2] = {0, 0}, a, b, m;
-    int32_t per_q8 = sp->katydid ? (int32_t)((TX_FS << 8) / v->f1) : (int32_t)((TX_FS << 8) / tx_exp2(s->peg_l2));
+    int32_t per_q8 = sp->katydid ? (int32_t)((TX_FS << 8) / v->f1) : (int32_t)((TX_FS << 8) / tx_exp2_f(s->peg_l2));
     int32_t pg = sp->katydid == 2u ? ms10(s, (10000u << 8) / v->tr) >> 8 : 1;   /* the tooth groups' period (the
                                                               * strokes as fast as the rhythm) */
     for (L = 0; L < legs; L++) {

@@ -1138,7 +1138,7 @@ static unsigned cic_kind(const src_t *s) { unsigned t = s->p[P_TYPE]; return t =
 static void caller_tune(src_t *s, caller_t *c)
 {
     int32_t a2, b0, a1e, sa1, sa2, sb0, qv = clampi(45 + knob(s, P_TONE) + s->m[c->member < NM ? c->member : 0].q_off, 0, 127);
-    uint32_t f = c->f, q = tx_exp2(262144 + qv * 1504);
+    uint32_t f = c->f, q = tx_exp2_f(262144 + qv * 1504);
     tx_ireso_coefs(f * 1150u / 1000u, q, &c->a1s, &a2, &b0);
     tx_ireso_coefs(f * 1400u / 1000u, q, &c->a1o, &a2, &b0);
     tx_ireso_coefs(f * 850u / 1000u, q, &a1e, &a2, &b0);
@@ -1210,13 +1210,13 @@ static void caller_start(src_t *s, unsigned mi, int steal)
     c = &v->u.c;
     tx_zero(c, sizeof *c);
     c->member = (uint8_t)mi;
-    c->f = tx_exp2(m->f_l2);
+    c->f = tx_exp2_f(m->f_l2);
     if (c->f > 16000u) c->f = 16000u;
     if (c->f < 800u) c->f = 800u;
     c->ty.zin = c->f > 7000u ? 2 : 1;                       /* (no low leak under the carrier; a high one twice) */
     caller_tune(s, c);
-    c->per_q8 = (TX_FS << 7) / tx_exp2(m->rate_l2);
-    c->next_q8 = tx_rand_below(&s->rng, 65535u) % (c->per_q8 * 2u);
+    c->per_q8 = (TX_FS << 7) / tx_exp2_f(m->rate_l2);
+    c->next_q8 = tx_rand_below_f(&s->rng, 65535u) % (c->per_q8 * 2u);
     m->voice = (uint8_t)k;
 }
 
@@ -1434,7 +1434,7 @@ static void bird_draw(src_t *s, birdm_t *b, int near, unsigned type)
     b->f_off = tx_bird_size(type, knob(s, P_SIZE)) + (int32_t)(((int64_t)gauss(s) * sp) >> 12) + s->life_s / 4;
     b->r_l2 = near ? dist_l2(s) : tx_place_draw(&s->rng, dist_l2(s), depth_l2(s));
     b->seed = tx_rand(&s->rng);
-    b->songs = (uint8_t)(2u + tx_rand_below(&s->rng, 3u));
+    b->songs = (uint8_t)(2u + tx_rand_below_f(&s->rng, 3u));
     b->voice = 0xFF; b->near = (uint8_t)near;
 }
 
@@ -1735,7 +1735,7 @@ static const host_t *host_for(const src_t *s, unsigned pre, const fam_t **fm, un
  * soon, never with a bout at once). */
 static uint32_t gate_draw(src_t *s, uint32_t mean)
 {
-    uint32_t b = (uint32_t)(((uint64_t)mean * ((tx_neglog2_q12(tx_rand(&s->rng)) * 2839u) >> 12)) >> 12);
+    uint32_t b = (uint32_t)(((uint64_t)mean * ((tx_neglog2_f(tx_rand(&s->rng)) * 2839u) >> 12)) >> 12);
     return b < 20u ? 20u : b > 65535u ? 65535u : b;
 }
 static void host_gate(src_t *s)
@@ -2044,7 +2044,7 @@ static void src_init(void *st, uint32_t seed)
     else for (i = 0; i < NM; i++) s->m[i].voice = 0xFF;
     tx_mallet_mix(&s->mallet, 0);
     s->mallet.lm -= 217706;
-    s->pm = 0xFFFFFFFFu - tx_exp2((32 << 16) - ((RANGE_L2 * 2048) >> 12) * 16);
+    s->pm = 0xFFFFFFFFu - tx_exp2_f((32 << 16) - ((RANGE_L2 * 2048) >> 12) * 16);
     s->level = tx_level_q15(100);
     s->note = 60; s->vel = 100;
     s->quiet = 1;
@@ -2095,7 +2095,7 @@ static void src_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
         }
         if (s->hd && s->hd->k127 && s->hon && s->hkeys) {    /* keys are individuals (COUNT holds them): another */
             if (on && vel) {                                 /* press is one of them acting afresh (a log thrown on, */
-                unsigned k = tx_rand_below(&s->rng, s->hkeys);   /* a singer starting again), never a new key: the */
+                unsigned k = tx_rand_below_f(&s->rng, s->hkeys);   /* a singer starting again), never a new key: the */
                 uint8_t nt = (uint8_t)(k ? s->hbase + HOST_KEYS[k] : s->note);   /* engine's keys stay theirs */
                 s->held++; s->quiet = 0;                     /* (at its own velocity: the lane's, not the note's) */
                 s->hst->key(s->host, nt, 0, 0);
@@ -2150,14 +2150,14 @@ static void src_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
             unsigned q, c = 0, pick;
             for (q = 0; q < NB; q++) c += s->bm[q].active && s->bm[q].voice == 0xFF;
             if (c) {
-                pick = tx_rand_below(&s->rng, c);
+                pick = tx_rand_below_f(&s->rng, c);
                 for (q = 0; q < NB; q++) if (s->bm[q].active && s->bm[q].voice == 0xFF && !pick--) { s->bm[q].wait = s->koff; break; }   /* (at the press's sample) */
             }
         } else if (s->held > 1 && PRE[pre].kind == 1) {
             unsigned q, c = 0, pick;
             for (q = 0; q < NM; q++) c += s->m[q].calling && !s->m[q].song;
             if (c) {
-                pick = tx_rand_below(&s->rng, c);
+                pick = tx_rand_below_f(&s->rng, c);
                 for (q = 0; q < NM; q++) if (s->m[q].calling && !s->m[q].song && !pick--) { s->m[q].bout = 1; break; }
             }
         } else if (s->held > 1) indiv_act(s);

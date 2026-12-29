@@ -223,23 +223,23 @@ static void launch(bees_t *s, const tx_event_t *e)
             for (i = 0; i < s->limit; i++) if (s->b[i].fade >= most && s->b[i].fade) { most = s->b[i].fade; b = &s->b[i]; }
             if (!b) { s->dropped++; return; }
         }
-        home = (int32_t)tx_exp2(s->dist_l2 - ((int32_t)e->vel - 100) * 1638);   /* velocity: closer */
+        home = (int32_t)tx_exp2_f(s->dist_l2 - ((int32_t)e->vel - 100) * 1638);   /* velocity: closer */
         ang = (int32_t)tx_rand(r);
-        b->px = (tx_sin_q15((uint32_t)ang + 0x40000000u) * home) >> 15;
-        b->py = (tx_sin_q15((uint32_t)ang) * home) >> 15;
-        b->speed = (int32_t)tx_exp2(s->speed_l2) * (28672 + (int32_t)(tx_rand(r) >> 19)) >> 15;   /* x 0.875 .. 1.125 */
-        b->vx = (tx_sin_q15((uint32_t)ang) * b->speed) >> 15;     /* off tangentially */
-        b->vy = -(tx_sin_q15((uint32_t)ang + 0x40000000u) * b->speed) >> 15;
+        b->px = (tx_sin_f((uint32_t)ang + 0x40000000u) * home) >> 15;
+        b->py = (tx_sin_f((uint32_t)ang) * home) >> 15;
+        b->speed = (int32_t)tx_exp2_f(s->speed_l2) * (28672 + (int32_t)(tx_rand(r) >> 19)) >> 15;   /* x 0.875 .. 1.125 */
+        b->vx = (tx_sin_f((uint32_t)ang) * b->speed) >> 15;     /* off tangentially */
+        b->vy = -(tx_sin_f((uint32_t)ang + 0x40000000u) * b->speed) >> 15;
         b->home = home; b->home0 = home; b->ex = 0; b->son = 0; b->sk = 0;
         f_l2 = ((int32_t)e->note - 60) * 2731 + (tx_vary_tone(&s->vy) >> 3) + ((gauss_q12(r) * s->cv * 3) >> 12);   /* CV -> log2: x 1.44, Q16 */
-        b->inc0 = (uint32_t)(((uint64_t)s->f0 * 97391u * tx_exp2(f_l2 + (16 << 16))) >> 16);
+        b->inc0 = (uint32_t)(((uint64_t)s->f0 * 97391u * tx_exp2_f(f_l2 + (16 << 16))) >> 16);
         b->wob = 32768;
         b->fade = 0;
         b->alive = 1; b->em = e->emitter; b->note = e->note;
         if (!b->bz.g) { b->bz.ph = tx_rand(r); b->bz.nr = tx_rand(r) | 1u; }
         b->lg = 32767; b->land = 0;
-        b->bz.jit = (int16_t)(983 + tx_rand_below(r, 984u));   /* each stroke's period +-3 .. 6 % (wing-beat */
-        b->bz.nz = (int16_t)(((9000 + (int32_t)tx_rand_below(r, 8000u)) * SPECIES[(s->p[P_SPECIES] * NSP) >> 7].nzq) >> 7);   /* irregularity); turbulence ~-14 .. -10 dB (ours) */
+        b->bz.jit = (int16_t)(983 + tx_rand_below_f(r, 984u));   /* each stroke's period +-3 .. 6 % (wing-beat */
+        b->bz.nz = (int16_t)(((9000 + (int32_t)tx_rand_below_f(r, 8000u)) * SPECIES[(s->p[P_SPECIES] * NSP) >> 7].nzq) >> 7);   /* irregularity); turbulence ~-14 .. -10 dB (ours) */
         b->nz0 = b->bz.nz;
     }
 }

@@ -112,13 +112,13 @@ static void set_param(sparks_t *s, unsigned id, unsigned v)
         s->att_l2 = -rl2 - l / 2;
         break;
     }
-    case P_CORONA: s->corona = v ? (int32_t)tx_exp2((15 << 16) - (int32_t)((127u - v) * 3612u)) : 0; break;   /* -42 .. 0 dB */
+    case P_CORONA: s->corona = v ? (int32_t)tx_exp2_f((15 << 16) - (int32_t)((127u - v) * 3612u)) : 0; break;   /* -42 .. 0 dB */
     case P_BODY: {
         unsigned i;
         uint32_t qx16 = 48u + v * 272u / 127u;               /* Q x 16: 3 .. 20 */
         s->q = (int32_t)((16u << 14) / qx16);
         s->wet = (int32_t)v * 258;
-        for (i = 0; i < NB; i++) s->f[i] = tx_sin_q15(BODY_HZ[i] * 97391u >> 1);   /* 2 sin(pi f / fs), Q14 */
+        for (i = 0; i < NB; i++) s->f[i] = tx_sin_f(BODY_HZ[i] * 97391u >> 1);   /* 2 sin(pi f / fs), Q14 */
         break;
     }
     default: break;

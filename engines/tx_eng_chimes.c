@@ -210,18 +210,18 @@ static void strike(chimes_t *s, tube_t *t, int32_t force_q15, int bounce, unsign
 {
     tx_rng_t *r = &s->cloud.rng;
     unsigned i;
-    int32_t tilt = s->tilt + TILT_MEAN + ((tx_rand_s15(r) * 33) >> 5) - (tx_vary_tone(&s->vy) >> 1), pt = 4915 + (int32_t)tx_rand_below(r, 8848u);   /* 0.15 .. 0.42 */
+    int32_t tilt = s->tilt + TILT_MEAN + ((tx_rand_s15(r) * 33) >> 5) - (tx_vary_tone(&s->vy) >> 1), pt = 4915 + (int32_t)tx_rand_below_f(r, 8848u);   /* 0.15 .. 0.42 */
     int32_t sg = bounce ? (force_q15 < 0 ? -1 : 1) : ((tx_rand(r) & 1u) ? 1 : -1);
     uint32_t ang;                                            /* the clapper's angle to the planes: the next blow lands */
-    t->ak = (uint8_t)(t->ak + 3u + tx_rand_below(r, 3u));   /* 3-5 eighths of a turn round from the last (the clapper */
+    t->ak = (uint8_t)(t->ak + 3u + tx_rand_below_f(r, 3u));   /* 3-5 eighths of a turn round from the last (the clapper */
     ang = ((uint32_t)(t->ak & 7u) << 29) + (tx_rand(r) >> 3);   /* swings back from the other side; ours) */
-    int32_t ca = tx_sin_q15(ang + 0x40000000u), sa = tx_sin_q15(ang);
+    int32_t ca = tx_sin_f(ang + 0x40000000u), sa = tx_sin_f(ang);
     if (force_q15 < 0) force_q15 = -force_q15;
-    if (!bounce) force_q15 = (int32_t)(((int64_t)force_q15 * tx_exp2((tx_rand_s15(r) * 26) / 32 + (16 << 16))) >> 16);   /* +-0.4 oct */
+    if (!bounce) force_q15 = (int32_t)(((int64_t)force_q15 * tx_exp2_f((tx_rand_s15(r) * 26) / 32 + (16 << 16))) >> 16);   /* +-0.4 oct */
     tilt -= ((tx_log2_q16((uint32_t)force_q15 + 1u) - (14 << 16)) * HERTZ) >> 8;   /* faster: shorter contact, brighter */
     tilt = tilt < 0 ? 0 : tilt;
     for (i = 0; i < t->nm; i++) {
-        int32_t g = (int32_t)tx_exp2((15 << 16) - (int32_t)(((int64_t)tilt * L2_RATIO[i]) >> 16));   /* (f_n / f1)^-tilt */
+        int32_t g = (int32_t)tx_exp2_f((15 << 16) - (int32_t)(((int64_t)tilt * L2_RATIO[i]) >> 16));   /* (f_n / f1)^-tilt */
         int32_t sh = SHAPE[i][pt >> 10] + (((SHAPE[i][(pt >> 10) + 1] - SHAPE[i][pt >> 10]) * (pt & 1023)) >> 10);   /* the mode's shape at the point */
         int32_t a = (int32_t)(((int64_t)force_q15 * g >> 15) * A_MODE >> 15);
         a = (int32_t)(((int64_t)a * (4915 + (((sh < 0 ? -sh : sh) * 27853) >> 15))) >> 15);
@@ -235,17 +235,17 @@ static void strike(chimes_t *s, tube_t *t, int32_t force_q15, int bounce, unsign
     t->silent = 0;
     {   /* the clapper's click: a Hertz pulse of 4-18 samples (harder clapper = shorter), ~ the force (ours) */
         int32_t ca = (int32_t)(((int64_t)force_q15 * A_STRIKE >> 15) * s->level >> 15) >> 1;
-        uint32_t dur = 4u + (uint32_t)(tilt >> 13) + tx_rand_below(r, 4u);
+        uint32_t dur = 4u + (uint32_t)(tilt >> 13) + tx_rand_below_f(r, 4u);
         tx_pulse_start(&s->clicks, TX_PULSE_SHAPE_HERTZ, dur, ca > 32767 ? 32767 : ca, o);
     }
     if (!bounce) {                                           /* the blow sets the tube swinging */
         t->sw_inc = 14984956u + (tx_rand(r) >> 16) * 228u;   /* 0.6 .. 1.2 Hz at 172.3 blocks / s */
         t->sw_ph = tx_rand(r);
-        t->sw_d = 4915 + (int32_t)tx_rand_below(r, 11469u); /* 15 .. 50 % */
-        unsigned nb = 1u + tx_rand_below(r, 2u), k;           /* a clapper on a string rebounds */
+        t->sw_d = 4915 + (int32_t)tx_rand_below_f(r, 11469u); /* 15 .. 50 % */
+        unsigned nb = 1u + tx_rand_below_f(r, 2u), k;           /* a clapper on a string rebounds */
         for (k = 0; k < 2u; k++) {
-            t->bdue[k] = k < nb ? o + 132u + tx_rand_below(r, 1632u) * (k + 1u) : 0u;   /* (from the blow's sample) */
-            t->bforce[k] = (int32_t)(((int64_t)force_q15 * (4129 + (int32_t)tx_rand_below(r, 12288u))) >> 15) * ((tx_rand(r) & 1u) ? 1 : -1);
+            t->bdue[k] = k < nb ? o + 132u + tx_rand_below_f(r, 1632u) * (k + 1u) : 0u;   /* (from the blow's sample) */
+            t->bforce[k] = (int32_t)(((int64_t)force_q15 * (4129 + (int32_t)tx_rand_below_f(r, 12288u))) >> 15) * ((tx_rand(r) & 1u) ? 1 : -1);
         }
     }
 }

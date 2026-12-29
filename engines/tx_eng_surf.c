@@ -127,17 +127,17 @@ static void set_pipe(surf_t *s)
 {
     /* f0 = c / (4 (L + 0.6 R)): L 1 m, R 0.25 m at a 1 m wave -> 75 Hz; ~ 1 / height^0.4 (ours): 80 .. 30 Hz */
     int32_t f_l2 = 408300 - (int32_t)(((int64_t)s->h_l2 * 26214) >> 16);   /* log2 75 = 6.23, x height^-0.4 */
-    uint32_t f0 = tx_exp2(f_l2), i;
+    uint32_t f0 = tx_exp2_f(f_l2), i;
     static const uint8_t HARM[3] = { 1, 3, 5 };
     f0 = f0 < 30u ? 30u : f0 > 80u ? 80u : f0;
     for (i = 0; i < 3; i++) {
         uint32_t hz = f0 * HARM[i];
-        s->pf[i] = tx_svf_coef(hz);
+        s->pf[i] = tx_svf_coef_f(hz);
         s->pgin[i] = (int32_t)tx_svf_gin_noise(hz, 8u * 16u);   /* Q 8 */
         s->pg[i] = i == 0 ? 160 : i == 1 ? 90 : 50;          /* set against the references (their 30-80 Hz
                                                               * peaks sit ~5-10 dB under the roar's band) */
     }
-    s->pf[3] = tx_svf_coef(100);                             /* the jet's impact near 100 Hz (Q 8 too: one bank) */
+    s->pf[3] = tx_svf_coef_f(100);                             /* the jet's impact near 100 Hz (Q 8 too: one bank) */
     s->pgin[3] = (int32_t)tx_svf_gin_noise(100, 8u * 16u);
     s->pg[3] = 70;
 }
@@ -173,14 +173,14 @@ static void set_param(surf_t *s, unsigned id, unsigned v)
     if (id == P_HEIGHT) {
         s->h_l2 = -113800 + (int32_t)(v * 1720u);            /* log2(0.3 m) .. log2(3 m) */
         set_pipe(s);
-        s->hg = (int32_t)tx_exp2((15 << 16) + ((int32_t)v - 64) * 860);   /* the break's level ~ sqrt(height): +-5 dB (ours:
+        s->hg = (int32_t)tx_exp2_f((15 << 16) + ((int32_t)v - 64) * 860);   /* the break's level ~ sqrt(height): +-5 dB (ours:
                                                               * a 10 x higher wave plays 10 dB louder, not 20: playable) */
     }
     if (id == P_HEIGHT || id == P_WATER || id == P_FACE) set_bands(s);
     if (id == P_DIST) {
-        uint32_t fc = tx_knob_exp(127u - v, 1500u, 196608);   /* 1.5 .. 12 kHz */
-        s->olpa = 32768 - (int32_t)tx_exp2((15 << 16) - (int32_t)(fc * 862u >> 6));
-        s->ga = (int32_t)tx_exp2((15 << 16) - (int32_t)v * 1548);   /* -18 dB over the range */
+        uint32_t fc = tx_knob_exp_f(127u - v, 1500u, 196608);   /* 1.5 .. 12 kHz */
+        s->olpa = 32768 - (int32_t)tx_exp2_f((15 << 16) - (int32_t)(fc * 862u >> 6));
+        s->ga = (int32_t)tx_exp2_f((15 << 16) - (int32_t)v * 1548);   /* -18 dB over the range */
     }
 }
 
@@ -199,7 +199,7 @@ static void surf_init(void *st, uint32_t seed)
     s->limit = 8;
     tx_pool_init(&s->pool, NH, s->limit);
     for (i = 0; i < NB; i++) {
-        s->rf[i] = tx_svf_coef(BAND_HZ[i]);
+        s->rf[i] = tx_svf_coef_f(BAND_HZ[i]);
         s->rgin[i] = (int32_t)tx_svf_gin_noise(BAND_HZ[i], ROAR_GIN_Q16);
     }
     s->x32 = seed * 2654435761u + 5u;
@@ -262,14 +262,14 @@ static brk_t *launch(surf_t *s, uint32_t vel)
         for (i = 0; i < NB; i++) {
             int32_t d = tl * (2 * (int32_t)i - 3) / 3 + (int32_t)(((int64_t)tx_rand_s15(r) * 120) >> 15);
             b->wb[i] = (uint16_t)(db_q15(d / 10) >> 3);
-            b->lag[i] = (uint16_t)tx_rand_below(r, LAG[s->p[P_FACE] > 63u][i] + 1u);
+            b->lag[i] = (uint16_t)tx_rand_below_f(r, LAG[s->p[P_FACE] > 63u][i] + 1u);
         }
     }
     if (s->p[P_WATER]) {
         uint32_t f = s->p[P_FACE];                           /* slap 2 .. 8 ms */
-        b->t_plunge = ((6600u + tx_rand_below(r, 19800u)) * (127u - f) + (90u + tx_rand_below(r, 260u)) * f) / 127u;
+        b->t_plunge = ((6600u + tx_rand_below_f(r, 19800u)) * (127u - f) + (90u + tx_rand_below_f(r, 260u)) * f) / 127u;
     } else
-        b->t_plunge = 30000u + tx_rand_below(r, 22000u);     /* the approach: 0.7 .. 1.2 s */
+        b->t_plunge = 30000u + tx_rand_below_f(r, 22000u);     /* the approach: 0.7 .. 1.2 s */
     b->alive = 1; b->kicked = 0;
     return b;
 }

@@ -31,7 +31,7 @@ void tx_bubble_start(tx_bubble_t *b, int32_t a_l2, uint32_t xi_q16, uint32_t env
     uint64_t r;
     /* per 32 samples: e^(-32 d / fs) = 2^(-d x 68.607), d Q8 -> x 17563 >> 16 */
     uint32_t x = (uint32_t)(((uint64_t)d * 17563u) >> 16);
-    b->d32 = x >= (16u << 16) ? 0u : tx_exp2((16 << 16) - (int32_t)x);
+    b->d32 = x >= (16u << 16) ? 0u : tx_exp2_f((16 << 16) - (int32_t)x);
     /* rise: inc0 xi d / fs per sample; xi d / fs in Q32 = xi_q16 d_q8 (2^32 / fs) >> 24 */
     r = ((uint64_t)xi_q16 * d * 97391u) >> 24;
     if (r > 0xFFFFFFFFu) r = 0xFFFFFFFFu;

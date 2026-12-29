@@ -62,7 +62,7 @@ static void set_param(spring_t *s, unsigned id, unsigned v)
     s->p[id] = (uint8_t)v;
     switch (id) {
     case P_LENGTH: s->td_l2 = 935968 + (int32_t)(v * 1032u); break;       /* log2(20000 us) + v x 2 oct / 127 */
-    case P_RADIUS: s->fc = tx_knob_exp(v, 1500u, 113808); break;          /* 1.5 .. 5 kHz (1.74 oct) */
+    case P_RADIUS: s->fc = tx_knob_exp_f(v, 1500u, 113808); break;          /* 1.5 .. 5 kHz (1.74 oct) */
     case P_DECAY: s->g = 16384u + v * 118u; break;                       /* 0.5 .. 0.96, Q15 */
     case P_CHIRP: s->m = v <= 84u ? 10u + (v * 30u) / 127u : 29u + ((v - 84u) * 31u) / 43u; break;   /* (to 84, the
                                                  * default, as before; above it on to 60, once over the CPU rule) */

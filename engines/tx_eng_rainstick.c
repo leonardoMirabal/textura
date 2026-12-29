@@ -88,10 +88,10 @@ static void set_param(stick_t *s, unsigned id, unsigned v)
     if (v > PARAMS[id].max) v = PARAMS[id].max;
     s->p[id] = (uint8_t)v;
     switch (id) {
-    case P_SEEDS: s->seeds = tx_knob_exp(v, 50u, 435412); break;          /* 50 .. 5000 */
-    case P_TIME: s->t_ms = tx_knob_exp(v, 2000u, 217706); break;          /* 2 .. 20 s */
+    case P_SEEDS: s->seeds = tx_knob_exp_f(v, 50u, 435412); break;          /* 50 .. 5000 */
+    case P_TIME: s->t_ms = tx_knob_exp_f(v, 2000u, 217706); break;          /* 2 .. 20 s */
     case P_GRAIN:
-        s->gf = (int32_t)tx_exp2((int32_t)(860880 - (int32_t)v * 1120));  /* 9000 Hz x 2^(-2.17 v / 127) */
+        s->gf = (int32_t)tx_exp2_f((int32_t)(860880 - (int32_t)v * 1120));  /* 9000 Hz x 2^(-2.17 v / 127) */
         s->gr = 11469 + (int32_t)v * 28;                                  /* r 0.70 .. 0.92 */
         break;
     case P_LENGTH: s->len_l2 = 600137 - (int32_t)(v * 1414u); break;     /* log2(343 / 0.6 m) - v log2(6.67) / 127 */

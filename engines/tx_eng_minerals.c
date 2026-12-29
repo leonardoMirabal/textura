@@ -114,7 +114,7 @@ static void set_param(min_t *s, unsigned id, unsigned v)
     switch (id) {
     case P_MINERAL: case P_HUMID: set_q(s); break;
     case P_SIZE: s->size_l2 = -131072 - (int32_t)(v * 1880u); break;   /* log2(0.25 m) - v log2(12.5) / 127, Q16 */
-    case P_HOLD: s->s0_q8 = tx_knob_exp(v, 256u, 414000); break;   /* 1 .. 80 /s (6.3 oct), Q8 */
+    case P_HOLD: s->s0_q8 = tx_knob_exp_f(v, 256u, 414000); break;   /* 1 .. 80 /s (6.3 oct), Q8 */
     default: break;
     }
 }

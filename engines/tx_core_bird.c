@@ -339,7 +339,7 @@ static unsigned pick(tx_bird_voice_t *v, unsigned n)        /* a phrase type, no
     n = xk(n, v->ctl[K_VARIETY], 2048);                      /* VARIETY: the repertoire x/ 4 */
     if (n < 1u) n = 1u;
     for (t = 0; t < 6u; t++) {
-        p = tx_rand_below(&v->rng, n);
+        p = tx_rand_below_f(&v->rng, n);
         if (n < 4u || (p != v->recent[0] && p != v->recent[1])) break;
     }
     v->recent[1] = v->recent[0]; v->recent[0] = (uint8_t)p;
@@ -365,19 +365,19 @@ static void phrase_start(tx_bird_voice_t *v)
         tx_rng_seed(&pr, mix(v->seed, 0x5000u + pid));
         v->plev = (int16_t)rs(&pr, -200, 200);
         m = (unsigned)((int32_t)rb(&pr, 4, 8) + (int8_t)v->verb * 2);   /* legato whistles, grace notes, a high note */
-        if (!tx_rand_below(&v->rng, 4u)) m = m > 2u ? m - 1u : m + 1u;
+        if (!tx_rand_below_f(&v->rng, 4u)) m = m > 2u ? m - 1u : m + 1u;
         if (m < 2u || m > 10u) m = m > 10u && m < 100u ? 10u : 2u;
         for (i = 0; i < m; i++) {
-            unsigned c = tx_rand_below(&pr, 20u);
+            unsigned c = tx_rand_below_f(&pr, 20u);
             if (c < 6u) seg(v, SYL(C_NOTE, rb(&pr, 0, ns - 1u)), 1, rb(&pr, 0, 20), lvl(&pr, 10), 255, 0);   /* a grace note */
             seg(v, SYL(c == 19u ? C_NOTE : C_WHISTLE, rb(&pr, 0, ns - 1u)), 1, rb(&pr, 0, 15), 255, 255, 0);   /* (legato: the
                                                               * references' gaps inside a strophe 5-20 / 30 ms, median 10) */
         }
-        if (tx_rand_below(&v->rng, 8u)) {                    /* the bird's habit: how long, how loud, a pause before */
+        if (tx_rand_below_f(&v->rng, 8u)) {                    /* the bird's habit: how long, how loud, a pause before */
             uint32_t h = mix(v->seed, 0x77u), t = rb(&v->rng, 1, 3) + (h & 3u), tl = 20u + ((h >> 4) & 63u);
             if (m && (h & 0x300u)) v->seg[v->nseg - 1u].gap = (uint8_t)rb(&v->rng, 40, 170);   /* 80 .. 340 ms */
             for (i = 0; i < t; i++) {
-                unsigned c = tx_rand_below(&v->rng, 3u);
+                unsigned c = tx_rand_below_f(&v->rng, 3u);
                 seg(v, fresh(v, c == 0 ? C_HARSH : c == 1 ? C_TRILL : C_NOTE), rb(&v->rng, 1, 4), rb(&v->rng, 3, 12),
                     rb(&v->rng, tl, tl + 40u), 255, 8);
             }
@@ -390,12 +390,12 @@ static void phrase_start(tx_bird_voice_t *v)
         m = rb(&pr, 1, 2);                                   /* (second pass: 1-4 gave the references' onset count
                                                               * x 1.5-2, gaps median 70-80 ms against 120-140) */
         for (i = 0; i < m; i++) {
-            unsigned c = tx_rand_below(&pr, 20u), cls = c < 10u ? C_NOTE : c < 14u ? C_TRILL : c < 17u ? C_SWEEP : C_HARSH;
+            unsigned c = tx_rand_below_f(&pr, 20u), cls = c < 10u ? C_NOTE : c < 14u ? C_TRILL : c < 17u ? C_SWEEP : C_HARSH;
             seg(v, SYL(cls, rb(&pr, 0, ns - 1u)), cls == C_TRILL ? rb(&pr, 2, 4) : 1, rb(&pr, 0, 15), 255, 255, 0);   /* (the
                                                               * references' gaps in a phrase: median 10 ms; were 30-100) */
         }
         v->mrep = (uint8_t)rb(&pr, 2, 4);
-        i = tx_rand_below(&v->rng, 8u);
+        i = tx_rand_below_f(&v->rng, 8u);
         if (i == 0u && v->mrep > 1u) v->mrep--; else if (i == 1u) v->mrep++;
         if (v->ctl[K_VARIETY]) v->mrep = (uint8_t)clampi(v->mrep - kstep(v->ctl[K_VARIETY], 32), 1, 8);   /* fewer repeats */
         break;
@@ -403,9 +403,9 @@ static void phrase_start(tx_bird_voice_t *v)
         pid = pick(v, S->nphr);
         tx_rng_seed(&pr, mix(v->seed, 0x5000u + pid));
         v->plev = (int16_t)rs(&pr, -200, 200);
-        if (tx_rand_below(&pr, 4u)) seg(v, SYL(C_NOTE, rb(&pr, 0, ns - 1u)), vary_n(v, rb(&pr, 1, 4)), rb(&pr, 60, 150), rb(&pr, 50, 110), 255, 0);
-        for (m = 1u + (tx_rand_below(&pr, 8u) < 5u) + ((int8_t)v->verb > 0), i = 0; i < m; i++) {
-            unsigned c = tx_rand_below(&pr, 100u);
+        if (tx_rand_below_f(&pr, 4u)) seg(v, SYL(C_NOTE, rb(&pr, 0, ns - 1u)), vary_n(v, rb(&pr, 1, 4)), rb(&pr, 60, 150), rb(&pr, 50, 110), 255, 0);
+        for (m = 1u + (tx_rand_below_f(&pr, 8u) < 5u) + ((int8_t)v->verb > 0), i = 0; i < m; i++) {
+            unsigned c = tx_rand_below_f(&pr, 100u);
             if (c < 35u) seg(v, SYL(C_WHISTLE, rb(&pr, 0, ns - 1u)), vary_n(v, rb(&pr, 4, 10)), rb(&pr, 40, 110), 255, rb(&pr, 40, 90), 0);
             else if (c < 80u) seg(v, SYL(C_TRILL, rb(&pr, 0, ns - 1u)), vary_n(v, rb(&pr, 8, 24)), rb(&pr, 15, 45), 230, 200, 0);
             else seg(v, SYL(C_HARSH, rb(&pr, 0, ns - 1u)), vary_n(v, rb(&pr, 3, 8)), rb(&pr, 30, 80), 220, 255, 0);
@@ -414,7 +414,7 @@ static void phrase_start(tx_bird_voice_t *v)
         break;
     case ST_ROBIN:                                           /* a strophe of varied thin notes: half of them new */
     case ST_SKYLARK:                                         /* (the lark: short phrases strung together, endlessly) */
-        if ((int32_t)tx_rand_below(&v->rng, 10u) < (S->style == ST_ROBIN ? 5 : 6) + kstep(v->ctl[K_VARIETY], 16)) {
+        if ((int32_t)tx_rand_below_f(&v->rng, 10u) < (S->style == ST_ROBIN ? 5 : 6) + kstep(v->ctl[K_VARIETY], 16)) {
             uint32_t sd = tx_rand(&v->rng);
             tx_rng_seed(&pr, sd);
             ns = 1792u;                                      /* fresh: from the bird's endless store of variants */
@@ -428,7 +428,7 @@ static void phrase_start(tx_bird_voice_t *v)
         m = (unsigned)((int32_t)(S->style == ST_ROBIN ? rb(&pr, 4, 11) : rb(&pr, 3, 9)) + (int8_t)v->verb * 2);
         if (m < 2u || m > TX_BIRD_SEG) m = m > TX_BIRD_SEG && m < 100u ? TX_BIRD_SEG : 2u;
         for (i = 0; i < m; i++) {
-            unsigned c = tx_rand_below(&pr, 20u), cls = c < 9u ? C_NOTE : c < 14u ? C_SWEEP : c < 17u ? C_TRILL : C_HARSH;
+            unsigned c = tx_rand_below_f(&pr, 20u), cls = c < 9u ? C_NOTE : c < 14u ? C_SWEEP : c < 17u ? C_TRILL : C_HARSH;
             unsigned id = rb(&pr, 0, ns - 1u) + (ns > 255u ? 256u : 0u);
             if (S->style == ST_ROBIN && i == 0u && (tx_rand(&pr) & 3u) == 0u) cls = C_WHISTLE;
             seg(v, SYL(cls, id), cls == C_TRILL ? rb(&pr, 2, 4) : 1, S->style == ST_ROBIN ? rb(&pr, 0, 15) : rb(&pr, 15, 50), S->style == ST_ROBIN ? lvl(&pr, 12) : 255, 255, 0);
@@ -439,7 +439,7 @@ static void phrase_start(tx_bird_voice_t *v)
         v->plev = (int16_t)rs(&pr, -150, 150);
         seg(v, SYL(C_NOTE, rb(&pr, 0, ns - 1u)), vary_n(v, rb(&pr, 2, 4)), rb(&pr, 40, 80), 220, 255, 0);
         for (m = rb(&pr, 4, 6), i = 0; i < m; i++) {
-            unsigned c = tx_rand_below(&pr, 10u), cls = c < 6u ? C_TRILL : c < 8u ? C_HARSH : C_NOTE;
+            unsigned c = tx_rand_below_f(&pr, 10u), cls = c < 6u ? C_TRILL : c < 8u ? C_HARSH : C_NOTE;
             seg(v, SYL(cls, rb(&pr, 0, ns - 1u)), vary_n(v, rb(&pr, 3, 12)), rb(&pr, 35, 80), rb(&pr, 180, 255), 255, 0);
         }
         break;
@@ -464,7 +464,7 @@ static void phrase_start(tx_bird_voice_t *v)
             v->pgap = pgap_of(v, rb(&v->rng, 400, 2000));
             v->pamp = (uint8_t)lvl(&v->rng, 9);
             return;
-        } else if (v->nph > 1u && tx_rand_below(&v->rng, 10u) < 4u) {   /* between songs: its soft "pink" calls */
+        } else if (v->nph > 1u && tx_rand_below_f(&v->rng, 10u) < 4u) {   /* between songs: its soft "pink" calls */
             seg(v, SYL(C_CHIRP, rb(&pr, 0, ns - 1u)), rb(&v->rng, 2, 5), rb(&v->rng, 300, 500), lvl(&v->rng, 10) * 2 / 5, 255, 8);
             v->pgap = pgap_of(v, rb(&v->rng, 600, 2500));
             v->pamp = 255;
@@ -481,19 +481,19 @@ static void phrase_start(tx_bird_voice_t *v)
         pid = pick(v, S->nphr);
         tx_rng_seed(&pr, mix(v->seed, 0x5000u + pid));
         v->plev = (int16_t)rs(&pr, -150, 150);
-        if (tx_rand_below(&v->rng, 4u)) seg(v, SYL(C_NOTE, rb(&pr, 0, ns - 1u)), rb(&v->rng, 1, 3), rb(&v->rng, 60, 120), lvl(&v->rng, 6) / 3, 255, -16);
+        if (tx_rand_below_f(&v->rng, 4u)) seg(v, SYL(C_NOTE, rb(&pr, 0, ns - 1u)), rb(&v->rng, 1, 3), rb(&v->rng, 60, 120), lvl(&v->rng, 6) / 3, 255, -16);
         for (m = rb(&pr, 2, 4), i = 0; i < m; i++) seg(v, SYL(C_WHISTLE, rb(&pr, 0, ns - 1u)), 1, rb(&pr, 20, 50), 255, 255, 0);
         seg(v, fresh(v, C_TRILL), rb(&v->rng, 6, 14), rb(&v->rng, 6, 15), lvl(&v->rng, 6) / 2, 255, rs(&v->rng, 8, 16));
         break;
     case ST_WARBLER:                                         /* chatter: syllables in 2-4 x repeats; sedge-like: buzzes */
         {
             int sedge = (mix(v->seed, 13u) & 3u) == 0u;
-            unsigned fr = (int32_t)tx_rand_below(&v->rng, 10u) < 3 + kstep(v->ctl[K_VARIETY], 16);   /* new ones */
+            unsigned fr = (int32_t)tx_rand_below_f(&v->rng, 10u) < 3 + kstep(v->ctl[K_VARIETY], 16);   /* new ones */
             uint32_t sd = tx_rand(&v->rng);
             if (fr) tx_rng_seed(&pr, sd); else tx_rng_seed(&pr, mix(v->seed, 0x5000u + pick(v, S->nphr)));
             v->plev = (int16_t)rs(&pr, -150, 150);
             for (m = rb(&pr, 1, 4), i = 0; i < m; i++) {
-                unsigned c = tx_rand_below(&pr, 20u), cls = c < 7u ? C_HARSH : c < 13u ? C_NOTE : c < 17u ? C_TRILL : C_SWEEP;
+                unsigned c = tx_rand_below_f(&pr, 20u), cls = c < 7u ? C_HARSH : c < 13u ? C_NOTE : c < 17u ? C_TRILL : C_SWEEP;
                 unsigned id = fr ? 256u + rb(&pr, 0, 1791u) : rb(&pr, 0, ns - 1u);
                 if (sedge && cls == C_HARSH && (tx_rand(&pr) & 3u) == 0u) seg(v, SYL(C_HARSH, id), rb(&v->rng, 8, 20), rb(&v->rng, 8, 20), 200, 255, 0);
                 else seg(v, SYL(cls, id), sedge ? rb(&v->rng, 1, 2) : rb(&v->rng, 2, 4), rb(&v->rng, 80, 180), lvl(&pr, 10), 255, 0);   /* (second pass: the
@@ -504,10 +504,10 @@ static void phrase_start(tx_bird_voice_t *v)
         break;
     case ST_CURLEW:                                          /* calls in series, or the bubbling song */
         v->plev = (int16_t)rs(&v->rng, -150, 150);
-        if ((int32_t)tx_rand_below(&v->rng, 20u) < 13 - kstep(v->ctl[K_VARIETY], 16))   /* (VARIETY: the song more) */
+        if ((int32_t)tx_rand_below_f(&v->rng, 20u) < 13 - kstep(v->ctl[K_VARIETY], 16))   /* (VARIETY: the song more) */
             seg(v, SYL(C_CURLEE, rb(&v->rng, 0, ns - 1u)), rb(&v->rng, 1, 2), rb(&v->rng, 300, 500), lvl(&v->rng, 9), 255, 0);
         else {
-            tx_rng_seed(&pr, mix(v->seed, 0x5000u + tx_rand_below(&v->rng, S->nphr)));
+            tx_rng_seed(&pr, mix(v->seed, 0x5000u + tx_rand_below_f(&v->rng, S->nphr)));
             seg(v, SYL(C_CURLEE, rb(&pr, 0, ns - 1u)), rb(&v->rng, 1, 3), rb(&v->rng, 150, 400), lvl(&v->rng, 8), 255, -4);
             for (m = rb(&pr, 2, 4), i = 0; i < m; i++) {     /* rising notes, bubbling between */
                 seg(v, SYL(C_RISE, rb(&pr, 0, ns - 1u)), vary_n(v, rb(&pr, 1, 4)), rb(&pr, 30, 120), lvl(&v->rng, 8), 255, rs(&pr, -2, 4));
@@ -518,7 +518,7 @@ static void phrase_start(tx_bird_voice_t *v)
         break;
     case ST_OYSTER:                                          /* kleeps, or the piping display */
         v->plev = (int16_t)rs(&v->rng, -120, 120);
-        if ((int32_t)tx_rand_below(&v->rng, 16u) >= 4 + kstep(v->ctl[K_VARIETY], 32))   /* (VARIETY: piping more) */
+        if ((int32_t)tx_rand_below_f(&v->rng, 16u) >= 4 + kstep(v->ctl[K_VARIETY], 32))   /* (VARIETY: piping more) */
             seg(v, SYL(C_KLEEP, rb(&v->rng, 0, ns - 1u)), rb(&v->rng, 1, 3), rb(&v->rng, 60, 150), lvl(&v->rng, 12), 255, 0);
         else {
             seg(v, SYL(C_KLEEP, rb(&v->rng, 0, ns - 1u)), rb(&v->rng, 3, 6), rb(&v->rng, 150, 250), 230, 255, 0);
@@ -528,12 +528,12 @@ static void phrase_start(tx_bird_voice_t *v)
         break;
     case ST_CUCKOO:                                          /* cu-coo (now and then cu-cu-coo) */
         v->plev = (int16_t)rs(&v->rng, -40, 40);
-        seg(v, SYL(C_CU, 0), tx_rand_below(&v->rng, 10u) ? 1 : 2, rb(&v->rng, 110, 180), 255, 255, 0);
+        seg(v, SYL(C_CU, 0), tx_rand_below_f(&v->rng, 10u) ? 1 : 2, rb(&v->rng, 110, 180), 255, 255, 0);
         seg(v, SYL(C_COO, 0), 1, 0, 255, 255, 0);
         break;
     case ST_WOODPECKER:                                      /* a roll at the bird's rate, quickening (a few slow down) */
         {
-            uint32_t h = mix(v->seed, 31u), n = vary_n(v, 6u + (h & 15u) + tx_rand_below(&v->rng, 10u));   /* 6 .. 30 */
+            uint32_t h = mix(v->seed, 31u), n = vary_n(v, 6u + (h & 15u) + tx_rand_below_f(&v->rng, 10u));   /* 6 .. 30 */
             n = (uint32_t)clampi((int32_t)xk(n, v->ctl[K_LENGTH], 1024), 3, 90);   /* LENGTH: the roll x/ 2 */
             uint32_t g = 44u + ((h >> 5) & 15u) + (uint32_t)rs(&v->rng, -2, 6);   /* 1 / (16 .. 23 /s), ms; each roll its own */
             int32_t dg = (int32_t)(3u + ((h >> 12) & 3u)) + rs(&v->rng, -1, 1);   /* 2 .. 7 ms per third */
@@ -583,7 +583,7 @@ static void phrase_start(tx_bird_voice_t *v)
         break;
     default:                                                 /* gull: mostly short calls; now and then the long call */
         v->plev = 0;
-        if ((int32_t)tx_rand_below(&v->rng, 10u) < 7 - kstep(v->ctl[K_VARIETY], 32))   /* (VARIETY: the long call) */
+        if ((int32_t)tx_rand_below_f(&v->rng, 10u) < 7 - kstep(v->ctl[K_VARIETY], 32))   /* (VARIETY: the long call) */
             seg(v, SYL(C_KYOW, rb(&v->rng, 0, ns - 1u)), rb(&v->rng, 1, 3), rb(&v->rng, 100, 300), lvl(&v->rng, 8), 255, 0);
         else {
             seg(v, SYL(C_GLONG, 0), 2, 120, 255, 255, 0);

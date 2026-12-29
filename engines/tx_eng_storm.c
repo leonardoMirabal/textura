@@ -170,8 +170,8 @@ static void sq_shares(const storm_t *s, int32_t x, int32_t *w, int32_t *r)
 static void sq_start(storm_t *s)                             /* a squall from now: its length and stages drawn */
 {
     tx_rng_t *r = &s->cloud.rng;
-    uint32_t i, len_s = tx_exp2((int32_t)((uint32_t)(s->p[P_PASSING] - 1u) * 1725u) + 386897);   /* 60 .. 600 s */
-    len_s = (len_s * tx_exp2(((tx_rand_s15(r) * 42) >> 6) + (16 << 16))) >> 16;   /* x/ 1.25 (32-bit: < 2^26) */
+    uint32_t i, len_s = tx_exp2_f((int32_t)((uint32_t)(s->p[P_PASSING] - 1u) * 1725u) + 386897);   /* 60 .. 600 s */
+    len_s = (len_s * tx_exp2_f(((tx_rand_s15(r) * 42) >> 6) + (16 << 16))) >> 16;   /* x/ 1.25 (32-bit: < 2^26) */
     s->sq_len = len_s * 44100u; s->sq_t = 0;
     for (i = 0; i < 4u; i++) s->sq_d[i] = (int16_t)((tx_rand_s15(r) * 1311) >> 15);   /* +-0.04 */
     s->sq_age = 0xFF; s->sq_tick = 0;
@@ -215,9 +215,9 @@ static void set_param(storm_t *s, unsigned id, unsigned v)
     if (id == P_RAIN) s->roff = (int8_t)(((int32_t)v - 64) * 42 / 64);   /* +-1 decade */
     if (id == P_WIND) s->uw = ((int32_t)v - 64) * 1024;     /* +-1 octave */
     if (id == P_INSIDE) {                                    /* 16 kHz .. 300 Hz (log), 0 .. -12 dB */
-        uint32_t fc = tx_exp2(915300 - ((int32_t)v - 1) * 2984);
-        s->ia = v ? 32768 - (int32_t)tx_exp2((15 << 16) - (int32_t)(fc * 862u >> 6)) : 0;
-        s->ig = (int32_t)tx_exp2((12 << 16) - (int32_t)v * 1028);   /* (-12 dB: log2 -1.99 at 127) */
+        uint32_t fc = tx_exp2_f(915300 - ((int32_t)v - 1) * 2984);
+        s->ia = v ? 32768 - (int32_t)tx_exp2_f((15 << 16) - (int32_t)(fc * 862u >> 6)) : 0;
+        s->ig = (int32_t)tx_exp2_f((12 << 16) - (int32_t)v * 1028);   /* (-12 dB: log2 -1.99 at 127) */
     }
     s->dirty = 1;
 }
@@ -267,10 +267,10 @@ static void strike(storm_t *s, uint32_t vel)
     int32_t d_l2 = 517000 + (int32_t)(s->p[P_DIST] * 2523u)   /* log2(500 m) .. log2(15 km) */
                  + tx_rand_s15(r) * 2 - (int32_t)s->p[P_INTENS] * 258 - ((int32_t)vel - 64) * 1024;
     int32_t el2 = 131072 + (int32_t)(tx_rand(r) >> 16) * 3;  /* E_l 4e4 .. 3e5 J/m */
-    uint32_t h = 2000u + tx_rand_below(r, 3000u);
+    uint32_t h = 2000u + tx_rand_below_f(r, 3000u);
     int32_t lv = (int32_t)(((uint32_t)(vel > 127u ? 127u : vel) * 258u * (uint32_t)s->level) >> 15);   /* ~ velocity */
     d_l2 = d_l2 < 566000 ? 566000 : d_l2 > 910000 ? 910000 : d_l2;   /* 0.4 .. 15 km */
-    tx_flash_start(&s->fl, r, tx_exp2(d_l2), h, 256u, el2, lv);
+    tx_flash_start(&s->fl, r, tx_exp2_f(d_l2), h, 256u, el2, lv);
     s->fl_age = 0;
 }
 

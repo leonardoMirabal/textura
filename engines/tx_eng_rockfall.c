@@ -99,16 +99,16 @@ static void set_param(rock_t *s, unsigned id, unsigned v)
     case P_HEIGHT: s->h_l2 = 152170 + (int32_t)(v * 2224u); break;        /* log2(5 m) + v log2(20) / 127 */
     case P_FRAG:
         s->beta_inv = (int32_t)(4096u * 4096u / (1720u + v * 21u));   /* 1 / (beta - 1), beta 1.42 .. 2.27, Q12 */
-        s->frag_ms = tx_knob_exp(v, 4000u, 111400);          /* 4 .. 13 s (log; R2: ~40 s, a tap quiet within 20 s) */
+        s->frag_ms = tx_knob_exp_f(v, 4000u, 111400);          /* 4 .. 13 s (log; R2: ~40 s, a tap quiet within 20 s) */
         break;
     case P_GROUND: s->share_l2 = -1306000 + (int32_t)(v * 5142u); break;  /* log2(1e-6) .. log2(1e-3) */
     case P_DIST: {
         uint32_t fc;
         s->dist_l2 = 321577 + (int32_t)(v * 3428u);                         /* log2(30 m) + v log2(100) / 127 */
-        fc = tx_exp2(1001000 - (2 * (s->dist_l2 - 321577)) / 3);           /* air: ~15 kHz at 30 m, (r)^-2/3 */
+        fc = tx_exp2_f(1001000 - (2 * (s->dist_l2 - 321577)) / 3);           /* air: ~15 kHz at 30 m, (r)^-2/3 */
         fc = fc < 120u ? 120u : fc > 16000u ? 16000u : fc;
-        s->lpa = 32768 - (int32_t)tx_exp2((15 << 16) - (int32_t)(fc * 862u >> 6));
-        s->dist_g = (int32_t)tx_exp2((12 << 16) - (s->dist_l2 - DIST_REF_L2));    /* 1 / r: 4.3 at 30 m .. 0.043 at 3 km */
+        s->lpa = 32768 - (int32_t)tx_exp2_f((15 << 16) - (int32_t)(fc * 862u >> 6));
+        s->dist_g = (int32_t)tx_exp2_f((12 << 16) - (s->dist_l2 - DIST_REF_L2));    /* 1 / r: 4.3 at 30 m .. 0.043 at 3 km */
         {   /* the rumble's share of the fall's envelope: 0 up to ~1 km, then rising (log r) to 1/4 at 3 km */
             int32_t far = s->dist_l2 - 653000;
             s->rum_sh = far <= 0 ? 0 : far >= 104000 ? 64 : (far * 41) >> 16;   /* 64 / 104000 */
@@ -136,7 +136,7 @@ static void rock_init(void *st, uint32_t seed)
     tx_noise_init(&s->rumble, seed ^ 0x4B4Du);
     tx_noise_band(&s->rumble, 90, 16, TX_NOISE_BAND);        /* R7: 70-120 Hz air wave */
     for (i = 0; i < NG; i++) {
-        s->gf[i] = tx_svf_coef(GROUND_HZ[i]);
+        s->gf[i] = tx_svf_coef_f(GROUND_HZ[i]);
         s->gi[i] = (int32_t)tx_svf_gin_noise(GROUND_HZ[i], 48u);
         s->gg[i] = 2048 >> i;
     }
@@ -192,8 +192,8 @@ static void hit(rock_t *s, unsigned off, int32_t lr, int32_t lv, int32_t l)
 static void surge_draw(fall_t *f)
 {
     uint32_t u = tx_rand(&f->srng) >> 16;
-    f->sinc = (uint32_t)(((uint64_t)243481u * tx_exp2((16 << 16) - (int32_t)(((uint64_t)u * 173015u) >> 16))) >> 16);
-    f->sdep = 9830 + (int32_t)tx_rand_below(&f->srng, 22938u);
+    f->sinc = (uint32_t)(((uint64_t)243481u * tx_exp2_f((16 << 16) - (int32_t)(((uint64_t)u * 173015u) >> 16))) >> 16);
+    f->sdep = 9830 + (int32_t)tx_rand_below_f(&f->srng, 22938u);
 }
 
 static void trigger(rock_t *s, const tx_event_t *e)
@@ -214,11 +214,11 @@ static void trigger(rock_t *s, const tx_event_t *e)
     f->t = 0;
     f->t_imp = 74970u;                                       /* 1.7 s (R2) */
     {   /* sqrt(2 h / g) s -> samples: log2(sqrt(2 / 9.81)) = -1.147 */
-        uint32_t tf = tx_exp2(s->h_l2 / 2 - 75170 + 1011124);
+        uint32_t tf = tx_exp2_f(s->h_l2 / 2 - 75170 + 1011124);
         f->t_frag = f->t_imp + 22050u + tf;
     }
     f->t_end = f->t_frag + s->frag_ms * 44u + s->frag_ms / 10u;
-    f->next = tx_rand_below(&s->cloud.rng, 4410u);
+    f->next = tx_rand_below_f(&s->cloud.rng, 4410u);
     f->phase = 0; f->hits = 0; f->alive = 1;
     tx_rng_seed(&f->srng, s->cloud.rng.s ^ 0x5E6E5u);  /* read, not drawn: the fall's other draws stay as they were */
     f->sp = tx_rand(&f->srng); f->sel = 0;

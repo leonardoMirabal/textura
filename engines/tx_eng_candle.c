@@ -106,17 +106,17 @@ static uint32_t isqrt32(uint32_t x)
 
 static void set_roar(candle_t *s)
 {
-    uint32_t fv = s->p[P_FLOW], fpk = tx_knob_exp(fv, 120u, 166730);   /* 120 .. 700 Hz (2.54 octaves): a candle's
+    uint32_t fv = s->p[P_FLOW], fpk = tx_knob_exp_f(fv, 120u, 166730);   /* 120 .. 700 Hz (2.54 octaves): a candle's
                                                               * roar peaks 100-250 Hz (references), burners 300-600 (E11) */
     uint32_t k = (uint32_t)(127u - s->p[P_SLOPE]) * 13u / 8u + 98u;    /* octaves above f_pk, Q6: 2.5 (4 - alpha) */
-    uint32_t fc = (uint32_t)(((uint64_t)fpk * tx_exp2((int32_t)(k << 10) + (16 << 16))) >> 16);
+    uint32_t fc = (uint32_t)(((uint64_t)fpk * tx_exp2_f((int32_t)(k << 10) + (16 << 16))) >> 16);
     tx_noise_band(&s->roar, fpk, 8, TX_NOISE_BAND);      /* Q 0.5: broad */
     tx_noise_tilt(&s->roar, fc);
-    s->flow_g = (int32_t)tx_exp2((15 << 16) - (int32_t)((127u - fv) * 2580u));   /* 2^(-5 (1 - v/127)): -30 dB */
+    s->flow_g = (int32_t)tx_exp2_f((15 << 16) - (int32_t)((127u - fv) * 2580u));   /* 2^(-5 (1 - v/127)): -30 dB */
     if (fv > 64u) {                                          /* the jet: 2.5 .. 7 kHz, (U / U_max)^8 over FLOW 64 .. 127 */
         uint32_t u = fv - 64u;
         tx_noise_band(&s->jet, 2500u + u * 71u, 11, TX_NOISE_BAND);   /* Q 0.7 */
-        s->jet_g = (int32_t)tx_exp2((8 << 16) - (int32_t)((63u - u) * 4161u)   /* 8 log2(U): -72 dB at FLOW 64, -42 dB re the roar gain at 127 (its band is not tilted) */
+        s->jet_g = (int32_t)tx_exp2_f((8 << 16) - (int32_t)((63u - u) * 4161u)   /* 8 log2(U): -72 dB at FLOW 64, -42 dB re the roar gain at 127 (its band is not tilted) */
                                     - (int32_t)s->p[P_SLOPE] * 516);              /* darker SLOPE: -6 dB at 89 */
     } else s->jet_g = 0;
 }
@@ -135,7 +135,7 @@ static void set_param(candle_t *s, unsigned id, unsigned v)
         else { s->lag = 0; s->kappa = 0; }
         break;
     case P_DRAUGHT: s->draught = (int32_t)v * 258; break;
-    case P_SPUTTER: tx_cloud_rate(&s->cloud, v ? tx_knob_exp(v - 1u, 26u, 500700) : 0u); break;   /* 0.1 .. 20 /s */
+    case P_SPUTTER: tx_cloud_rate(&s->cloud, v ? tx_knob_exp_f(v - 1u, 26u, 500700) : 0u); break;   /* 0.1 .. 20 /s */
     default: break;
     }
 }

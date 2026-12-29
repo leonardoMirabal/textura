@@ -80,8 +80,8 @@ static void body4(tx_svf_t *r, const int32_t *f, int32_t q, const int32_t *gin, 
 
 static void setup(tx_chamber_t *c)
 {
-    uint32_t L_mm = tx_knob_exp(c->p[TX_CH_SIZE], 200u, 255852);           /* 200 .. 3000 mm (3.9 oct) */
-    uint32_t a_q16 = tx_knob_exp(c->p[TX_CH_ABSORB], 1311u, 321612);       /* 0.02 .. 0.6, Q16 (4.9 oct) */
+    uint32_t L_mm = tx_knob_exp_f(c->p[TX_CH_SIZE], 200u, 255852);           /* 200 .. 3000 mm (3.9 oct) */
+    uint32_t a_q16 = tx_knob_exp_f(c->p[TX_CH_ABSORB], 1311u, 321612);       /* 0.02 .. 0.6, Q16 (4.9 oct) */
     uint32_t t60, f1, i, maxlen = 0;
     int changed = 0;
     /* Sabine for a cube: T60 = 0.161 V / (S a) = 0.0268 L / a (ms: 26.8 L_mm / a) */
@@ -99,7 +99,7 @@ static void setup(tx_chamber_t *c)
         /* per-line gain for T60: 2^(-9.966 len / (fs T60)) = 2^(-len x 9.966 x 1000 / 44100 / T60_ms), Q16 exp */
         {
             uint32_t x = len * 14810u / t60;                     /* 9.966 / (44.1 T60_ms) x 2^16 per sample */
-            uint32_t g = x >= (15u << 16) ? 0u : tx_exp2((15 << 16) - (int32_t)x);   /* Q15 */
+            uint32_t g = x >= (15u << 16) ? 0u : tx_exp2_f((15 << 16) - (int32_t)x);   /* Q15 */
             c->g[i] = (int32_t)((g * 11585u) >> 15);         /* x 1 / sqrt(8): the Hadamard's gain */
         }
     }
@@ -111,7 +111,7 @@ static void setup(tx_chamber_t *c)
     {
         uint32_t fc = (12000u * isqrt_u(85917696u / a_q16)) >> 8;   /* sqrt(0.02 / a) = sqrt(1311 / a_q16), Q8 */
         fc = fc < 1500u ? 1500u : fc > 16000u ? 16000u : fc;
-        c->damp = 32768 - (int32_t)tx_exp2((15 << 16) - (int32_t)(fc * 862u >> 6));
+        c->damp = 32768 - (int32_t)tx_exp2_f((15 << 16) - (int32_t)(fc * 862u >> 6));
     }
     /* body: axial modes c / 2L, Q = pi f T60 / 6.91 */
     f1 = 171500u / L_mm;                                     /* 343 / 2L Hz */
@@ -121,7 +121,7 @@ static void setup(tx_chamber_t *c)
             uint32_t hz = (f1 * MODE_R[i]) >> 10, q;
             q = (uint32_t)(((uint64_t)hz * t60 * 29798u) >> 16) / 1000u;   /* pi / 6.91 = 0.4547 = 29798 / 2^16 */
             if (!i) qx16 = q * 16u;
-            c->bf[i] = tx_svf_coef(hz);
+            c->bf[i] = tx_svf_coef_f(hz);
             c->bgin[i] = (int32_t)tx_svf_gin_noise(hz, qx16 < 32u ? 32u : qx16);
             c->bg[i] = MODE_G[i];
         }

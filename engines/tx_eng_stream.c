@@ -96,7 +96,7 @@ static void set_param(stream_t *s, unsigned id, unsigned v)
     if (v > PARAMS[id].max) v = PARAMS[id].max;
     s->p[id] = (uint8_t)v;
     switch (id) {
-    case P_FLOW: s->rate_q8 = tx_knob_exp(v, 30u << 8, 653057); break;     /* 30 .. 30 000 /s (9.97 oct) */
+    case P_FLOW: s->rate_q8 = tx_knob_exp_f(v, 30u << 8, 653057); break;     /* 30 .. 30 000 /s (9.97 oct) */
     case P_SIZE: s->size_l2 = -48300 + (int32_t)(v * 1934u); s->a_mean = s->size_l2; break;        /* log2(0.6 mm) + v log2(13.3) / 127 */
     case P_SPREAD:                                            /* alpha = gamma + 1, gamma 0.5 .. 2.3, over 4 oct */
         tx_cloud_sizes(&s->cloud, 6144u + v * 58u, 4u << 12);   /* over 4 octaves */
