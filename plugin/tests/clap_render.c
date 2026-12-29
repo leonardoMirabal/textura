@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* A headless CLAP host for the plugin's tests: loads a .clap, plays a host-build script's MIDI lines through it
- * (tests/host.c's format: "T midi ST D1 D2", "T end"; every other line is ignored) and writes the output as a 32-bit
+ * (tests/host.c's format: "T midi ST D1 D2", "T end"; and "T param ID V": a host parameter's value at T, as a host's
+ * automation; every other line is ignored) and writes the output as a 32-bit
  * float WAV, the latency's frames dropped (the output starts at the app's own frame 0).
  *
  *   txp_clap_render PLUGIN.clap SCRIPT OUT.wav [--rate HZ] [--block N] [--keep-latency] [--state-check] [--cpu-from MS]
@@ -44,7 +45,7 @@
 
 #include "gui_shot.h"
 
-typedef struct { uint32_t t; uint8_t st, d1, d2; } sev_t;
+typedef struct { uint32_t t; uint8_t st, d1, d2, param; uint32_t pid; double pv; } sev_t;   /* (param: a "param" line) */
 static sev_t ev[16384];
 static uint32_t nev, end_ms = 6500;
 
@@ -57,8 +58,18 @@ static void read_script(const char *path)
         unsigned t = 0, a = 0, b = 0, c = 0;
         if (line[0] == '#' || sscanf(line, "%u %15s", &t, what) != 2) continue;
         if (!strcmp(what, "end")) { end_ms = t; continue; }
+        if (!strcmp(what, "param")) {
+            unsigned id = 0;
+            double v = 0.0;
+            if (sscanf(line, "%*u %*s %i %lf", (int *)&id, &v) != 2) continue;
+            memset(&ev[nev], 0, sizeof ev[nev]);
+            ev[nev].t = t; ev[nev].param = 1; ev[nev].pid = id; ev[nev].pv = v;
+            nev++;
+            continue;
+        }
         if (strcmp(what, "midi")) continue;
         sscanf(line, "%*u %*s %i %u %u", (int *)&a, &b, &c);
+        memset(&ev[nev], 0, sizeof ev[nev]);
         ev[nev].t = t; ev[nev].st = (uint8_t)a; ev[nev].d1 = (uint8_t)b; ev[nev].d2 = (uint8_t)c;
         nev++;
     }
@@ -73,7 +84,8 @@ static void h_nop(const clap_host_t *h) { (void)h; }
 static const clap_host_t HOST = { CLAP_VERSION_INIT, 0, "txp_clap_render", "Textura", "", "1", h_ext, h_nop, h_nop, h_nop };
 
 /* the block's events */
-typedef struct { clap_event_midi_t e[512]; uint32_t n; } evl_t;
+typedef union { clap_event_header_t header; clap_event_midi_t m; clap_event_param_value_t p; } evu_t;
+typedef struct { evu_t e[512]; uint32_t n; } evl_t;
 static uint32_t el_size(const clap_input_events_t *l) { return ((const evl_t *)l->ctx)->n; }
 static const clap_event_header_t *el_get(const clap_input_events_t *l, uint32_t i) { return &((const evl_t *)l->ctx)->e[i].header; }
 static uint32_t fz_n;                    /* --fuzz: the parameter events of one flush */
@@ -2357,13 +2369,21 @@ int main(int argc, char **argv)
         /* an event at T ms: the host frame ceil(T x rate / 1000), the first whose time is T ms or later */
         while (ei < nev && evl.n < 512u) {
             uint32_t h = (uint32_t)ceil((double)ev[ei].t * rate / 1000.0 - 1e-9);
-            clap_event_midi_t *e;
+            evu_t *u;
             if (h >= at + n) break;
-            e = &evl.e[evl.n++];
-            memset(e, 0, sizeof *e);
-            e->header.size = sizeof *e; e->header.space_id = CLAP_CORE_EVENT_SPACE_ID; e->header.type = CLAP_EVENT_MIDI;
-            e->header.time = h < at ? 0 : h - at;
-            e->data[0] = ev[ei].st; e->data[1] = ev[ei].d1; e->data[2] = ev[ei].d2;
+            u = &evl.e[evl.n++];
+            memset(u, 0, sizeof *u);
+            if (ev[ei].param) {          /* (a host's automation: the parameter's value) */
+                clap_event_param_value_t *e = &u->p;
+                e->header.size = sizeof *e; e->header.space_id = CLAP_CORE_EVENT_SPACE_ID; e->header.type = CLAP_EVENT_PARAM_VALUE;
+                e->header.time = h < at ? 0 : h - at;
+                e->param_id = ev[ei].pid; e->note_id = -1; e->port_index = -1; e->channel = -1; e->key = -1; e->value = ev[ei].pv;
+            } else {
+                clap_event_midi_t *e = &u->m;
+                e->header.size = sizeof *e; e->header.space_id = CLAP_CORE_EVENT_SPACE_ID; e->header.type = CLAP_EVENT_MIDI;
+                e->header.time = h < at ? 0 : h - at;
+                e->data[0] = ev[ei].st; e->data[1] = ev[ei].d1; e->data[2] = ev[ei].d2;
+            }
             ei++;
         }
         memset(&ob, 0, sizeof ob);

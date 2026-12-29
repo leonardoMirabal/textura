@@ -504,6 +504,7 @@ static void sb_ui(txp_ui_snap_t *u)       /* what the window shows (the app's th
         uint32_t id = PID(P_GLOBAL, i);
         if ((p_fx_desc(id) || p_gx(id)) && mod_holds(id)) u->gmod[i / 32u] |= 1u << (i % 32u);
     }
+    u->mrate = (uint8_t)rt_mnow();
     for (i = 0; i < TX_ENV_N + TX_FOL_N && i < 4u; i++) {   /* the envelopes and followers now (the window's traces) */
         int32_t v = mod_ext[ME_ENV1 + i];
         u->envf[i] = (int16_t)(v < 0 ? 0 : v > 32767 ? 32767 : v);
@@ -601,6 +602,11 @@ static void sb_ui(txp_ui_snap_t *u)       /* what the window shows (the app's th
             uint32_t a = (uint32_t)(v < 0 ? 0 : v > 127 ? 127 : v);
             l->modm |= TXP_MOD_ACTIVE;
             l->lact = (uint8_t)(sc.run[k] ? 1u + (a * 2u * (LS_NACT - 1u) + 127u) / 254u : 0u);
+        }
+        {                                 /* RATE: its step now, what it plays at */
+            tx_ratio_t r = rt_of(k);
+            l->lrate = (uint8_t)rt_lnow(k); l->rcap = (uint8_t)rt_capped(k); l->rnum = r.num; l->rden = r.den;
+            if (rt_ml[k] != RT_NOMOD) l->modm |= TXP_MOD_RATE;
         }
         if (l->dist != 0xFF) {
             uint32_t id = PID(ls, PL_CARD0 + l->dist);

@@ -137,8 +137,12 @@ typedef struct {
      * pulse); the slots themselves: tx_groove_slots over the part, the CYCLE and the weight */
     uint8_t gpart, gwl;
     int16_t gcur;
+    /* its RATE (rate.c): its own step now (0 .. 24: the user's, or a route's, TXP_MOD_RATE), what it plays at (master x
+     * its own: rnum / rden) and whether that is held at /256 or x16 (rcap) */
+    uint8_t lrate, rcap;
+    uint16_t rnum, rden;
 } txp_ui_lane_t;
-enum { TXP_MOD_LEVEL = 1, TXP_MOD_PAN = 2, TXP_MOD_COUNT = 4, TXP_MOD_ACTIVE = 8, TXP_MOD_DIST = 16 };
+enum { TXP_MOD_LEVEL = 1, TXP_MOD_PAN = 2, TXP_MOD_COUNT = 4, TXP_MOD_ACTIVE = 8, TXP_MOD_DIST = 16, TXP_MOD_RATE = 32 };
 #define TXP_CARD_N 8u                    /* a sound's cards at most (params.c SCD_MAX) */
 typedef struct {                         /* a lane's cards (its sound's), for the window's drawer */
     uint8_t n;                           /* how many */
@@ -176,6 +180,7 @@ typedef struct {
                                           * last publication, dBFS x 10 (-900: silence, or COMP off) */
     int16_t out_db10;                    /* the output's peak since the last publication, dBFS x 10 (-900: silence) */
     uint32_t gmod[2];                    /* the globals (scope 4, index i < 64) the modulation moves now: bit i */
+    uint8_t mrate;                       /* the MASTER RATE's step playing now (0 .. 24: the user's, or a route's) */
     uint8_t lfo_mod;                     /* the LFOs whose RATE or LEVEL the modulation moves now (bit n) */
     uint16_t src_mod[TXP_LFO_N + 4u];    /* the sources' parameters the modulation moves now: LFO 1 .. 8, ENV 1 .. 2,
                                           * FOLLOW 1 .. 2, bit p their parameter p (scope 5 / 6: n x 16 + p) */
@@ -202,7 +207,7 @@ typedef struct {
 #define TXP_ENG_MAX 64u
 #define TXP_PR_MAX 128u
 #define TXP_CAT_MAX 15u
-#define TXP_MT_MAX 352u                  /* the matrix's targets at most (mod.c MT_N: 344) */
+#define TXP_MT_MAX 368u                  /* the matrix's targets at most (mod.c MT_N: 362) */
 typedef struct {
     uint8_t nfam;
     struct { char name[16]; uint8_t n; struct { char name[24]; uint8_t eng; } s[TXP_SND_MAX]; } fam[TXP_FAM_MAX];
