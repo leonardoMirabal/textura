@@ -385,7 +385,7 @@ licence goes into every bundle's `Contents/Resources` (Windows / Linux: next to 
 
 ## Parameters
 
-486 host parameters, by the app's own stable ids, so automation stays put across versions. An id is the
+504 host parameters, by the app's own stable ids, so automation stays put across versions. An id is the
 scope times 256 plus the index (`firmware/src/params.c`): lanes 1 .. 4 are scopes 0 .. 3, the FM-1's own; lanes
 5 .. 16 are scopes 16 .. 27 (ids 0x1000 .. 0x1BFF). The new globals take indices after the FM-1's (LANE 5 .. 16
 CHANNEL 68 .. 79, FX CHANNEL 80, LANES 81). No FM-1 id moved, so NRPN numbers and FM-1 scenes stay valid.

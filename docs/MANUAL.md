@@ -206,7 +206,7 @@ onto the lanes. From there you can put any sound on any lane, from any family, a
 **One page, four knobs.** The screen shows one page at a time, with four cards drawn as rows from K1 at the top to K4
 at the bottom: **K1 to K4 always turn the four cards you see**. The pages, in SELECT order:
 
-TEXTURA (home) · SOUND · HOW MANY · HOW ACTIVE · PAN · ON / MUTE · PERFORM · COMPRESSOR · COMP RELEASE · DRIVE ·
+TEXTURA (home) · SOUND · HOW MANY · HOW ACTIVE · RATE · PAN · ON / MUTE · PERFORM · COMPRESSOR · COMP RELEASE · DRIVE ·
 FILTER · DELAY · DELAY MOTION · GRAINS · GRAIN TONE · REVERB · REVERB SPACE · SHIMMER · M/S · LFO · LFO PHASE ·
 LFO LEVEL · ENV · ENV SHAPE · MOD MATRIX · GROOVE · GROOVE LANES · TEMPO · SCALE · MIDI CLOCK · MIDI IN · OUTPUT ·
 DISPLAY
@@ -365,9 +365,9 @@ all). **ALGORITHM** opens the sound browser; **OCT− / OCT+** show another lane
 
 ![SOUND, page 2: CLUMPS and LIFE](manual/img/sound2.png)
 
-### The lane pages: HOW MANY, HOW ACTIVE, PAN, ON / MUTE
+### The lane pages: HOW MANY, HOW ACTIVE, RATE, PAN, ON / MUTE
 
-The mixer: four pages after SOUND, each with the four lanes as rows, **K1 to K4 for lanes 1 to 4**. Each row names
+The mixer: five pages after SOUND, each with the four lanes as rows, **K1 to K4 for lanes 1 to 4**. Each row names
 the lane and its sound. SELECT walks through them.
 
 ![HOW MANY](manual/img/howmany.png)
@@ -376,6 +376,7 @@ the lane and its sound. SELECT walks through them.
 | --- | --- | --- |
 | **HOW MANY** | OFF, 1, 2, 4, 10, 19, 32 | How many sources the lane plays (the left white keys) |
 | **HOW ACTIVE** | OFF, 1 .. 9 | How often they sound, 1 rare to 9 busy: the step the right white keys give (F4 is 1, G5 is 9) |
+| **RATE** | ÷256 .. ×1 .. ×16 | The lane's time, slower or faster (see [Rate](#rate)). ALGORITHM on this page is the MASTER RATE, for all four lanes |
 | **PAN** | L64 .. C .. R63 | Where the lane sits, left to right |
 | **ON / MUTE** | ON / MUTED | Turn up: on. Turn down: muted (as holding the lane's black key) |
 
@@ -1923,6 +1924,28 @@ loop. Water, wind and the other flows always stay free.
 A preset keeps its groove. A REC start or a transport start puts the pulse at bar 1, so the grooved lanes start
 together.
 
+### Rate
+
+RATE changes when things happen, never what they sound like. Each lane has its own RATE, and the MASTER RATE moves
+all four; a lane plays at the two multiplied (a lane at ÷4 under a master at ÷2 plays at ÷8). Both are on the RATE
+page (LANES 3/5): K1 to K4 set the lanes, ALGORITHM sets the master. The steps are musical: ÷256 ÷192 ÷128 ÷96 ÷64
+÷48 ÷32 ÷24 ÷16 ÷12 ÷8 ÷6 ÷4 ÷3 ÷2 ÷1.5 ×1 ×1.5 ×2 ×3 ×4 ×6 ×8 ×12 ×16.
+
+- **Slower (÷)**: everything between the lane's events slows: how often sources sound, the pauses between songs and
+  calls, gusts, the slow wander of the sound and of its notes, the lane's groove pulse, and the synced LFOs and the
+  envelopes that move only this lane. At ÷64 minutes pass between events. What happens inside an event (a drop's
+  pitch and ring, a song's notes, a call's pulses) keeps its real time, and so does the first event after a start
+  (within about 2.5 s).
+- **Faster (×)**: only the lane's notes, or a classic sound's presses, come faster, and never faster than the lane's
+  own busiest setting (HOW ACTIVE 9). The rest stays as at ×1.
+- **×1** is the lane exactly as without RATE.
+- An LFO or envelope that moves several lanes, or the effects, runs at the MASTER RATE. The grain delay's SYNC and the
+  MIDI clock out always follow the plain tempo.
+- A preset keeps each lane's RATE. The MASTER RATE is kept with the tempo: a preset loads it only with PRESETS CHANGE
+  TEMPO at YES. RANDOM never changes a RATE.
+- Song position, START and Continue line the slow lanes up exactly: a lane at ÷4 is always at a quarter of the song's
+  position.
+
 ### Tempo and tap
 
 The tempo runs from 40 to 240 BPM (TEMPO page). It drives the groove, the grain delay's SYNC and the LFOs' SYNC.
@@ -2002,7 +2025,7 @@ On channel 1: **0 to 99** load F001 to F100, **100 to 115** load U01 to U16, **1
 | 7 | LEVEL (the lane's volume) | 10 | PAN |
 | 20 | SOUND (any sound of the lane's family, as in the sound browser: one another lane plays too) | 21 | HOW MANY |
 | 22 | HOW ACTIVE | 14 / 15 / 16 / 17 | The sound's cards 1 to 4 |
-| 18 / 19 / 23 / 24 | The sound's cards 5 to 8 | | |
+| 18 / 19 / 23 / 24 | The sound's cards 5 to 8 | 12 | RATE (0 is ÷256, 85 is ×1, 127 is ×16) |
 
 ### Effect and global CCs (channel 5)
 
@@ -2020,6 +2043,7 @@ On channel 1: **0 to 99** load F001 to F100, **100 to 115** load U01 to U16, **1
 | 88 / 89 / 90 / 92 | REVERB PREDELAY / SIZE / MOD / LOWCUT | 93 / 94 | SHIMMER / SHIFT |
 | 25 / 26 / 27 | M/S MID / SIDE / WIDTH | 28 | M/S MONO (≥ 64) |
 | 3 | BPM | 9 | TAP (a value over 63 is a tap) |
+| 13 | MASTER RATE (0 is ÷256, 85 is ×1, 127 is ×16) | | |
 | 80 | TRANSPORT (≥ 64 run) | 84 | GROOVE AMOUNT |
 | 68 / 72 | SCALE MODE / SCALE | 73 / 69 | ROOT / TRANSP |
 
