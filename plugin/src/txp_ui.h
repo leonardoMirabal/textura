@@ -18,10 +18,11 @@
 
 /* the ids the window uses (params.c: lane k's scope is k for lanes 1 .. 4, 16 + k - 4 after; the globals' scope 4) */
 #define TXP_ID_LANE(k, i) (((uint32_t)(k) < 4u ? (uint32_t)(k) : 12u + (uint32_t)(k)) << 8 | (uint32_t)(i))
-enum { TXP_PL_SOUND = 0, TXP_PL_COUNT = 1, TXP_PL_ACTIVE = 2, TXP_PL_LEVEL = 3, TXP_PL_PAN = 4, TXP_PL_CARD0 = 8 };
+enum { TXP_PL_SOUND = 0, TXP_PL_COUNT = 1, TXP_PL_ACTIVE = 2, TXP_PL_LEVEL = 3, TXP_PL_PAN = 4, TXP_PL_CARD0 = 8,
+       TXP_PL_RATE = 50 };   /* (RATE: params.c PL_RATE, rate.c; the master TXP_PG_RATE) */
 #define TXP_ID_LANES (4u << 8 | 81u)       /* LANES: the lanes in use - 1 (params.c PG_NLANE) */
 #define TXP_ID_GLOB(i) (4u << 8 | (uint32_t)(i))   /* a global (params.c PG_*) */
-enum { TXP_PG_SCNTEMPO = 37, TXP_PG_SCNFX = 38, TXP_PG_GAMOUNT = 56, TXP_PG_GTYPE, TXP_PG_GSHIFT, TXP_PG_SCALE,
+enum { TXP_PG_SCNTEMPO = 37, TXP_PG_SCNFX = 38, TXP_PG_RATE = 39, TXP_PG_GAMOUNT = 56, TXP_PG_GTYPE, TXP_PG_GSHIFT, TXP_PG_SCALE,
        TXP_PG_ROOT, TXP_PG_SELCH, TXP_PG_LCH0, TXP_PG_SCMODE = TXP_PG_LCH0 + 4, TXP_PG_TRANS, TXP_PG_LCH4,
        TXP_PG_CHG = TXP_PG_LCH4 + 12, TXP_PG_NLANE,
        TXP_PG_MSMID = 96, TXP_PG_MSSIDE, TXP_PG_MSWIDTH, TXP_PG_MSMONO,   /* (the M/S: params.c PG_MS0, tx_core_ms.h) */

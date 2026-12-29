@@ -521,13 +521,14 @@ static void lay(txg_t *g)
     g->rvis = (int)floorf((g->dr_y - g->ct - HDR_H) / ROW_H);
     if (g->rvis < 1) g->rvis = 1;
 }
-/* a row's columns (x from the window's left): the engine's name (the square ENGINE button after it), the event line, STOP / PLAY, MANY, ACTIVE, PAN, CH, VOL, M S */
-typedef struct { float num, dot, name, tl, tlw, run, many, act, pan, ch, vol, ms; } rcol_t;
+/* a row's columns (x from the window's left): the engine's name (the square ENGINE button after it), the event line, STOP / PLAY, MANY, ACTIVE, RATE, PAN, CH, VOL, M S */
+typedef struct { float num, dot, name, tl, tlw, run, many, act, rate, pan, ch, vol, ms; } rcol_t;
 #define RW_NAME 204.f
 #define RW_CHG 22.f                      /* a row's ENGINE button (the engine browser): a square icon after the name */
 #define RW_RUN 22.f                      /* a row's STOP / PLAY, before HOW MANY */
 #define RW_STEP 78.f
 #define RW_PAN 40.f
+#define RW_RATE 56.f                     /* RATE: < x1 > (rate.c: the lane's own, over the MASTER RATE) */
 #define RW_CH 34.f
 #define RW_VOL 80.f
 #define RW_MS 48.f
@@ -542,7 +543,8 @@ static rcol_t rcols(const txg_t *g)
     r.vol = r.ms - R_GAP - RW_VOL;
     r.ch = r.vol - R_GAP - RW_CH;
     r.pan = r.ch - R_GAP - RW_PAN;
-    r.act = r.pan - R_GAP - RW_STEP;
+    r.rate = r.pan - R_GAP - RW_RATE;
+    r.act = r.rate - R_GAP - RW_STEP;
     r.many = r.act - R_GAP - RW_STEP;
     r.run = r.many - R_GAP - RW_RUN;
     r.tlw = r.run - R_GAP - r.tl;
@@ -638,13 +640,23 @@ static int comp_ms_text(uint32_t id, int v, char *out, uint32_t n)
 }
 /* a value's text as the window shows it: the app's own (its page's: "4.2 kHz", a card in its unit), or, while the
  * window's own write waits for the app, the host's text of it */
-static void vtext(const txg_t *g, uint32_t id, char *out, uint32_t n)
+static void vtext_(const txg_t *g, uint32_t id, char *out, uint32_t n)
 {
     int i = txp_param_index(id), v = txp_ui_get(g->c, id);
     if (i < 0) { out[0] = 0; return; }
     if (comp_ms_text(id, v, out, n)) return;
     if (v == g->sn.pv[i] && g->sn.ptx[i][0]) { snprintf(out, n, "%s", g->sn.ptx[i]); return; }
     ptext(id, v, out, n);
+}
+static void vtext(const txg_t *g, uint32_t id, char *out, uint32_t n)
+{
+    vtext_(g, id, out, n);
+    if ((id == TXP_ID_GLOB(TXP_PG_RATE) || ((id & 0xFFu) == TXP_PL_RATE && (id >> 8 < 4u || (id >> 8 >= 16u && id >> 8 < 28u)))) && (out[0] == 'x' || out[0] == '/') &&
+        strlen(out) + 2u < n) {          /* RATE: the screen's x and / as the signs (x4, /16: "\xC3\x974", "\xC3\xB716") */
+        int div = out[0] == '/';
+        memmove(out + 2, out + 1, strlen(out));
+        out[0] = (char)0xC3; out[1] = (char)(div ? 0xB7 : 0x97);
+    }
 }
 static const char *snd_name(const txg_t *g, int f, int i)
 {
@@ -1856,6 +1868,7 @@ static void draw_rows(txg_t *g, frui_canvas *c)
         else if (!g->mall && rc.tlw >= TW(g, 10.f, 620.f, 1.4f, 0, "EVENTS") + 2.f * TW(g, 10.f, 620.f, 1.4f, 0, "6 S") + 8.f) LBL(g, c, rc.tl + rc.tlw - TW(g, 10.f, 620.f, 1.4f, 0, "6 S"), yb, 10.f, C_FAINT, "6 S");
         LBL(g, c, rc.many, yb, 10.f, C_DIM, "HOW MANY");   /* (STOP / PLAY: no header) */
         LBL(g, c, rc.act, yb, 10.f, C_DIM, "HOW ACTIVE");
+        LBL(g, c, rc.rate + (RW_RATE - LBLW(g, 10.f, "RATE")) * 0.5f, yb, 10.f, C_DIM, "RATE");
         LBL(g, c, rc.pan, yb, 10.f, C_DIM, "PAN");
         LBL(g, c, rc.ch, yb, 10.f, C_DIM, "CH");
         LBL(g, c, rc.vol, yb, 10.f, C_DIM, "VOL");
@@ -1908,6 +1921,21 @@ static void draw_rows(txg_t *g, frui_canvas *c)
         if (u) {
             steps(g, c, k, 0, rc.many, yc, sel, ink);
             steps(g, c, k, 1, rc.act, yc, sel, ink);
+            {   /* RATE (a choice: its arrows, the wheel, a double-click x1; red with ~ while a source moves it) */
+                uint32_t id = TXP_ID_LANE(k, TXP_PL_RATE);
+                int live, m = pmod(g, id, &live);
+                char a[20];
+                float aw;
+                vtext(g, id, a, sizeof a);
+                if (m) { snprintf(t, sizeof t, "~%s", a); snprintf(a, sizeof a, "%s", t); }
+                aw = TW(g, 12.f, 500.f, 0.f, FRUI_TNUM, a);
+                chevron(g, c, rc.rate + 5.f, yc, -1, C_FAINT); chevron(g, c, rc.rate + RW_RATE - 5.f, yc, 1, C_FAINT);
+                TX(g, c, rc.rate + (RW_RATE - aw) * 0.5f, yc + CAP(g, 12.f) * 0.5f, 12.f, 500.f, 0.f, FRUI_TNUM, m ? C_RED : ink, a);
+                ZFIT(aw <= RW_RATE - 18.f);
+                wid_add2(g, TXG_W_PARAM, (int)id, id, 0, rc.rate, yc - 12.f, RW_RATE, 24.f);
+                wid_add2(g, TXG_W_STEP, (int)id, id, -1, rc.rate, yc - 12.f, 14.f, 24.f);
+                wid_add2(g, TXG_W_STEP, (int)id, id, 1, rc.rate + RW_RATE - 14.f, yc - 12.f, 14.f, 24.f);
+            }
             {   /* PAN (a drag moves it; red while a source does; in a source's mode: the source's amount) */
                 uint32_t id = TXP_ID_LANE(k, TXP_PL_PAN);
                 int live, m = pmod(g, id, &live), T = g->msrc ? ctl_tgt(g, id, 0) : 0, amt = T ? link_amt(g, g->msrc, id) : 0;
@@ -2724,7 +2752,8 @@ static int tp_own(const wid_t *w)        /* a control of the tempo key's panel *
     return w->kind == TXG_W_TSTEP || w->kind == TXG_W_TWELL || w->kind == TXG_W_TAP || w->kind == TXG_W_FOLLOW || w->kind == TXG_W_TRUN ||
            (w->kind == TXG_W_GROLE && w->id == 1u) ||
            ((w->kind == TXG_W_PARAM || w->kind == TXG_W_STEP) &&
-            (w->id == TXP_ID_GLOB(TXP_PG_GTYPE) || w->id == TXP_ID_GLOB(TXP_PG_GAMOUNT) || w->id == TXP_ID_GLOB(TXP_PG_GSHIFT)));
+            (w->id == TXP_ID_GLOB(TXP_PG_GTYPE) || w->id == TXP_ID_GLOB(TXP_PG_GAMOUNT) || w->id == TXP_ID_GLOB(TXP_PG_GSHIFT) ||
+             w->id == TXP_ID_GLOB(TXP_PG_RATE)));
 }
 static void tp_key(txg_t *g, frui_canvas *c, float x, float y, float w, float h, const char *t, int off, int kind, int lane)
 {
@@ -2743,7 +2772,8 @@ static void draw_tempo(txg_t *g, frui_canvas *c)
     const txp_snap_t *sn = &g->sn;
     int sync = TP_LEAD(sn), fit = tp_rows_fit(g, TOP_H - 4.f), nr = g->nlane < fit ? g->nlane : fit;
     float kc = g->tk_x + TK_W * 0.5f, x = fminf(fmaxf(kc - 120.f, 16.f), g->W - 16.f - TP_W), y = TOP_H - 4.f;
-    float th = 20.f + 36.f + 44.f + 18.f + 24.f + (sn->follow != TXP_FOLLOW_OWN ? 24.f : 0.f), gh = TP_GH + TP_RH * (float)nr - 6.f;
+    float th = 20.f + 36.f + 44.f + 18.f + 24.f + (sn->follow != TXP_FOLLOW_OWN ? 24.f : 0.f) + 16.f + 18.f + 24.f,
+          gh = TP_GH + TP_RH * (float)nr - 6.f;
     float h = fmaxf(th, gh) + 2.f * TP_P, tx = x + TP_P, tw = TP_TW, yy, gx = x + TP_P + TP_TW + 24.f, gw = TP_W - (gx - x) - TP_P;
     char t[48];
     uint32_t kc2 = sync ? C_FAINT : C_INK;
@@ -2806,6 +2836,26 @@ static void draw_tempo(txg_t *g, frui_canvas *c)
         else RI(g, c, tx + 3.f, yy + 5.f, 3.f, 1.f, C_DIM);
         LBL(g, c, tx + 12.f, yy + 5.f + CAP(g, 10.5f) * 0.5f, 10.5f, sync ? C_INK : C_DIM, t);
         ZFIT(12.f + LBLW(g, 10.5f, t) <= tw + TP_P);
+        yy += 10.f;
+    }
+    yy += 16.f;
+    {   /* RATE: the MASTER RATE (rate.c: every lane's time, x its own), a choice: its arrows, the wheel, a double-click x1 */
+        uint32_t ri = TXP_ID_GLOB(TXP_PG_RATE);
+        int live, rm = pmod(g, ri, &live);
+        float vw;
+        LBL(g, c, tx, yy + 9.f, 10.5f, C_DIM, "RATE");
+        yy += 18.f;
+        vtext(g, ri, t, sizeof t);
+        if (rm) { size_t n = strlen(t); if (n + 1 < sizeof t) { memmove(t + 1, t, n + 1); t[0] = '~'; } }
+        vw = TW(g, 12.f, 500.f, 0.f, FRUI_TNUM, t);
+        RR(g, c, tx, yy, tw, 24.f, 3.f, C_SEG);
+        chevron(g, c, tx + 8.f, yy + 12.f, -1, C_DIM); chevron(g, c, tx + tw - 8.f, yy + 12.f, 1, C_DIM);
+        TX(g, c, tx + (tw - vw) * 0.5f, yy + 12.f + CAP(g, 12.f) * 0.5f, 12.f, 500.f, 0.f, FRUI_TNUM, rm ? C_RED : C_INK, t);
+        ZFIT(vw <= tw - 32.f);
+        wid_add2(g, TXG_W_PARAM, (int)ri, ri, 0, tx, yy, tw, 24.f);
+        wid_add2(g, TXG_W_STEP, (int)ri, ri, -1, tx, yy, 20.f, 24.f);
+        wid_add2(g, TXG_W_STEP, (int)ri, ri, 1, tx + tw - 20.f, yy, 20.f, 24.f);
+        (void)live;
     }
     /* GROOVE */
     R(g, c, gx - 12.f, y + TP_P, 1.f, h - 2.f * TP_P, C_LINE);
