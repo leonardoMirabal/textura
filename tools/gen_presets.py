@@ -91,7 +91,7 @@ def sounds():
     t = LSH.read_text()
     out = {}
     for i, m in enumerate(re.finditer(r'^\s*\{"([^"]+)", \d+, \{(.*)\}\},\s*$', t, re.M)):
-        out[FAM[i]] = re.findall(r'\{"([^"]+)", "[^"]+", \d+, \d, \d+\}', m.group(2))
+        out[FAM[i]] = re.findall(r'\{"([^"]+)", "[^"]+", \d+, \d, \d+, \d+\}', m.group(2))
     assert len(out) == len(FAM), "landscapes.h: not the ten families"
     return out
 

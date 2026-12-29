@@ -484,8 +484,9 @@ function setSlider(id, val) {                         // from MIDI CC (the edite
 // once, one per lane); the black keys' groups (3, 2, 3, 2) select the lanes (F#5 nothing), the 16 white keys the
 // selected lane's two faders, F3 off .. G5 a full cloud. No key changes the landscape.
 let SRC_PRESETS = ["rain on water", "stone cloud", "cicadas", "water drops"];   // (read from the PRESET help line)
-// a family's sounds: [name, source preset, TYPE] (TYPE reaches the preset's family members), or "#engine" (a classic
-// engine, by its own name), or [name, "#engine"] (a classic engine under the sound's name)
+// a family's sounds: [name, source preset, TYPE] (TYPE reaches the preset's family members), with up to 3 of the hosted
+// engine's own parameters after it as {"NAME": value} (the sound's own values: a curve's middle, a map's centre, else
+// set), or "#engine" (a classic engine, by its own name), or [name, "#engine"] (a classic engine under the sound's name)
 const FAMILIES = [
   ["Water", [["rain on water", "rain on water", 0], ["lake lapping", "water", 120], ["water drops", "water", 0],
     ["cave drips", "water", 16], ["eaves dripping", "water", 32], ["brook", "water", 48], ["bubbling spring", "water", 64],
@@ -986,7 +987,7 @@ function laneSelect(i) {
   gridMark();
 }
 function soundLoad(k, i) {                            // the family's sound i into lane k (stopped, at nothing)
-  const [nm, pre, type] = FAMILIES[fam][1][i], cls = sndEng(FAMILIES[fam][1][i]);
+  const [nm, pre, type, own] = FAMILIES[fam][1][i], cls = sndEng(FAMILIES[fam][1][i]);
   if (laneRun[k]) laneStart(k, false);
   gen[k].step = 0; quick[k].step = 0; laneCnt[k] = 0;
   if (cls) {
@@ -998,9 +999,17 @@ function soundLoad(k, i) {                            // the family's sound i in
     const p = SRC_PRESETS.indexOf(pre);
     if (p >= 0) srcSet(k, "PRESET", p);
     if (srcIds.TYPE !== undefined) srcSet(k, "TYPE", type);
+    if (own) srcOwn(k, own);
   }
   laneSnd[k] = i;
   laneVol(k);
+}
+function srcOwn(k, own) {                            // a sound's own values for its hosted engine, after its TYPE (the
+  M._txw_slot(k);                                     // source's TX_PID_SND + the parameter's id; as the FM-1's LS_OVR)
+  const n = M._txw_host_n();
+  for (const [name, v] of Object.entries(own))
+    for (let p = 0; p < n; p++) if (S(M._txw_host_pname(p)) === name) M._txw_param(0xC0 + p, v);
+  M._txw_slot(ed);
 }
 function sndEng(s) {                                 // a classic engine's sound ("#engine", or [name, "#engine"]): its engine
   return s[0].startsWith("#") ? s[0].slice(1) : s[1] && s[1].startsWith("#") ? s[1].slice(1) : null;

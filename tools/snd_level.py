@@ -56,7 +56,7 @@ def families():
     t = (ROOT / "firmware" / "src" / "landscapes.h").read_text()
     out = []
     for m in re.finditer(r'^\s*\{"([^"]+)", \d+, \{(.*)\}\},\s*$', t, re.M):
-        out.append((m.group(1), re.findall(r'\{"([^"]+)", "[^"]+", \d+, \d, \d+\}', m.group(2))))
+        out.append((m.group(1), re.findall(r'\{"([^"]+)", "[^"]+", \d+, \d, \d+, \d+\}', m.group(2))))
     return out
 
 

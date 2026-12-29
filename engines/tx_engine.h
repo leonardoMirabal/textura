@@ -85,6 +85,10 @@ void tx_zero(void *p, uint32_t n);
 #define TX_PID_PARTICLES 0x80u     /* shared parameter ids (param()) */
 #define TX_PID_LEVEL 0x81u
 #define TX_PID_KEYAT 0x82u         /* (see above: a key's sample offset in the coming block) */
+#define TX_PID_SND 0xC0u           /* the source only: TX_PID_SND + id (id < 64) = a sound's own value for its hosted
+                                    * engine's parameter id, sent after its PRESET and TYPE (a landscape row's
+                                    * override; cleared when the sound changes); other engines ignore it */
+#define TX_SND_OVR 3u              /* a sound's own values at most */
 
 typedef struct {
     const char *name;              /* short label, upper case: "RATE" */

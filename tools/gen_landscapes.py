@@ -6,8 +6,9 @@ never drift: the player is the development view, the firmware plays the same sou
   gen_landscapes.py           write firmware/src/landscapes.h
   gen_landscapes.py --check   fail (exit 1) if firmware/src/landscapes.h is not what app.js gives (make fw-test)
 
-Read from app.js: FAMILIES (each landscape's sounds: a SOURCE preset and TYPE, or "#engine" a classic engine, or
-[name, "#engine"] a classic engine under a name of its own),
+Read from app.js: FAMILIES (each landscape's sounds: a SOURCE preset and TYPE, with up to 3 of its hosted engine's own
+parameters as {"NAME": value} after them (the hosted engine and its parameter ids read from engines/: LS_OVR), or
+"#engine" a classic engine, or [name, "#engine"] a classic engine under a name of its own),
 QUICK (a classic engine's activity map: its parameters from C4 to C6, a one-shot engine's gap between presses, a turned
 engine's gap between turns, a caller's call length, a chord held, a measured curve),
 COUNT_V, COUNT_N, NCNT, NACT (the HOW MANY and HOW ACTIVE keys)."""
@@ -20,6 +21,86 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "audition" / "app.js"
 OUT = ROOT / "firmware" / "src" / "landscapes.h"
+ENG = ROOT / "engines"
+SND_OVR = 3                                         # TX_SND_OVR (tx_engine.h)
+
+
+def entries(body):
+    """The top-level {...} entries of a C initializer body (comments stripped): each one's text."""
+    body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+    out, depth, start, instr = [], 0, 0, False
+    for i, ch in enumerate(body):
+        if ch == '"' and body[i - 1] != "\\":
+            instr = not instr
+        if instr:
+            continue
+        if ch == "{":
+            depth += 1
+            if depth == 1:
+                start = i + 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                out.append(body[start:i])
+    return out
+
+
+def c_table(src, decl):
+    i = src.index(decl)
+    i = src.index("{", i)
+    depth = 0
+    for j in range(i, len(src)):
+        depth += src[j] == "{"
+        depth -= src[j] == "}"
+        if depth == 0:
+            return src[i + 1:j]
+    raise ValueError(decl)
+
+
+def first_str(e):
+    return re.search(r'"([^"]*)"', e).group(1)
+
+
+def host_params(preset, type_):
+    """The engine the source hosts for its preset (by name) and TYPE (tx_eng_source.c host_for), and its parameter
+    names in id order."""
+    s = (ENG / "tx_eng_source.c").read_text()
+    names = re.search(r'"PRESET", NPRE - 1, 0, "the source: ([^"]*)"', s).group(1)
+    pre = {m.group(2).strip(): int(m.group(1)) for m in re.finditer(r"(\d+) ([^|]+)", names)}[preset]
+    prs = re.search(r"enum \{ (PR_RAIN[^}]*)\}", s).group(1).replace("\n", " ").split(",")
+    prs = [x.strip() for x in prs if x.strip()]
+    hm = int(re.search(r"#define H_MEMBER (\d+)u", s).group(1))
+    fam = [(prs.index(m.group(1)), int(m.group(2)), hm + int(m.group(3)))
+           for m in re.finditer(r"\{(PR_\w+), (\d+), H_MEMBER \+ (\d+),", c_table(s, "static const fam_t FAM[]"))]
+    host = [first_str(e) for e in entries(c_table(s, "static const host_t HOST[]"))]
+    mem = [f for f in fam if f[0] == pre and type_ >= f[1]]
+    if mem:
+        eng = host[max(mem, key=lambda f: f[1])[2]]
+    else:
+        row = [int(x) for x in entries(c_table(s, "static const preset_t PRE[NPRE]"))[pre].split(",")[:2]]
+        assert row[0] == 2, f"{preset} TYPE {type_}: no hosted engine to set"
+        eng = host[row[1]]
+    for f in sorted(ENG.glob("tx_eng_*.c")):
+        e = f.read_text()
+        m = re.search(r'const tx_engine_t tx_eng_\w+ = \{\s*"([^"]+)"', e)
+        if m and m.group(1) == eng:
+            return eng, [first_str(x) for x in entries(c_table(e, "static const tx_param_t PARAMS"))]
+    raise ValueError(eng)
+
+
+def overrides(snd):
+    """A source sound's own values: [(id, value)] for its hosted engine (empty: none)."""
+    if len(snd) < 4:
+        return []
+    eng, names = host_params(snd[1], int(snd[2]))
+    assert 1 <= len(snd[3]) <= SND_OVR, (snd[0], f"1 .. {SND_OVR} values of its own")
+    out = []
+    for n, v in snd[3].items():
+        assert n in names and names.index(n) < 64, (snd[0], f"{eng} has no parameter {n}")
+        assert n not in ("COUNT", "FIELD"), (snd[0], "COUNT and FIELD are the source's own")
+        assert 0 <= int(v) <= 127, (snd[0], n)
+        out.append((names.index(n), int(v)))
+    return out
 
 
 def block(src, start, end):
@@ -77,21 +158,35 @@ def generate():
            f"#define LS_SND_MAX {nmax}u               /* sounds in a landscape at most (16: presets.c keeps one in 4 bits) */",
            f"#define LS_NCNT {ncnt}u                  /* HOW MANY: off, then 1, 2, 4, 10, 19, 32 (the source's COUNT: LS_COUNT_V; shown: LS_COUNT_N) */",
            f"#define LS_NACT {nact}u                  /* HOW ACTIVE: rare .. busy */",
-           "typedef struct { const char *name, *src; uint8_t type, eng; uint16_t trim; } ls_sound_t;   /* eng 1: src is a classic",
-           " * engine's name; trim: the sound's own level, Q12 (4096 = 0 dB: LEVEL_DB) */",
+           "typedef struct { const char *name, *src; uint8_t type : 7, eng : 1; uint8_t ovr; uint16_t trim; } ls_sound_t;   /* eng 1: src",
+           " * is a classic engine's name; ovr: 1 + its own values' row in LS_OVR (0: none); trim: the sound's own level, Q12",
+           " * (4096 = 0 dB: LEVEL_DB) */",
            "typedef struct { const char *name; uint8_t n; ls_sound_t s[LS_SND_MAX]; } ls_family_t;",
            "static const ls_family_t LS[LS_N] = {"]
+    ovr = []
     for name, sounds in fams:
         items = []
         for snd in sounds:
             t = trim_q12(lv.get(name, {}).get(snd[0].lstrip("#"), 0))
             if snd[0].startswith("#"):
-                items.append(f"{{{c_str(snd[0][1:])}, {c_str(snd[0][1:])}, 0, 1, {t}}}")
+                items.append(f"{{{c_str(snd[0][1:])}, {c_str(snd[0][1:])}, 0, 1, 0, {t}}}")
             elif len(snd) > 1 and snd[1].startswith("#"):          # [name, "#engine"]: a classic engine, named
-                items.append(f"{{{c_str(snd[0])}, {c_str(snd[1][1:])}, 0, 1, {t}}}")
+                items.append(f"{{{c_str(snd[0])}, {c_str(snd[1][1:])}, 0, 1, 0, {t}}}")
             else:
-                items.append(f"{{{c_str(snd[0])}, {c_str(snd[1])}, {int(snd[2])}, 0, {t}}}")
+                o = overrides(snd)
+                if o and o not in ovr:
+                    ovr.append(o)
+                assert 0 <= int(snd[2]) <= 127, snd[0]
+                items.append(f"{{{c_str(snd[0])}, {c_str(snd[1])}, {int(snd[2])}, 0, {1 + ovr.index(o) if o else 0}, {t}}}")
         out.append(f"    {{{c_str(name)}, {len(sounds)}, {{" + ", ".join(items) + "}},")
+    out.append("};")
+    out += ["/* the sounds' own values for their hosted engines (FAMILIES' {\"NAME\": value}; scape.c sends them after the TYPE,",
+            " * TX_PID_SND): its parameter id and value, TX_SND_OVR pairs a row (id 0xFF: none) */",
+            f"#define LS_NOVR {max(1, len(ovr))}u",
+            "static const uint8_t LS_OVR[LS_NOVR][6] = {"]
+    for o in ovr or [[]]:
+        o = o + [(0xFF, 0)] * (SND_OVR - len(o))
+        out.append("    {" + ", ".join(f"{i}, {v}" for i, v in o) + "},")
     out.append("};")
     out += ["/* each sound's key curve (KEY_DB, tools/snd_level.py; scape.c sc_kc_want): a gain in half dB at HOW MANY 1, 3, 6 x",
             " * HOW ACTIVE rare, middle, busy (bilinear between them) */",

@@ -435,6 +435,10 @@ typedef struct {
     uint32_t ovm;                   /* the dev view's overrides: the hosted engine's own parameters (bit = id < 32) set
                                      * directly, winning over the curves and maps until the sound changes */
     uint8_t ovv[32];                /* their values */
+    uint8_t snid[TX_SND_OVR], snv[TX_SND_OVR];   /* the sound's own values (TX_PID_SND: a landscape row's): the
+                                     * hosted engine's parameter id + 1 (0: none) and its value; a curve moved so its
+                                     * middle is the value, a map's centre (the knobs still offset it), any other
+                                     * parameter set; under the dev view's overrides, cleared when the sound changes */
     uint8_t start, hpad4;           /* start: a first press (the population starts: ACTIVITY at the fader) */
     uint16_t hrenew;                /* blocks to the next renewed key */
     uint8_t hoff, hpn, koff, hpad2; /* blocks to its release, its note; koff: TX_PID_KEYAT (a lane key's sample) */         /* keys the source holds on the hosted engine (k curves; the first is the player's) */
@@ -1617,6 +1621,19 @@ static int32_t kmap_off(const src_t *s, unsigned j)
 }
 
 #define OVR(s, id) ((id) >= 0 && (id) < 32 && ((s)->ovm >> (id) & 1u))   /* (a dev-view override holds it) */
+static int snd_val(const src_t *s, int id)                /* the sound's own value for parameter id, -1: none */
+{
+    unsigned j;
+    for (j = 0; j < TX_SND_OVR; j++) if (s->snid[j] && s->snid[j] - 1 == id) return s->snv[j];
+    return -1;
+}
+static int host_mapped(const src_t *s, int id)            /* a curve, a map, COUNT or FIELD sets parameter id */
+{
+    unsigned i;
+    for (i = 0; i < HOST_NC; i++) if (s->hid[i] == id) return 1;
+    for (i = 0; i < HOST_NK; i++) if (s->kid[i] == id) return 1;
+    return s->hcid == id || s->hfid == id;
+}
 static void host_apply(src_t *s, int force)               /* the curves at the intensity now (only changed values sent) */
 {
     unsigned i;
@@ -1665,19 +1682,26 @@ static void host_apply(src_t *s, int force)               /* the curves at the i
             else if (over > 0 || s->hd->e64 || !s->hd->k127) v += over * s->hd->k64 / 21;
         }
         for (j = 0; j < HOST_NK; j++) if (s->kcur[j] == (int8_t)i) v += kmap_off(s, j);
+        if (s->snid[0]) { int o = snd_val(s, s->hid[i]); if (o >= 0) v += o - s->hd->c[i].v64; }   /* (the sound's: the
+                                                             * curve moved, its middle at the value) */
         v = clampi(v, 0, 127);
         if ((force || v != s->hval[i]) && !OVR(s, s->hid[i])) { s->hval[i] = (uint8_t)v; s->hst->param(s->host, (uint8_t)s->hid[i], (uint8_t)v); }
     }
     for (i = 0; i < HOST_NK; i++) {                          /* the character maps on the engine's other parameters */
         const kmap_t *k;
-        int32_t v;
+        int32_t v, o;
         if (s->kid[i] < 0 || s->kcur[i] >= 0) continue;
         k = &HMAP[s->hd - HOST].k[i];                       /* (kid >= 0: i < n) */
+        o = s->snid[0] ? snd_val(s, s->kid[i]) : -1;         /* (the sound's own centre) */
         if (k->knob == P_TYPE)                               /* the kind: over TYPE's range for it (0: the own) */
-            v = s->p[P_TYPE] >= s->tlo && (s->tlo || s->p[P_TYPE])
+            v = o >= 0 ? o : s->p[P_TYPE] >= s->tlo && (s->tlo || s->p[P_TYPE])
                 ? clampi(((int32_t)(s->p[P_TYPE] - s->tlo) * 127) / s->tspan, 0, 127) : s->kdef[i];
-        else v = clampi((int32_t)s->kdef[i] + kmap_off(s, i), 0, 127);
+        else v = clampi((o >= 0 ? o : (int32_t)s->kdef[i]) + kmap_off(s, i), 0, 127);
         if ((force || v != s->kval[i]) && !OVR(s, s->kid[i])) { s->kval[i] = (uint8_t)v; s->hst->param(s->host, (uint8_t)s->kid[i], (uint8_t)v); }
+    }
+    for (i = 0; force && i < TX_SND_OVR; i++) {              /* the sound's own values on the other parameters */
+        int id = s->snid[i] - 1;
+        if (id >= 0 && !OVR(s, id) && !host_mapped(s, id)) s->hst->param(s->host, (uint8_t)id, s->snv[i]);
     }
 }
 
@@ -2176,10 +2200,26 @@ static void keep_loudest(src_t *s, unsigned lim)
     }
 }
 
+/* a sound's own value (TX_PID_SND): kept (TX_SND_OVR at most, the last one replaced) and set at once, the dev view's
+ * override over it; a parameter of the curves or maps is sent at the next block's (changed: hval / kval forgotten) */
+static void snd_set(src_t *s, unsigned id, unsigned val)
+{
+    unsigned j, k = TX_SND_OVR - 1u;
+    if (!s->hst || !s->hd || id >= s->hst->n_params) return;
+    if (val > s->hst->params[id].max) val = s->hst->params[id].max;
+    for (j = TX_SND_OVR; j-- > 0;) if (!s->snid[j]) k = j;   /* (a free one, or its own) */
+    for (j = 0; j < TX_SND_OVR; j++) if (s->snid[j] == id + 1u) k = j;
+    s->snid[k] = (uint8_t)(id + 1u); s->snv[k] = (uint8_t)val;
+    for (j = 0; j < HOST_NC; j++) if (s->hid[j] == (int)id) s->hval[j] = 0xFF;
+    for (j = 0; j < HOST_NK; j++) if (s->kid[j] == (int)id) s->kval[j] = 0xFF;
+    if (!OVR(s, (int)id) && !host_mapped(s, (int)id)) s->hst->param(s->host, (uint8_t)id, (uint8_t)val);
+}
+
 static void src_param(void *st, uint8_t id, uint8_t val)
 {
     src_t *s = (src_t *)st;
     if (id == TX_PID_KEYAT) { s->koff = val; return; }     /* (the next key's sample: kept to the block's end) */
+    if (id >= TX_PID_SND) { snd_set(s, id - TX_PID_SND, val); return; }
     if (s->hst && id == TX_PID_LEVEL) s->hst->param(s->host, id, val);
     if (s->hst && id == TX_PID_PARTICLES) {                  /* (the governor's: at most the engine's cap) */
         s->hpart = (uint8_t)host_heroes(s->hd, val);
@@ -2201,8 +2241,11 @@ static void src_param(void *st, uint8_t id, uint8_t val)
         s->level = tx_level_q15(val > 127u ? 127u : val);
     else if (id < NP) {
         s->p[id] = (uint8_t)(val > PARAMS[id].max ? PARAMS[id].max : val);
-        if (id == P_PRESET || id == P_TYPE) {               /* (set up anew: the dev view's overrides go) */
+        if (id == P_PRESET || id == P_TYPE) {               /* (set up anew: the dev view's overrides go, and the
+                                                             * sound's own values) */
             s->ovm = 0;
+            if (s->snid[0]) s->hcur = 0;                     /* (a sound with its own values: its engine afresh) */
+            tx_zero(s->snid, sizeof s->snid);
             host_switch(s, s->p[P_PRESET]);
         }
         if (id == P_HARD) {                                  /* stones: stone on stone .. soft ground above 64 */
@@ -2463,7 +2506,7 @@ int tx_source_host_value(const void *st, unsigned id)    /* the value now: the o
     for (i = 0; i < HOST_NK; i++) if (s->kid[i] == (int)id && s->kval[i] != 0xFF) return s->kval[i];
     if (s->hcid == (int)id) return s->hcnt;
     if (s->hfid == (int)id) return s->hfld;
-    return -1;                                               /* (never sent: the engine's own default) */
+    return snd_val(s, (int)id);                              /* (the sound's own, else never sent: the engine's default) */
 }
 int tx_source_host_over(const void *st, unsigned id)    /* 1: the dev view holds it */
 {

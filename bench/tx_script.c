@@ -76,7 +76,7 @@ int tx_script_parse(tx_script_t *s, const tx_engine_t *e, const char *text)
                 v->kind = TX_SEV_OFF; v->a = (uint8_t)n;
             } else if (!strcmp(w1, "param") && nw >= 4) {
                 int id = isdigit((unsigned char)w2[0]) ? atoi(w2) : tx_param_find(e, w2), val = atoi(w3);
-                if (id < 0 || id >= e->n_params) { snprintf(s->err, sizeof s->err, "line %u: %s has no parameter %s", line, e->name, w2); return -1; }
+                if (id < 0 || (id >= e->n_params && (!isdigit((unsigned char)w2[0]) || id < 0x80 || id > 0xFF))) { snprintf(s->err, sizeof s->err, "line %u: %s has no parameter %s", line, e->name, w2); return -1; }
                 v->kind = TX_SEV_PARAM; v->id = (uint8_t)id; v->a = (uint8_t)(val < 0 ? 0 : val > 127 ? 127 : val);
             } else if (!strcmp(w1, "chamber") && nw >= 4) {
                 int id = -1, k, val = atoi(w3);
