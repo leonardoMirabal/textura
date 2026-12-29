@@ -10,7 +10,8 @@ Read from app.js: FAMILIES (each landscape's sounds: a SOURCE preset and TYPE, w
 parameters as {"NAME": value} after them (the hosted engine and its parameter ids read from engines/: LS_OVR), or
 "#engine" a classic engine, or [name, "#engine"] a classic engine under a name of its own),
 QUICK (a classic engine's activity map: its parameters from C4 to C6, a one-shot engine's gap between presses, a turned
-engine's gap between turns, a caller's call length, a chord held, a measured curve),
+engine's gap between turns, a caller's call length, a chord held, a measured curve; the FM-1 keeps only its lanes'
+classic engines, the others under LS_QUICK_ALL for the host audit),
 COUNT_V, COUNT_N, NCNT, NACT (the HOW MANY and HOW ACTIVE keys)."""
 import ast
 import math
@@ -144,6 +145,14 @@ def c_str(s):
 def generate():
     src = APP.read_text()
     fams, qk, lv, kd = families(src), quick(src), level_db(src), key_db(src)
+    # QUICK rows the FM-1 reads: only a lane's classic engine (scape.c sc_quick: a sound's "#engine"); the rest (the
+    # player's other quick lanes) after them under LS_QUICK_ALL, for the host audit's activity corners (txaudit -x);
+    # "test" (no FM-1 engine) never
+    classic = {s[0][1:] if s[0].startswith("#") else s[1][1:] for _, ss in fams for s in ss
+               if s[0].startswith("#") or len(s) > 1 and s[1].startswith("#")}
+    qk = {e: q for e, q in sorted((kv for kv in qk.items() if kv[0] != "test"), key=lambda kv: kv[0] not in classic)}
+    nk_fm1 = sum(e in classic for e in qk)
+    assert all(e in classic for e, q in qk.items() if q.get("lin") or q.get("chord")), "LS_LIN / LS_CHORD: FM-1 rows only"
     count_v = ast.literal_eval(re.search(r"const COUNT_V = (\[[^\]]*\])", src).group(1))
     count_n = ast.literal_eval(re.search(r"COUNT_N = (\[[^\]]*\])", src).group(1))
     ncnt = int(re.search(r"NCNT = (\d+)", src).group(1))
@@ -223,13 +232,23 @@ def generate():
         out.append("    {" + ", ".join(str(int(v)) for v in t) + "},")
     qps = [pp for q in qk.values() for pp in q.get("p", [])]
     assert all(0 <= int(lo) <= 255 and 0 <= int(hi) <= 255 for _, lo, hi in qps) and len(qps) < 256
-    out += ["};", f"#define LS_NQP {max(1, len(qps))}u",
-            "static const char *const LS_QP_NAME[LS_NQP] = {" + (", ".join(c_str(n) for n, _, _ in qps) or "0") + "};",
+    nq_fm1 = sum(len(q.get("p", [])) for e, q in qk.items() if e in classic)
+    assert nq_fm1 >= 1 and nk_fm1 >= 1
+
+    def split(items):                               # the FM-1's entries, then the others under LS_QUICK_ALL
+        return ["    " + ", ".join(items[:nq_fm1]) + ",", "#ifdef LS_QUICK_ALL",
+                "    " + ", ".join(items[nq_fm1:]) + ",", "#endif"]
+    out += ["};", "#ifdef LS_QUICK_ALL   /* every quick lane of the player (the host audit); the FM-1: its lanes' classic engines */",
+            f"#define LS_NQP {len(qps)}u", f"#define LS_NQUICK {len(qk)}u", "#else",
+            f"#define LS_NQP {nq_fm1}u", f"#define LS_NQUICK {nk_fm1}u", "#endif",
+            "static const char *const LS_QP_NAME[LS_NQP] = {", *split([c_str(n) for n, _, _ in qps]), "};",
             "static const uint8_t LS_QP_LH[LS_NQP][2] = {   /* each parameter's value at C4 (lo) and C6 (hi) */",
-            "    " + (", ".join(f"{{{int(lo)}, {int(hi)}}}" for _, lo, hi in qps) or "{0, 0}") + ",", "};"]
-    out += [f"#define LS_NQUICK {len(qk)}u", "static const ls_quick_t LS_QUICK[LS_NQUICK] = {"]
+            *split([f"{{{int(lo)}, {int(hi)}}}" for _, lo, hi in qps]), "};"]
+    out += ["static const ls_quick_t LS_QUICK[LS_NQUICK] = {"]
     p0 = 0
-    for eng, q in qk.items():
+    for n, (eng, q) in enumerate(qk.items()):
+        if n == nk_fm1:
+            out.append("#ifdef LS_QUICK_ALL")
         ps = q.get("p", [])
         ev = q.get("every")
         ems, oct_ = (round(ev[0] * 1000), round(math.log2(ev[1] / ev[0]) * 65536)) if ev else (0, 0)
@@ -240,7 +259,7 @@ def generate():
         assert hold == 0 or 1 <= hold <= 255 and (hold == 1) == bool(q.get("turn")), eng
         out.append(f"    {{{c_str(eng)}, {oct_}, {len(ps)}, {li}, {hold}, {ch}, {p0 if ps else 0}, {ems // 1000}}},")
         p0 += len(ps)
-    out += ["};", "", "#endif", ""]
+    out += ["#endif", "};", "", "#endif", ""]
     return "\n".join(out)
 
 

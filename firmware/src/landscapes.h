@@ -83,47 +83,61 @@ static const uint8_t LS_LIN[LS_NLIN][17] = {   /* the place (0 .. 127) at the ke
     {0, 12, 19, 28, 37, 44, 54, 61, 68, 76, 86, 92, 99, 107, 116, 122, 127},
     {0, 26, 32, 37, 43, 49, 55, 59, 63, 67, 70, 76, 83, 90, 99, 111, 127},
 };
-#define LS_NQP 47u
-static const char *const LS_QP_NAME[LS_NQP] = {"RATE", "RATE", "SPUTTER", "FLOW", "RATE", "BURST", "AMOUNT", "RATE", "SEEDS", "SPEED", "PRESSURE", "SPEED", "DIST", "ENERGY", "SWARM", "FLOW", "WIND", "GUST", "ORIFICE", "RATE", "WIND", "GUST", "RATE", "AREA", "VOLUME", "CRASH", "RATE", "AREA", "FLOW", "ROAR", "HEIGHT", "CHOP", "INTENSITY", "COUNT", "ACTIVITY", "CHORUS", "COUNT", "ACTIVITY", "RATE", "MOIST", "SIZE", "ROAR", "DENSITY", "ENERGY", "LOAD", "CREAK", "AMOUNT"};
-static const uint8_t LS_QP_LH[LS_NQP][2] = {   /* each parameter's value at C4 (lo) and C6 (hi) */
-    {10, 120}, {20, 127}, {40, 127}, {5, 60}, {4, 105}, {20, 80}, {20, 120}, {30, 110}, {10, 127}, {20, 110}, {30, 100}, {20, 115}, {110, 25}, {40, 100}, {0, 127}, {40, 127}, {20, 127}, {20, 80}, {25, 110}, {0, 110}, {10, 127}, {30, 90}, {10, 127}, {30, 100}, {30, 110}, {40, 127}, {10, 127}, {60, 120}, {10, 127}, {0, 90}, {10, 127}, {30, 90}, {0, 127}, {1, 32}, {0, 127}, {0, 127}, {1, 16}, {0, 127}, {10, 120}, {20, 120}, {20, 100}, {30, 120}, {14, 127}, {60, 127}, {110, 15}, {15, 70}, {20, 127},
+#ifdef LS_QUICK_ALL   /* every quick lane of the player (the host audit); the FM-1: its lanes' classic engines */
+#define LS_NQP 46u
+#define LS_NQUICK 33u
+#else
+#define LS_NQP 12u
+#define LS_NQUICK 10u
+#endif
+static const char *const LS_QP_NAME[LS_NQP] = {
+    "RATE", "BURST", "SEEDS", "DIST", "ENERGY", "WIND", "GUST", "CRASH", "INTENSITY", "CHORUS", "RATE", "DENSITY",
+#ifdef LS_QUICK_ALL
+    "RATE", "SPUTTER", "FLOW", "AMOUNT", "RATE", "SPEED", "PRESSURE", "SPEED", "SWARM", "FLOW", "WIND", "GUST", "ORIFICE", "RATE", "RATE", "AREA", "VOLUME", "RATE", "AREA", "FLOW", "ROAR", "HEIGHT", "CHOP", "COUNT", "ACTIVITY", "COUNT", "ACTIVITY", "MOIST", "SIZE", "ROAR", "ENERGY", "LOAD", "CREAK", "AMOUNT",
+#endif
 };
-#define LS_NQUICK 34u
+static const uint8_t LS_QP_LH[LS_NQP][2] = {   /* each parameter's value at C4 (lo) and C6 (hi) */
+    {4, 105}, {20, 80}, {10, 127}, {110, 25}, {40, 100}, {10, 127}, {30, 90}, {40, 127}, {0, 127}, {0, 127}, {10, 120}, {14, 127},
+#ifdef LS_QUICK_ALL
+    {20, 127}, {40, 127}, {5, 60}, {20, 120}, {30, 110}, {20, 110}, {30, 100}, {20, 115}, {0, 127}, {40, 127}, {20, 127}, {20, 80}, {25, 110}, {0, 110}, {10, 127}, {30, 100}, {30, 110}, {10, 127}, {60, 120}, {10, 127}, {0, 90}, {10, 127}, {30, 90}, {1, 32}, {0, 127}, {1, 16}, {0, 127}, {20, 120}, {20, 100}, {30, 120}, {60, 127}, {110, 15}, {15, 70}, {20, 127},
+#endif
+};
 static const ls_quick_t LS_QUICK[LS_NQUICK] = {
-    {"test", 0, 1, 0, 0, 0, 0, 0},
-    {"drip", 0, 1, 0, 0, 0, 1, 0},
-    {"candle", 0, 2, 0, 0, 0, 2, 0},
-    {"sparks", 0, 2, 0, 0, 0, 4, 0},
-    {"gravel", 0, 2, 0, 0, 0, 6, 0},
-    {"rainstick", -158272, 1, 1, 1, 0, 8, 8},
-    {"mineral", 0, 2, 0, 0, 0, 9, 0},
-    {"pebble", 0, 1, 0, 0, 0, 11, 0},
-    {"thunder", -152170, 2, 0, 0, 0, 12, 40},
-    {"bees", 0, 1, 0, 0, 0, 14, 0},
-    {"sandsong", 0, 1, 0, 0, 0, 15, 0},
-    {"aeolian", 0, 2, 0, 0, 0, 16, 0},
-    {"sand", 0, 1, 0, 0, 0, 18, 0},
-    {"lakeice", 0, 1, 0, 0, 0, 19, 0},
+    {"sparks", 0, 2, 0, 0, 0, 0, 0},
+    {"rainstick", -158272, 1, 1, 1, 0, 2, 8},
+    {"thunder", -152170, 2, 0, 0, 0, 3, 40},
     {"spring", -414314, 0, 2, 0, 0, 0, 20},
-    {"chimes", 0, 2, 3, 0, 1, 20, 0},
-    {"rainsurf", 0, 2, 0, 0, 0, 22, 0},
-    {"rockfall", -283242, 1, 0, 0, 0, 24, 120},
-    {"plate", -382501, 1, 4, 0, 0, 25, 20},
-    {"rainwater", 0, 2, 0, 0, 0, 26, 0},
-    {"stream", 0, 2, 0, 0, 0, 28, 0},
-    {"surf", 0, 2, 0, 0, 0, 30, 0},
-    {"storm", 0, 1, 0, 0, 0, 32, 0},
-    {"crickets", 0, 2, 0, 0, 0, 33, 0},
-    {"cicadas", -304340, 1, 5, 40, 0, 35, 15},
-    {"katydids", 0, 2, 0, 0, 0, 36, 0},
-    {"crumple", 0, 1, 6, 0, 0, 38, 0},
+    {"chimes", 0, 2, 3, 0, 1, 5, 0},
+    {"plate", -382501, 1, 4, 0, 0, 7, 20},
+    {"storm", 0, 1, 0, 0, 0, 8, 0},
+    {"cicadas", -304340, 1, 5, 40, 0, 9, 15},
+    {"crumple", 0, 1, 6, 0, 0, 10, 0},
+    {"stonecloud", 0, 1, 7, 0, 0, 11, 0},
+#ifdef LS_QUICK_ALL
+    {"drip", 0, 1, 0, 0, 0, 12, 0},
+    {"candle", 0, 2, 0, 0, 0, 13, 0},
+    {"gravel", 0, 2, 0, 0, 0, 15, 0},
+    {"mineral", 0, 2, 0, 0, 0, 17, 0},
+    {"pebble", 0, 1, 0, 0, 0, 19, 0},
+    {"bees", 0, 1, 0, 0, 0, 20, 0},
+    {"sandsong", 0, 1, 0, 0, 0, 21, 0},
+    {"aeolian", 0, 2, 0, 0, 0, 22, 0},
+    {"sand", 0, 1, 0, 0, 0, 24, 0},
+    {"lakeice", 0, 1, 0, 0, 0, 25, 0},
+    {"rainsurf", 0, 2, 0, 0, 0, 26, 0},
+    {"rockfall", -283242, 1, 0, 0, 0, 28, 120},
+    {"rainwater", 0, 2, 0, 0, 0, 29, 0},
+    {"stream", 0, 2, 0, 0, 0, 31, 0},
+    {"surf", 0, 2, 0, 0, 0, 33, 0},
+    {"crickets", 0, 2, 0, 0, 0, 35, 0},
+    {"katydids", 0, 2, 0, 0, 0, 37, 0},
     {"fire", 0, 3, 0, 0, 0, 39, 0},
     {"stonedrum", -435412, 0, 0, 0, 0, 0, 12},
-    {"stonecloud", 0, 1, 7, 0, 0, 42, 0},
     {"minerals", -397076, 0, 0, 0, 0, 0, 10},
-    {"glass", -283242, 1, 0, 0, 0, 43, 40},
-    {"wood", -256042, 2, 0, 0, 0, 44, 30},
-    {"ice", -283242, 1, 0, 0, 0, 46, 30},
+    {"glass", -283242, 1, 0, 0, 0, 42, 40},
+    {"wood", -256042, 2, 0, 0, 0, 43, 30},
+    {"ice", -283242, 1, 0, 0, 0, 45, 30},
+#endif
 };
 
 #endif

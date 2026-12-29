@@ -42,6 +42,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "tx_host.h"
+#define LS_QUICK_ALL                          /* every quick lane's map, not only the FM-1 lanes' classic engines */
 #include "../firmware/src/landscapes.h"   /* LS_QUICK: a classic engine's activity map (app.js QUICK) */
 
 #define FS 44100.0
