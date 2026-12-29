@@ -25,6 +25,7 @@
 #define TX_CORE_CLOUD_H
 #include <stdint.h>
 #include "tx_core_math.h"
+#include "tx_rate.h"
 
 #define TX_CLOUD_EMITTERS 8u
 #define TX_CLOUD_PENDING 64u
@@ -50,7 +51,7 @@ typedef struct {
     uint32_t next_q8;              /* samples to the next stream event, Q8 */
     uint8_t note, vel, held, lull;  /* lull: 1 while this emitter's stream is in a quiet spell (tx_cloud_clump) */
     uint16_t fade;                 /* Q15: 32767 while held; after release falling (RELEASE), 0 = stopped */
-    uint16_t pad2;
+    uint8_t fresh, pad2;           /* fresh: pressed, no stream event yet (a slow RATE keeps its first: real time) */
 } tx_emitter_t;
 
 typedef struct {
@@ -80,7 +81,9 @@ typedef struct {
     uint32_t total;                /* events since init */
     uint32_t pend_full;            /* burst / aftershock events lost to a full store */
     uint16_t last_events, last_dropped;   /* of the last block (dropped: over TX_CLOUD_EV_MAX) */
-    uint8_t koff, kpad[3];         /* TX_PID_KEYAT: the next press's sample in the coming block (tx_cloud_keyat) */
+    uint8_t koff, slow, kpad[2];   /* TX_PID_KEYAT: the next press's sample in the coming block (tx_cloud_keyat); slow:
+                                    * TX_PID_RATE's slowing (tx_cloud_rateat: 0 none) */
+    uint32_t keep;                 /* (slow: a stream event's chance to be kept, Q32) */
 } tx_cloud_t;
 
 typedef struct {
@@ -104,6 +107,15 @@ static inline int tx_cloud_keyat(tx_cloud_t *c, uint8_t id, uint8_t val)
 {
     if (id != TX_PID_KEYAT) return 0;
     c->koff = val;
+    return 1;
+}
+/* an engine's param() hook for TX_PID_RATE: 1 when id is it. Below x1 the held keys' streams are thinned at random to
+ * the slower rate (a Poisson stream stays one; bursts and aftershocks, an event's own, are kept) */
+static inline int tx_cloud_rateat(tx_cloud_t *c, uint8_t id, uint8_t val)
+{
+    if (id != TX_PID_RATE) return 0;
+    c->slow = tx_slow_of(val);
+    c->keep = tx_slow_keep(c->slow);
     return 1;
 }
 TX_AUDIO_CODE unsigned tx_cloud_block(tx_cloud_t *c, tx_event_t *ev, unsigned n);   /* -> events, by offset */

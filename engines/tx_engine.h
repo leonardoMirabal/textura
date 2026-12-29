@@ -21,7 +21,10 @@
  *   TX_PID_LEVEL      output level 0..127, 100 = unity (tx_level_q15)
  *   TX_PID_KEYAT      the next key() lands this many samples (0..255) into the coming render block, not at its start
  *                     (a caller that knows an event's sample: the source's clock, a lane's generator). One-shot: any
- *                     key() call takes it back to 0. An engine without it ignores it (its key stays at the start) */
+ *                     key() call takes it back to 0. An engine without it ignores it (its key stays at the start)
+ *   TX_PID_RATE       the lane's RATE (tx_rate.h): 128 + 16 log2 of its ratio, 128 = x1 (the default). Below 128 the
+ *                     engine slows what happens between its events (streams thinned, bouts and gaps longer) and its slow
+ *                     wander (LIFE, gusts), never what sounds inside an event; 128 and over: exactly as at x1 */
 #ifndef TX_ENGINE_H
 #define TX_ENGINE_H
 #include <stdint.h>
@@ -85,6 +88,7 @@ void tx_zero(void *p, uint32_t n);
 #define TX_PID_PARTICLES 0x80u     /* shared parameter ids (param()) */
 #define TX_PID_LEVEL 0x81u
 #define TX_PID_KEYAT 0x82u         /* (see above: a key's sample offset in the coming block) */
+#define TX_PID_RATE 0x83u          /* (see above: the lane's RATE; below 128 slower) */
 #define TX_PID_SND 0xC0u           /* the source only: TX_PID_SND + id (id < 64) = a sound's own value for its hosted
                                     * engine's parameter id, sent after its PRESET and TYPE (a landscape row's
                                     * override; cleared when the sound changes); other engines ignore it */

@@ -206,7 +206,7 @@ static void cut(pebble_t *s, voice_t *v)
 static void pebble_param(void *st, uint8_t id, uint8_t val)
 {
     pebble_t *s = (pebble_t *)st;
-    if (tx_cloud_keyat(&s->cloud, id, val)) return;          /* (a press's own sample: TX_PID_KEYAT) */
+    if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
         s->limit = (uint8_t)(val < 1u ? 1u : val > NV ? NV : val);

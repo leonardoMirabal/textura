@@ -114,6 +114,7 @@ typedef struct {
     /* bookkeeping */
     uint16_t events, nwh;          /* events this block; whooshes sounding */
     uint32_t total;
+    uint32_t keep;                 /* RATE below x1: a gust kept with this chance, Q32 (0: all, x1) */
 } tx_wind_t;
 
 void tx_wind_init(tx_wind_t *w, uint32_t seed);

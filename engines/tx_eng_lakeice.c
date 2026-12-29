@@ -183,7 +183,7 @@ static void ice_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void ice_param(void *st, uint8_t id, uint8_t val)
 {
     ice_t *s = (ice_t *)st;
-    if (tx_cloud_keyat(&s->cloud, id, val)) return;          /* (a press's own sample: TX_PID_KEYAT) */
+    if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         uint32_t cut = tx_pool_set_limit(&s->pool, val), i;
         for (i = 0; i < TX_POOL_MAX; i++) if (cut >> i & 1u) s->ch[i].on = 0;   /* (a cut chirp stops at once) */

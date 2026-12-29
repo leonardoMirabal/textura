@@ -98,7 +98,7 @@ HOST_HDR := bench/tx_host.h bench/tx_script.h
 UBSAN    := -fsanitize=undefined -fno-sanitize-recover=undefined
 
 PHONY_FM1 := fm1-gen fm1-host fm1-bench fm1-app fm1-dbg fm1-cpu fm1-uitour fm1-timing fw-c1map fw-c1hot
-.PHONY: hil hil-test $(PHONY_FM1) setup fw-host fw-test fw-web fw-web-serve fw-web-check docs-img fw-landscapes fw-presets fw-fonts tx-drive-tables tx-gen tx-test tx-pristine tx-render tx-bench _tx-bench-run tx-budget _tx-budget-run tx-activity tx-audit tx-grain tx-fx-sweep tx-calib _tx-calib-run tx-player tx-player-check tx-ab tx-baseline tx-tables tx-lin-tables tx-fx-tables tx-size tx-libcalls tx-clean
+.PHONY: hil hil-test $(PHONY_FM1) setup fw-host fw-test fw-web fw-web-serve fw-web-check docs-img fw-landscapes fw-presets fw-fonts tx-drive-tables tx-gen tx-test tx-pristine tx-render tx-bench _tx-bench-run tx-budget _tx-budget-run tx-activity tx-rate tx-audit tx-grain tx-fx-sweep tx-calib _tx-calib-run tx-player tx-player-check tx-ab tx-baseline tx-tables tx-lin-tables tx-fx-tables tx-size tx-libcalls tx-clean
 
 # Hardware-in-the-loop suite of the installed FM-1 (tools/hil_suite.py; the rig is in AGENTS.md). Run after every
 # install, never while someone else uses the unit. ARGS="--only clicks --save .local/hil" passes options.
@@ -158,8 +158,9 @@ $(B)/txbintest: bench/txbintest.c $(ENG_SRC) $(ENG_HDR)
 	@mkdir -p $(B)
 	$(CC) $(CSTD) -O1 -g $(UBSAN) -o $@ bench/txbintest.c $(ENG_SRC) -lm
 
-tx-test: $(B)/txtest $(B)/txbintest tx-libcalls
+tx-test: $(B)/txtest $(B)/txbintest $(B)/txrate tx-libcalls
 	$(B)/txbintest
+	$(B)/txrate -u
 	$(B)/txtest
 
 # the effects' pristine measurement (bench/txpristine.c): the DRIVE TYPEs on quiet and loud sines, at rest, under a
@@ -441,6 +442,16 @@ $(B)/txactivity: bench/txactivity.c $(HOST_SRC) $(HOST_HDR) $(ENG_SRC) $(ENG_HDR
 tx-activity: $(B)/txactivity build/calib/frodhes
 	@[ -f build/calib/run/w1.txt ] || $(MAKE) -s tx-calib
 	@$(HEAVY) $(B)/txactivity $(ARGS) | tee $(B)/activity.txt
+
+# RATE (engines/tx_rate.h) measured per sound: events/s against x1, the inter-onset CV, the first sound, the longest
+# gap, the loudness, the generator's wander; long renders at the slow steps (bench/txrate.c; ARGS="-u": the unit checks,
+# "-f name -r 16,4,0 -l 600" ...; "-c": the CPU at x16 against the busiest; tx-test runs "-u")
+$(B)/txrate: bench/txrate.c $(HOST_SRC) $(HOST_HDR) $(ENG_SRC) $(ENG_HDR)
+	@mkdir -p $(B)
+	$(CC) $(CSTD) -O2 -o $@ bench/txrate.c $(HOST_SRC) $(ENG_SRC) -lm
+
+tx-rate: $(B)/txrate
+	@$(HEAVY) $(B)/txrate $(ARGS) | tee $(B)/rate.txt
 
 # the beat, event and level audits on our own renders (bench/txaudit.c; ARGS="-f name -d": one sound, each seed's
 # lines); every core for ~40 s, so it waits for the HEAVY lock (no timing job runs beside it)

@@ -122,6 +122,14 @@ void tx_gen_param(tx_gen_t *g, unsigned id, unsigned v)
     if (id == TX_GEN_ACTIVITY && !g->blk) g->a = (int32_t)v << 8;   /* (before its first block: read at the fader, not 64) */
 }
 
+void tx_gen_rate(tx_gen_t *g, unsigned num, unsigned den)
+{
+    if (!num || !den || num == den) { g->rnum = 0; g->rden = 0; return; }
+    if (num == g->rnum && den == g->rden) return;
+    g->rnum = (uint16_t)num; g->rden = (uint16_t)den;
+    g->vrem = 0; g->vblk = 0;
+}
+
 /* the next note: its pitch (semitones above ROOT) */
 static int32_t next_pitch(tx_gen_t *g)
 {
@@ -152,15 +160,21 @@ unsigned tx_gen_block(tx_gen_t *g, unsigned n, tx_gen_ev_t *ev, unsigned max, ui
     int32_t ea = 0, ep = 0, base = (int32_t)g->p[TX_GEN_ACTIVITY] << 8, span = g->p[TX_GEN_SPAN];
     int32_t aw, pw, ar, pr, wid, wdn, ef = 0, af, as;
     uint32_t hz = horizon_s(g);
+    int slow = g->rden && g->rnum < g->rden, fast = g->rden && g->rnum > g->rden;
+    unsigned vs = n, stepw = 1;                              /* the virtual samples and whether a virtual block passed */
     if (max > TX_GEN_EV_MAX) max = TX_GEN_EV_MAX;
+    if (slow) {                                              /* (a slow RATE: time runs num / den as fast for the wander) */
+        g->vrem += n * g->rnum; vs = g->vrem / g->rden; g->vrem -= vs * g->rden;
+        g->vblk += g->rnum; stepw = g->vblk >= g->rden; if (stepw) g->vblk -= g->rden;
+    }
     /* the walks (walk k every 2^k blocks), the 1/f sums over the horizon's walks */
     for (k = 0; k < TX_GEN_K; k++) {
-        if (!(g->blk & ((1u << k) - 1u))) { g->wa[k] = ou(r, g->wa[k]); g->wp[k] = ou(r, g->wp[k]); }
+        if (stepw && !(g->blk & ((1u << k) - 1u))) { g->wa[k] = ou(r, g->wa[k]); g->wp[k] = ou(r, g->wp[k]); }
         if (k < ka) { ea += g->wa[k]; ep += g->wp[k]; }
         if (k == TX_GEN_KF - 1u) ef = ea;                    /* (the fast walks: the memory's 4 s means miss them) */
     }
-    if (!(g->blk & 63u)) g->wr = ou(r, g->wr);
-    g->blk++;
+    if (stepw && !(g->blk & 63u)) g->wr = ou(r, g->wr);
+    if (stepw) g->blk++;
     ea = (int32_t)(((int64_t)ea * INV_SQRT[ka]) >> 15);      /* sd ~1 (Q15) whatever the horizon */
     ef = (int32_t)(((int64_t)ef * INV_SQRT[ka]) >> 15);
     ep = (int32_t)(((int64_t)ep * INV_SQRT[ka]) >> 15);
@@ -178,7 +192,7 @@ unsigned tx_gen_block(tx_gen_t *g, unsigned n, tx_gen_ev_t *ev, unsigned max, ui
     as = aw - base - af;                                     /* the slow walks' part (what the memory keeps) */
     pw = (span << 7) + ((ep * (span << 6)) >> 15);           /* the centre +-SPAN / 4 (1 sd) */
     /* the memory: the recalled stretch, glided in and out (~3 s) */
-    g->g += ((g->r_len ? 32767 : 0) - g->g) >> 9;
+    if (stepw) g->g += ((g->r_len ? 32767 : 0) - g->g) >> 9;
     if (g->g > 64 || g->r_len) {
         int32_t c2 = (int32_t)g->p[TX_GEN_MUTATE] * 258, c1 = isqrt30((1u << 30) - (uint32_t)(c2 * c2));
         int32_t rb = (c1 * (g->g > 32767 ? 32767 : g->g)) >> 15, ra = isqrt30((1u << 30) - (uint32_t)(rb * rb));
@@ -201,7 +215,7 @@ unsigned tx_gen_block(tx_gen_t *g, unsigned n, tx_gen_ev_t *ev, unsigned max, ui
     g->pc = clamp32(pw, 0, span << 8);
     *intensity = g->intensity = (uint8_t)(g->a >> 8);
     /* once a second: record; at decision times, perhaps recall */
-    g->sec += n;
+    g->sec += vs;
     if (g->sec >= TX_FS) {
         g->sec -= TX_FS;
         g->secs++;
@@ -245,7 +259,11 @@ unsigned tx_gen_block(tx_gen_t *g, unsigned n, tx_gen_ev_t *ev, unsigned max, ui
     /* the notes: the rate from the activity, steady .. Poisson .. self-exciting */
     {
         int32_t rand_ = clamp32((int32_t)g->p[TX_GEN_RANDOM] + ((g->wr * 16) >> 15), 0, 127);
-        uint32_t j16 = rand_ >= 64 ? 65536u : (uint32_t)rand_ * 1024u;
+        uint32_t j16 = rand_ >= 64 || ((slow || fast) && g->p[TX_GEN_RANDOM] >= 64u) ? 65536u : (uint32_t)rand_ * 1024u;
+                                                             /* (a RATE: RANDOMNESS at Poisson or over stays Poisson at
+                                                             * least, its wander's dips not steadying it: slow, the
+                                                             * wander and the rate's swings slowed with it, fast, the
+                                                             * rate held under the top's, would leave a beat) */
         uint32_t n16 = rand_ > 64 ? (uint32_t)(rand_ - 64) * 832u : 0u;   /* branching 0 .. 0.8 */
         uint32_t lam = 31u + ((5089u * tx_lin_frac(g->a)) >> 16);   /* notes/s Q8: 0.12 .. 20, perceptually even (each
                                                              * step of the activity sounds the same more: tx_core_lin.h;
@@ -256,6 +274,24 @@ unsigned tx_gen_block(tx_gen_t *g, unsigned n, tx_gen_ev_t *ev, unsigned max, ui
                                                              /* (the excited rate held at 25 /s, 1.25 x the top: on the
                                                              * even curve the top is reached often, and a burst over it
                                                              * would rattle, 40+ notes in a second) */
+        if (slow || fast) {                                  /* a RATE: the base rate scaled (fast: up to the top's), the
+                                                             * flurries' excitation as it is; the integral's fraction kept */
+            uint32_t lb = (uint32_t)(((uint64_t)lam * (65536u - n16)) >> 16), e = (uint32_t)g->exc, f;
+            if (fast) {
+                uint32_t top = (uint32_t)(((uint64_t)5120u * (65536u - n16)) >> 16);
+                lb = lb * g->rnum / g->rden;
+                if (lb > top) lb = top;
+                gap = (TX_FS << 8) / ((lam * g->rnum / g->rden) < 5120u ? lam * g->rnum / g->rden : 5120u);
+            }
+            if (lb + e > 6400u) e = lb < 6400u ? 6400u - lb : 0u;
+            if (lb > 6400u) lb = 6400u;
+            f = lb * n * 380u;
+            if (slow) f = f / g->rden * g->rnum + (f % g->rden) * g->rnum / g->rden;
+            f += e * n * 380u;
+            g->ifr += f & 0xFFFFu;
+            inc = (f >> 16) + (g->ifr >> 16);
+            g->ifr &= 0xFFFFu;
+        }
         inc = (inc * (uint32_t)(4096 + g->rlean)) >> 12;   /* (a GROOVE: the rate leans toward its pulse; 0: exact) */
         g->acc += inc;
         g->exc -= (int32_t)(((uint32_t)g->exc * 950u) >> 16) + (g->exc > 0);   /* tau 0.4 s */
@@ -309,7 +345,7 @@ unsigned tx_gen_block(tx_gen_t *g, unsigned n, tx_gen_ev_t *ev, unsigned max, ui
             }
         }
         if (g->acc > (16u << 16)) g->acc = 16u << 16;
-        g->since += n;
+        g->since += vs;
     }
     return ne;
 }

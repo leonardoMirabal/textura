@@ -150,7 +150,7 @@ TX_AUDIO_CODE void tx_wind_block(tx_wind_t *w, int32_t *out, unsigned n)
     if (w->U) {
         uint32_t pr = ((uint32_t)w->grate * (w->nsrc + 1u)) >> 1;   /* (COUNT: more gust sources, x 1 .. 2.5) */
         if (w->clu) { w->clu--; pr *= 3u; }
-        if ((tx_rand(r) >> 16) < pr) {
+        if ((tx_rand(r) >> 16) < pr && (!w->keep || tx_rand(r) < w->keep)) {   /* (RATE below x1: fewer gusts) */
             int32_t e = expo(r), a = (int32_t)tx_exp2((e * 3 / 2) * 16 + (15 << 16) - 200463);   /* 0.12 x 2^(1.5 E) */
             if (a > 22938) a = 22938;
             a = (a * (24 + w->gusty)) / 151;                 /* (x 0.16 .. 1 with GUST: a steady wind's gusts are small) */

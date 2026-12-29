@@ -149,7 +149,7 @@ void tx_cloud_key(tx_cloud_t *c, uint8_t note, uint8_t vel, uint8_t on)
         if (!c->em[i].held) pick = i;
     if (pick == TX_CLOUD_EMITTERS) pick = c->em_rr++ % TX_CLOUD_EMITTERS;   /* all held: take the next in turn */
     e = &c->em[pick];
-    e->note = note; e->vel = vel ? vel : 1u; e->held = 1; e->fade = 32767;
+    e->note = note; e->vel = vel ? vel : 1u; e->held = 1; e->fade = 32767; e->fresh = 1;
     e->next_q8 = c->period_q8 ? stream_gap(c, e) + (ko << 8) : 0;   /* (from the press's own sample) */
     {
         uint32_t acc = ko << 8;                              /* the burst: MAIN at once, then Poisson spaced */
@@ -203,9 +203,12 @@ TX_AUDIO_CODE unsigned tx_cloud_block(tx_cloud_t *c, tx_event_t *ev, unsigned n)
         }
         if (!c->period_q8) continue;
         while ((e->next_q8 >> 8) < n && guard++ < TX_STREAM_GUARD) {
-            if (e->held || (tx_rand(&c->rng) >> 17) < e->fade)   /* thinned by the fade (a Poisson stream stays one) */
+            if ((e->held || (tx_rand(&c->rng) >> 17) < e->fade)   /* thinned by the fade (a Poisson stream stays one) */
+                && (!c->slow || e->fresh || tx_rand(&c->rng) < c->keep)) {   /* (and by a slow RATE, but the first) */
                 emit(c, ev, &k, &drop, e->next_q8 >> 8, tx_cloud_pareto(c, c->size_inv_q12, c->size_max_l2),
                      e->note, e->vel, TX_EV_STREAM, (uint8_t)i);
+                e->fresh = 0;
+            }
             e->next_q8 += stream_gap(c, e) + 1u;
         }
         e->next_q8 = (e->next_q8 >> 8) >= n ? e->next_q8 - (n << 8) : 0;

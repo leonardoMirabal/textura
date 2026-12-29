@@ -8,6 +8,7 @@
  * (velocity: how strong) with a whoosh passing; more keys held (up to 4), more gust sources and more canopy around
  * (more whooshes and rustle). WIND 0 is a calm: silence. KIND picks the place: each its own spectrum and motion. */
 #include "tx_engine.h"
+#include "tx_rate.h"
 #include "tx_core_trim.h"
 #include "tx_core_cloud.h"
 #include "tx_core_wind.h"
@@ -141,6 +142,7 @@ static void wind_param(void *st, uint8_t id, uint8_t val)
     wind_t *s = (wind_t *)st;
     if (id == TX_PID_PARTICLES) s->w.limit = (uint8_t)(val < 1u ? 1u : val > TX_WIND_NW ? TX_WIND_NW : val);
     else if (id == TX_PID_LEVEL) s->w.level = tx_level_q15(val > 127u ? 127u : val);
+    else if (id == TX_PID_RATE) s->w.keep = tx_slow_of(val) ? tx_slow_keep(tx_slow_of(val)) : 0u;   /* (fewer gusts) */
     else if (id < NP) { s->p[id] = (uint8_t)(val > PARAMS[id].max ? PARAMS[id].max : val); apply(s); }
 }
 

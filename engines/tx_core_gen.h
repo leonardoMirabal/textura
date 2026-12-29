@@ -88,11 +88,19 @@ typedef struct {
                                                 * the lane before tx_gen_block (tx_groove.h) */
     uint32_t notes;                            /* notes since init */
     uint32_t first;                            /* (TX_GEN_START) samples until the first note at the latest; 0: none */
+    uint16_t rnum, rden;                       /* the lane's RATE (tx_gen_rate; 0, 0: x1) */
+    uint32_t vrem, vblk, ifr;                  /* (a slow RATE: the virtual samples' and blocks' remainders, the note
+                                                * integral's fraction) */
     uint8_t hist[TX_GEN_HIST], phist[TX_GEN_PHIST];
 } tx_gen_t;
 
 void tx_gen_init(tx_gen_t *g, uint32_t seed);
 void tx_gen_param(tx_gen_t *g, unsigned id, unsigned v);
+/* the lane's RATE, num / den (tx_rate.h): below x1 the notes and the slow wander (the walks, the memory, the recalls)
+ * run that much slower, as if time ran slower for them (a note's length, the first note after a start and the flurries'
+ * excitation keep real time); above x1 the notes come that much faster, never past the rate at the top of the activity
+ * (20 /s), each lasting ~0.8 of its own mean gap; x1 (num == den): exactly as without it */
+void tx_gen_rate(tx_gen_t *g, unsigned num, unsigned den);
 /* one block of n samples: the events (note-ons and releases, offsets within the block) into ev (at most max), the
  * source's INTENSITY now into *intensity; returns the number of events */
 unsigned tx_gen_block(tx_gen_t *g, unsigned n, tx_gen_ev_t *ev, unsigned max, uint8_t *intensity);

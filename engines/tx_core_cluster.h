@@ -25,6 +25,7 @@
 #define TX_CORE_CLUSTER_H
 #include <stdint.h>
 #include "tx_core_math.h"
+#include "tx_rate.h"
 #include "tx_core_life.h"
 
 #define TX_CLU_Q 24u               /* children waiting */
@@ -46,7 +47,12 @@ typedef struct {
     uint32_t rate_q8;              /* the immigrants' rate this block, events/s Q8 */
     uint32_t next_q8;              /* samples to the next immigrant, Q8 */
     uint32_t now;                  /* sample clock */
-    uint8_t nk, itag, pad[2];      /* (itag: the next immigrant's tag, set by the caller: its individual) */
+    uint8_t nk, itag, seen, pad;   /* (itag: the next immigrant's tag, set by the caller: its individual; seen: an
+                                    * immigrant came since the start) */
+    uint32_t keep;                 /* RATE below x1 (set by the caller each block): an immigrant kept with this chance,
+                                    * Q32 (it and its cascade drop together: the stream thins, each cluster stays whole;
+                                    * the first after a start is always kept), the walk steps as often; 0: all (x1) */
+    uint32_t sacc;                 /* (the walk's slow pace: tx_slow_tick) */
     tx_clu_kid_t k[TX_CLU_Q];
 } tx_clu_t;
 
@@ -76,7 +82,7 @@ static inline uint32_t tx_clu_gap(tx_rng_t *r, uint32_t rate_q8, int32_t reg)
 static inline void tx_clu_block(tx_clu_t *c, tx_rng_t *r, const tx_clu_cfg_t *f, uint32_t rate_q8)
 {
     int32_t l;
-    if (f->cox) {
+    if (f->cox && tx_slow_tick(&c->sacc, c->keep)) {
         int32_t t = f->cox_tau_l2 < (2 << 16) ? (2 << 16) : f->cox_tau_l2;
         int32_t k = (int32_t)tx_exp2((31 << 16) - t) >> 15;          /* 1 / tau, Q16 */
         int32_t g = (int32_t)tx_exp2((15 << 16) + 32768 - t / 2);    /* sqrt(2 / tau), Q15 */
@@ -130,9 +136,12 @@ static inline void tx_clu_spawn(tx_clu_t *c, tx_rng_t *r, const tx_clu_cfg_t *f,
  * block has no more. Every event returned sets off its own children. */
 static inline int tx_clu_next(tx_clu_t *c, tx_rng_t *r, const tx_clu_cfg_t *f, unsigned n, tx_clu_ev_t *ev)
 {
-    unsigned i, kb = TX_CLU_Q;
-    int32_t kd = (int32_t)n;
-    uint32_t im = c->rate_q8 ? c->next_q8 >> 8 : 0xFFFFFFFFu;
+    unsigned i, kb;
+    int32_t kd;
+    uint32_t im;
+again:
+    kb = TX_CLU_Q; kd = (int32_t)n;
+    im = c->rate_q8 ? c->next_q8 >> 8 : 0xFFFFFFFFu;
     for (i = 0; i < c->nk; i++) {                            /* the earliest child due */
         int32_t d = (int32_t)(c->k[i].t - c->now);
         if (d < kd) { kd = d; kb = i; }
@@ -145,7 +154,11 @@ static inline int tx_clu_next(tx_clu_t *c, tx_rng_t *r, const tx_clu_cfg_t *f, u
         return (int)off;
     }
     if (im < n) {
-        ev->lv = 0; ev->gen = 0; ev->tag = c->itag; ev->kid = 0;
+        if (c->keep && c->seen && tx_rand(r) >= c->keep) {  /* (slowed: this one is not here; the next) */
+            c->next_q8 += tx_clu_gap(r, c->rate_q8, f->reg);
+            goto again;
+        }
+        ev->lv = 0; ev->gen = 0; ev->tag = c->itag; ev->kid = 0; c->seen = 1;
         c->next_q8 += tx_clu_gap(r, c->rate_q8, f->reg);
         tx_clu_spawn(c, r, f, im, 0, 0, c->itag);
         return (int)im;
