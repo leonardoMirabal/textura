@@ -42,7 +42,7 @@
 #define VARY_DRIFT 60
 #define VARY_SPLIT 3
 
-enum { P_SIZE, P_SPEED, P_ROUGH, P_ROUND, P_SURFACE, P_DRAG, NP };
+enum { P_SIZE, P_SPEED, P_ROUGH, P_ROUND, P_SURFACE, P_DRAG, P_CLINK, NP };
 
 static const tx_param_t PARAMS[NP] = {
     {"SIZE", 127, 48, TX_TEXT("ball radius at C4: 2 .. 100 mm (log; a marble 8 mm, a ball 50): longer, softer, sparser impacts as it grows")},
@@ -51,12 +51,16 @@ static const tx_param_t PARAMS[NP] = {
     {"ROUND", 127, 12, TX_TEXT("out-of-roundness: a sphere .. a lumpy pebble (swells once per turn, v / 2 pi r)")},
     {"SURFACE", 127, 38, TX_TEXT("surface: wood floor (200 Hz, Q 15) | wood table (620 Hz, Q 12) | stone slab (150) | glass (400) | metal tray (1000)")},
     {"DRAG", 127, 62, TX_TEXT("rolling resistance mu_r: 0.005 (marble on glass) .. 0.2 (lumpy pebble on wood) (log): coasting")},
+    {"CLINK", 127, 0, TX_TEXT("the balls meeting: never (0) .. crowded (a meeting every 2 m .. 2 cm rolled): each a hard ball-on-ball click heard through the air (above c / 2 pi r: ~7 kHz for a marble) and its chatter")},
 };
 
 #define NV 8u
 #define NM 6u
 #define PATH_SPAN 39322            /* a node-to-node span x 2^(+-0.6), log2 Q16 */
 #define G_REF 4000                 /* impact gain: r 10 mm at 0.3 m/s (Q15; calibrated by render) */
+#define NCK 16u                    /* ball-on-ball clicks pending (a meeting and its rattle) */
+#define G_CLINK 10000              /* a meeting's click: r 10 mm at 0.3 m/s (Q15; set against the marble references: the
+                                    * rolling ones' centroid 1.2-3.4 kHz and crest 33-36 dB with the floor) */
 
 TX_AUDIO_DATA static const uint16_t SURF_HZ[5] = { 200, 620, 420, 600, 260 };      /* first surface mode (ours; wood from the
                                                               * marble-on-wood references: 0.6-4 kHz) */
@@ -77,6 +81,9 @@ typedef struct {
     uint8_t em, note, alive, pad;
 } voice_t;
 
+typedef struct { uint32_t at; int32_t a; uint8_t d, pad[3]; } clink_t;   /* a click: its start (samples from the block's
+                                                              * start), level, Hertz length (samples) */
+
 typedef struct {
     tx_cloud_t cloud;
     tx_declick_t dc;
@@ -96,6 +103,10 @@ typedef struct {
     int32_t round;                 /* Q15 */
     uint16_t dropped;
     tx_vary_t vy;
+    clink_t ck[NCK];               /* CLINK: the clicks pending */
+    uint32_t cnext, cpath;         /* the distance rolled (all pairs, um) to the next meeting; the mean path (um) */
+    int32_t ca, cx1, cy1, cx2, cy2;   /* the click's radiation high-pass (two one-poles at c / 2 pi r, coefficient Q15) */
+    int32_t clk[TX_BLOCK];
 } pebble_t;
 
 static uint32_t isqrt32(uint32_t x)
@@ -132,6 +143,7 @@ static void set_param(pebble_t *s, unsigned id, unsigned v)
     case P_ROUGH: s->h_l2 = (int32_t)(v * 3428u); break;                   /* log2(h / 1 um): 0 .. log2(100) */
     case P_ROUND: s->round = (int32_t)v * 206; break;                      /* swell depth 0 .. 0.8 */
     case P_SURFACE: set_surface(s); break;
+    case P_CLINK: s->cpath = tx_exp2((int32_t)(1 << 16) * 21 - (int32_t)(v * 3612u)); break;   /* 2 m .. 1.6 cm (um, log) */
     case P_DRAG: {                                           /* mu_r g dt, um/s per block: mu 0.005 .. 0.2 */
         uint32_t mu_q16 = tx_knob_exp(v, 328u, 348782);      /* 0.005 x 2^(5.32 v / 127), Q16 */
         s->decel = (uint32_t)(((uint64_t)mu_q16 * 56946u) >> 16);   /* 9.81 m/s^2 x 5.805 ms = 56946 um/s */
@@ -301,6 +313,82 @@ static void roll(pebble_t *s, voice_t *v)
     tx_scrape_cutoff(&v->sc, fc);
 }
 
+/* CLINK: balls rolling about meet the others: the balls in play are the pebble's voices (PARTICLES of them), the
+ * moving ones and those lying still. Meetings come at random over the distance rolled (a mean free path, the crowding):
+ * each moving ball against each of the others, (n - 1) x the sum of the speeds. A ball lying still that is hit rolls
+ * off with a share of the hitter's speed (its size near the hitter's), the hitter slowed by as much (unless its key
+ * keeps it rolling): one push can set off a few more. Glass, steel or stone balls meet in a Hertz contact ~50 us long
+ * for a marble (t_c ~ r v^-0.2, as the roll's: 2.4 samples at 8 mm), far too short and stiff for the balls' own modes to sound (ultrasonic, note 05): what
+ * is heard is the jolt itself radiated by the small spheres, a dipole whose output rises as f^2 below c / 2 pi r
+ * (6.8 kHz for 8 mm) and is flat above: a bright tick. Its level ~ the momentum, r^1.5 v (a hard one at most -12 dB
+ * under full scale). The balls then chatter: 1 .. 5 more contacts over a few ms (an exponential gap, mean 2 ms), each
+ * 0.35 .. 0.85 of the one before (the glass-marble references' clicks: 5 .. 8 ms to -20 dB, 6 .. 8 kHz; no two
+ * meetings alike: the share, the level, the chatter drawn each time). */
+static void meet(pebble_t *s, unsigned n)
+{
+    tx_rng_t *r = &s->cloud.rng;
+    uint32_t sum = 0, nm = 0, i, d, vr;
+    unsigned a = NV, b = NV, k;
+    voice_t *va, *vb = 0;
+    for (i = 0; i < s->limit; i++) if (s->v[i].alive && s->v[i].v) { sum += s->v[i].v >> 2; nm++; }
+    if (!nm || s->limit < 2u) return;
+    d = (s->limit - 1u) * ((sum * n) / 11025u);              /* um rolled against the others this block */
+    if (!s->cnext) s->cnext = 1u + (((s->cpath >> 6) * ((tx_neglog2_q12(tx_rand(r)) * 2839u) >> 12)) >> 6);   /* (32-bit) */
+    if (d < s->cnext) { s->cnext -= d; return; }
+    s->cnext = 0;
+    k = tx_rand_below(r, nm);                                /* the hitter: one of the balls rolling */
+    for (i = 0; i < s->limit; i++) if (s->v[i].alive && s->v[i].v && !k--) a = i;
+    if (a >= NV) return;
+    va = &s->v[a];
+    k = tx_rand_below(r, s->limit - 1u);                     /* the other: rolling too, or lying still */
+    if (k < nm - 1u) {
+        for (i = 0; i < s->limit; i++) if (s->v[i].alive && s->v[i].v && i != a && !k--) b = i;
+        if (b < NV) vb = &s->v[b];
+    }
+    vr = ((va->v + (vb ? vb->v : 0u)) >> 8) * (51u + tx_rand_below(r, 205u));   /* um/s: 0.2 .. 1 of the closing */
+    if (vr < 1000u) return;
+    if (!vb) {                                               /* a ball lying still: it rolls off, if there is room */
+        for (i = 0; i < s->limit && !vb; i++) if (!s->v[i].alive) vb = &s->v[i];
+        if (vb) {
+            uint32_t sh = vr >> 1;
+            vb->alive = 1; vb->em = 0xFF; vb->ba = 0; vb->bt = 0; vb->sc.wait = 0; vb->wander = 0;
+            vb->rot = tx_rand(r);
+            vb->note = (uint8_t)(va->note + tx_rand_below(r, 5u) - 2u);
+            vb->rt = va->rt;
+            vb->r_l2 = s->size_l2 - ((int32_t)vb->note - 60) * 5461 - vb->rt;
+            if (vb->r_l2 < 0) vb->r_l2 = 0;
+            vb->v = sh;
+            if (!(va->em < TX_CLOUD_EMITTERS && s->cloud.em[va->em].held && s->cloud.em[va->em].note == va->note))
+                va->v = va->v > sh ? va->v - sh : 0u;        /* (a ball kept rolling by its key: the slope's, not slowed) */
+        }
+    }
+    {
+        int32_t rl = vb ? (va->r_l2 + vb->r_l2) >> 1 : va->r_l2, al2, fc;
+        unsigned j, at = tx_rand_below(r, n), nr = 2u + tx_rand_below(r, 5u);
+        int32_t lv;
+        al2 = (3 * (rl - 217706 + va->rt)) / 2 + ((32 << 16) - (int32_t)(tx_neglog2_q12(vr) << 4)) - 1192079;
+        al2 += (tx_rand_s15(r) >> 2) * 3;                    /* +-3 dB */
+        al2 = al2 > -(2 << 16) ? -(2 << 16) : al2 < -(12 << 16) ? -(12 << 16) : al2;   /* (a hard one: -12 dB at most) */
+        lv = (int32_t)((((tx_exp2(al2 + (16 << 16)) * (uint32_t)G_CLINK) >> 11) * (uint32_t)s->level) >> 20);   /* (32-bit) */
+        if (lv > 32767) lv = 32767;
+        {
+            uint32_t r_um = ((tx_exp2(rl + (16 << 16)) >> 6) * 1000u) >> 10;   /* (r 1 .. 100 mm) */
+            fc = (int32_t)(54600000u / (r_um ? r_um : 1u));  /* c / 2 pi r, Hz */
+            if (fc > 16000) fc = 16000;
+            s->ca = (int32_t)tx_exp2((15 << 16) - fc * 27 / 2);   /* exp(-2 pi fc / fs), Q15 */
+            d = (r_um * 3u + 5000u) / 10000u;                /* Hertz: 2.4 samples at 8 mm (~r) */
+            d = d < 1u ? 1u : d > 8u ? 8u : d;
+        }
+        for (j = 0; j < nr && lv > 64; j++) {
+            for (k = 0; k < NCK && s->ck[k].a; k++) { }
+            if (k == NCK) break;
+            s->ck[k].at = at; s->ck[k].a = lv; s->ck[k].d = (uint8_t)d;
+            at += 4u + (uint32_t)((88u * ((tx_neglog2_q12(tx_rand(r)) * 2839u) >> 12)) >> 12);   /* mean 2 ms */
+            lv = (lv * (11469 + (int32_t)tx_rand_below(r, 16384u))) >> 15;   /* 0.35 .. 0.85 */
+        }
+    }
+}
+
 TX_AUDIO_CODE static void pebble_render(void *st, int32_t *mix, unsigned n)
 {
     pebble_t *s = (pebble_t *)st;
@@ -319,6 +407,7 @@ TX_AUDIO_CODE static void pebble_render(void *st, int32_t *mix, unsigned n)
         if (!v->ba) tx_scrape_add(&v->sc, force, n);         /* (it rolls once it stops bouncing) */
         if (!v->v && tx_scrape_quiet(&v->sc)) { v->alive = 0; v->em = 0xFF; }
     }
+    if (s->p[P_CLINK]) meet(s, n);
     {   /* the surface's modes as the pebble rolls across them: a mode is excited ~ its shape at the contact point, so
          * each comes and goes as the contact passes its nodes (bending waves, lambda ~ 200 mm at 600 Hz, ~ f^-1/2;
          * ours). Session 5: the modes were steady lines for the whole hold; the references' come and go. The path is no
@@ -345,13 +434,40 @@ TX_AUDIO_CODE static void pebble_render(void *st, int32_t *mix, unsigned n)
     }
     for (j = 0; j < n; j++) buf[j] = force[j] >> 1;         /* the contact itself (the clicks' edge) */
     tx_svf_bank_add_g(s->surf, s->sf, s->sq, s->sgi, s->sg, NM, force, buf, n);   /* the surface */
+    if (s->p[P_CLINK] || s->cy2) {                           /* the balls' clicks, through the air */
+        unsigned c;
+        int32_t *ck = s->clk, x1 = s->cx1, y1 = s->cy1, x2 = s->cx2, y2 = s->cy2, ca = s->ca;
+        for (j = 0; j < n; j++) ck[j] = 0;
+        for (c = 0; c < NCK; c++) {
+            clink_t *q = &s->ck[c];
+            uint32_t ph, inc;
+            if (!q->a) continue;
+            if (q->at >= n) { q->at -= n; continue; }
+            if (q->at + q->d > n) q->at = n - q->d;          /* (whole in this block) */
+            inc = 0x80000000u / q->d; ph = 0;
+            for (j = q->at; j < q->at + q->d && j < n; j++, ph += inc) ck[j] += (tx_sin_q15(ph) * q->a) >> 4;   /* (x 8 over Q23) */
+            q->a = 0;
+        }
+        for (j = 0; j < n; j++) {                            /* (32-bit products: the high and low parts apart) */
+            int32_t x = ck[j], u = y1 + x - x1, w;
+            y1 = (u >> 15) * ca + (((u & 0x7FFF) * ca) >> 15); x1 = x;
+            w = y2 + y1 - x2;
+            y2 = (w >> 15) * ca + (((w & 0x7FFF) * ca) >> 15); x2 = y1;
+            buf[j] += y2;
+        }
+        s->cx1 = x1; s->cy1 = y1; s->cx2 = x2; s->cy2 = y2;
+        if (y1 > -16 && y1 < 16 && y2 > -16 && y2 < 16) {    /* (died away: a one-pole's rounding holds at -1) */
+            for (c = 0; c < NCK && !s->ck[c].a; c++) { }
+            if (c == NCK) s->cx1 = s->cy1 = s->cx2 = s->cy2 = 0;
+        }
+    }
     tx_declick_run(&s->dc, buf, n);
     tx_vary_block(&s->vy, buf, n);
     tx_trim(buf, n, OUT_TRIM);
     tx_dcblock_add(&s->hp, buf, mix, n);
     s->cloud.last_dropped = (uint16_t)(s->cloud.last_dropped + (uint16_t)(s->dropped - d0));
     {
-        int32_t z = s->dc.v | s->hp.x1 | s->hp.y1 | !tx_svf_bank_quiet(s->surf, NM);
+        int32_t z = s->dc.v | s->hp.x1 | s->hp.y1 | !tx_svf_bank_quiet(s->surf, NM) | s->cy2 | s->cy1;
         for (i = 0; i < NV; i++) z |= s->v[i].alive;
         s->quiet = (uint8_t)(tx_cloud_idle(&s->cloud) && !z);
     }
