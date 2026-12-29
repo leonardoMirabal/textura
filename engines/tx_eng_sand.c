@@ -94,7 +94,6 @@ typedef struct {
     tx_vary_t vy;
 } sand_t;
 
-static int32_t log2_q16(uint32_t x) { return (32 << 16) - (int32_t)(tx_neglog2_q12(x) << 4); }
 
 static void set_param(sand_t *s, unsigned id, unsigned v)
 {
@@ -259,7 +258,7 @@ TX_AUDIO_CODE static void sand_render(void *st, int32_t *mix, unsigned n)
         {
             uint32_t D0 = tx_exp2(s->d0_l2), d = tx_exp2(s->d_l2), kd = d * 29u / 10u;
             if (D0 <= kd + 5u) { lx = 0; lam_l2 = -(30 << 16); }
-            else { lx = log2_q16(D0 - kd); lam_l2 = 716964 + (5 * lx) / 2 - 3 * s->d_l2; }
+            else { lx = tx_log2_q16(D0 - kd); lam_l2 = 716964 + (5 * lx) / 2 - 3 * s->d_l2; }
             lam_l2 += ((int32_t)v->vel - 100) * 1638;        /* velocity: x 2 per 40 (how much is poured) */
             /* p = lambda / fs per sample, Q16: log2 p = lam_l2 - log2 44100 (15.43) */
             p16 = lam_l2 - 1011143 > (10 << 16) ? 0x7FFFFFFF : (int32_t)tx_exp2(lam_l2 - 1011143 + (16 << 16));
@@ -345,7 +344,7 @@ TX_AUDIO_CODE static void sand_render(void *st, int32_t *mix, unsigned n)
                 }
             }
         } else {
-            int32_t sd = (int32_t)(((int64_t)amp * (int32_t)tx_exp2((int32_t)((log2_q16((uint32_t)p16) - (16 << 16)) / 2) + (16 << 16))) >> 16);
+            int32_t sd = (int32_t)(((int64_t)amp * (int32_t)tx_exp2((int32_t)((tx_log2_q16((uint32_t)p16) - (16 << 16)) / 2) + (16 << 16))) >> 16);
             if (sd > 16383) sd = 16383;                      /* the force at most +-1 full scale */
             sd = (int32_t)(((int64_t)sd * mod) >> 12);
             if (sd > 24000) sd = 24000;

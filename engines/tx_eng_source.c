@@ -595,6 +595,12 @@ typedef struct { const char *name; uint8_t knob; int8_t depth; } kmap_t;   /* de
  * off, as a nameless one): no HOST_NK slots a row */
 #define KMAPS(...) (const kmap_t[]){__VA_ARGS__}, (uint8_t)(sizeof (const kmap_t[]){__VA_ARGS__} / sizeof(kmap_t))
 typedef struct { const kmap_t *k; uint8_t n; } kmap_row_t;
+/* the lists several rows share, once (KLIST: the list and its length) */
+#define KLIST(a) a, (uint8_t)(sizeof a / sizeof a[0])
+static const kmap_t KM_STREAM[] = {{"SIZE", P_SIZE, 64}, {"NEAR", P_TONE, 48}, {"EDDY", P_HARD, 48}, {"SPREAD", P_SPREAD, 64},
+                                   {"ROAR", P_EXTRA, 64}};
+static const kmap_t KM_WAVES[] = {{"HEIGHT", P_SIZE, 64}, {"BACKWASH", P_TONE, 64}, {"CHOP", P_HARD, 64},
+                                  {"FLOOR", P_SPREAD, 64}, {"PERIOD", P_EXTRA, 64}};
 static const kmap_row_t HMAP[] = {
     /* wind: the place (TYPE 1 .. 63: grass, pines, leafy trees, a moor, the coast, a ridge, autumn, a winter storm, a
      * desert), bigger obstacles lower, leafier, gustier, more gusts passing; COUNT: the keys held, 1 .. 4 (more gust
@@ -650,13 +656,13 @@ static const kmap_row_t HMAP[] = {
      {"CLUMP", P_SPACING, 64})},
     /* streams (brook, spring, waterfall): bubble size, nearer the surface (babble), eddies (GURGLE), size spread; the
      * low roar on EXTRA (its card: ROAR) */
-    {KMAPS({"SIZE", P_SIZE, 64}, {"NEAR", P_TONE, 48}, {"EDDY", P_HARD, 48}, {"SPREAD", P_SPREAD, 64}, {"ROAR", P_EXTRA, 64})},
-    {KMAPS({"SIZE", P_SIZE, 64}, {"NEAR", P_TONE, 48}, {"EDDY", P_HARD, 48}, {"SPREAD", P_SPREAD, 64}, {"ROAR", P_EXTRA, 64})},
-    {KMAPS({"SIZE", P_SIZE, 64}, {"NEAR", P_TONE, 48}, {"EDDY", P_HARD, 48}, {"SPREAD", P_SPREAD, 64}, {"ROAR", P_EXTRA, 64})},
+    {KLIST(KM_STREAM)},
+    {KLIST(KM_STREAM)},
+    {KLIST(KM_STREAM)},
     /* waves (sand, shingle): height, backwash, chop, the far surf (FLOOR; distance is PROXIMITY's); the period on
      * EXTRA (its card: PERIOD; up = longer) */
-    {KMAPS({"HEIGHT", P_SIZE, 64}, {"BACKWASH", P_TONE, 64}, {"CHOP", P_HARD, 64}, {"FLOOR", P_SPREAD, 64}, {"PERIOD", P_EXTRA, 64})},
-    {KMAPS({"HEIGHT", P_SIZE, 64}, {"BACKWASH", P_TONE, 64}, {"CHOP", P_HARD, 64}, {"FLOOR", P_SPREAD, 64}, {"PERIOD", P_EXTRA, 64})},
+    {KLIST(KM_WAVES)},
+    {KLIST(KM_WAVES)},
     /* lake lapping: what the waves meet (TYPE: a shore .. a hull), height, chop; the period on EXTRA (its card:
      * PERIOD; up = longer) */
     {KMAPS({"FACE", P_TYPE, 0}, {"HEIGHT", P_SIZE, 64}, {"CHOP", P_HARD, 64}, {"PERIOD", P_EXTRA, 64})},

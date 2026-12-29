@@ -4,13 +4,6 @@
 
 #define SAT (1 << 15)
 
-static int32_t gauss_q12(tx_rng_t *r)
-{
-    uint32_t a = tx_rand(r), b = tx_rand(r);
-    int32_t s = (int32_t)((a >> 16) + (a & 0xFFFFu) + (b >> 16) + (b & 0xFFFFu)) - 131072;
-    return (s * 7094) >> 15;
-}
-
 void tx_sync_init(tx_sync_t *s)
 {
     tx_zero(s, sizeof *s);
@@ -38,7 +31,7 @@ void tx_sync_emitters(tx_sync_t *s, tx_rng_t *r, unsigned n, uint32_t f_hz, int3
     if (n > TX_SYNC_N) n = TX_SYNC_N;
     s->n = (uint8_t)n;
     for (i = 0; i < n; i++) {
-        int32_t d = (gauss_q12(r) * (spread_q15 >> 3)) >> 9;   /* relative, Q15 */
+        int32_t d = (tx_gauss_q12(r) * (spread_q15 >> 3)) >> 9;   /* relative, Q15 */
         s->inc[i] = (uint32_t)((int64_t)inc + (((int64_t)inc * d) >> 15));
         s->ph[i] = tx_rand(r);
     }
@@ -65,7 +58,7 @@ TX_AUDIO_CODE unsigned tx_sync_add(tx_sync_t *s, tx_rng_t *r, int32_t out_q8, in
             int32_t t = (s->y[g] * (tx_sin_q15(ph + 0x40000000u) >> 2) - s->x[g] * (tx_sin_q15(ph) >> 2)) >> 13;   /* Q14 */
             ph += (uint32_t)(t * kpull[g]) * 256u;            /* (a phase: wraps by design) */
         }
-        if (s->jit) ph += (uint32_t)((gauss_q12(r) * (int32_t)s->jit) >> 12) * 65536u;
+        if (s->jit) ph += (uint32_t)((tx_gauss_q12(r) * (int32_t)s->jit) >> 12) * 65536u;
         /* collisions in this block: the phase wraps */
         {
             uint32_t left = 0xFFFFFFFFu - ph;                /* phase to the next wrap, minus 1 */

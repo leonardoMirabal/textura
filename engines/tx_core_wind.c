@@ -10,7 +10,6 @@
 #define WH_REF 8000                /* a whoosh's at 10 m/s, WHOOSH 127, size 1 */
 
 /* log2 of an integer, Q16 */
-static int32_t ilog2(uint32_t x) { return (32 << 16) - (int32_t)(tx_neglog2_q12(x) << 4); }
 /* a one-pole's coefficient for a corner at f Hz, Q15: 1 - exp(-2 pi f / fs) */
 static int32_t op_coef(uint32_t f)
 {
@@ -185,9 +184,9 @@ TX_AUDIO_CODE void tx_wind_block(tx_wind_t *w, int32_t *out, unsigned n)
     }
     w->u = u;
     /* ---- the paths' levels and colours */
-    l2 = u > 40 ? ilog2((uint32_t)u) - (12 << 16) - 217706 : -(8 << 16);   /* log2(u / 10) */
+    l2 = u > 40 ? tx_log2_q16((uint32_t)u) - (12 << 16) - 217706 : -(8 << 16);   /* log2(u / 10) */
     ue = u - w->k.lut * 256;                                 /* over the rustle's threshold (snow, sand lift off) */
-    l2e = ue > 40 ? ilog2((uint32_t)ue) - (12 << 16) - 217706 : -(8 << 16);
+    l2e = ue > 40 ? tx_log2_q16((uint32_t)ue) - (12 << 16) - 217706 : -(8 << 16);
     rg = lg = bg = 0;
     if (u > 40) {
         int32_t a2 = upow(l2, 8), a25 = upow(l2, 10);
@@ -196,7 +195,7 @@ TX_AUDIO_CODE void tx_wind_block(tx_wind_t *w, int32_t *out, unsigned n)
         if (ue > 40) {                                       /* the rustle (or the snow, the sand) over its threshold */
             lg = (int32_t)(((int64_t)RUST_REF * upow(l2e, 10) * w->k.lg) >> 24);
             lg = gmul(lg, fol);
-            lg = gmul(lg, (int32_t)tx_exp2((15 << 16) + (ilog2(w->nsrc) >> 1)));   /* COUNT: more canopy, + 3 dB a doubling */
+            lg = gmul(lg, (int32_t)tx_exp2((15 << 16) + (tx_log2_q16(w->nsrc) >> 1)));   /* COUNT: more canopy, + 3 dB a doubling */
         }
         {   /* the buffeting: (fast walk + gusts)+ squared */
             int32_t b = w->fast + ((t * 3) >> 2) + 16384;
@@ -250,8 +249,8 @@ TX_AUDIO_CODE void tx_wind_block(tx_wind_t *w, int32_t *out, unsigned n)
     /* rustle: flaps at R = 600 (0.3 + 1.2 FOLIAGE) (u / 5)^2 /s, each a 3 ms decay of white; HP 400 Hz, two
      * low-pass poles at 1.5 kHz (u / 4)^0.7 (x SCALE, up to x 1.6 with FOLIAGE: leaves are brighter than grass) */
     if (lg || w->lg) {
-        int32_t lR = 604820 + ilog2((uint32_t)(77 + w->foliage * 2)) - (8 << 16) + ((w->k.lp * (l2e + 65536)) >> 8)
-                   + w->k.lr + ilog2(w->nsrc);              /* log2 R (COUNT: more canopy, more flaps) */
+        int32_t lR = 604820 + tx_log2_q16((uint32_t)(77 + w->foliage * 2)) - (8 << 16) + ((w->k.lp * (l2e + 65536)) >> 8)
+                   + w->k.lr + tx_log2_q16(w->nsrc);              /* log2 R (COUNT: more canopy, more flaps) */
         int32_t mean_q4, norm, a400 = op_coef((uint32_t)w->k.lhp), lk, sh = w->k.lsh, dg = ((lg - w->lg) * 256) / (int32_t)n, g = w->lg << 8;
         int32_t le = w->le, lhp = w->lhp, llp = w->llp, ll2 = w->llp2;
         int32_t acc[16] = {0};                              /* (cleared as it is read: zeroed once a block) */

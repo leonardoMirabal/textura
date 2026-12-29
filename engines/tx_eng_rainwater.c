@@ -83,7 +83,7 @@ static uint32_t tx_isqrt_rw(uint32_t x)
     return r;
 }
 
-static int32_t log2_q16(uint32_t x) { return (32 << 16) - (int32_t)(tx_neglog2_q12(x ? x : 1u) << 4); }
+static inline int32_t log2_q16(uint32_t x) { return tx_log2_q16(x ? x : 1u); }
 
 static void rates(rw_t *s)
 {

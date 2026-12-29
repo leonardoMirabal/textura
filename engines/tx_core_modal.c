@@ -11,7 +11,6 @@ static const uint32_t ATAN_PH[16] = {                        /* atan(2^-i) as a 
     2670163u, 1335087u, 667544u, 333772u, 166886u, 83443u, 41722u, 20861u,
 };
 
-int32_t tx_log2_q16(uint32_t x) { return (int32_t)(32u << 16) - (int32_t)(tx_neglog2_q12(x) << 4); }
 
 uint32_t tx_mode_decay(uint32_t f_hz, uint32_t q_x16, uint32_t sigma0_q8)
 {

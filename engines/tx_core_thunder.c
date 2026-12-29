@@ -23,14 +23,6 @@ static uint32_t isqrt64(uint64_t x)                          /* shifts, adds, co
     while (bit) { if (x >= r + bit) { x -= r + bit; r = (r >> 1) + bit; } else r >>= 1; bit >>= 2; }
     return (uint32_t)r;
 }
-static int32_t gauss_q12(tx_rng_t *r)                        /* ~N(0, 1), Q12: 4 uniforms, x sqrt(3) */
-{
-    uint32_t a = tx_rand(r), b = tx_rand(r);
-    int32_t s = (int32_t)((a >> 16) + (a & 0xFFFFu) + (b >> 16) + (b & 0xFFFFu)) - 131072;   /* var 4 / 12 x 2^32 */
-    return (s * 7094) >> 15;                                 /* x sqrt(3) / 16: Q16 -> Q12 */
-}
-static int32_t log2_q16(uint32_t x) { return (32 << 16) - (int32_t)(tx_neglog2_q12(x) << 4); }
-
 /* one channel step (the channel model): the step's orientation is the memory (Theta = the mean of the last 4 deflections
  * theta', Psi = a slow mean of the azimuths phi'), deflected by theta' ~ N(-Theta / 20, sd) at phi' ~ N(+-Psi / 20, 45 deg)
  * around it. The channel thus wiggles about the vertical instead of random-walking. */
@@ -41,8 +33,8 @@ static void grow(tx_flash_t *f, tx_rng_t *r)
     uint32_t rr, t, m, a;
     Th = (f->th[0] + f->th[1] + f->th[2] + f->th[3]) >> 2;   /* phase units >> 8 */
     /* angles are phases (2^32 = 2 pi): they wrap by design, so the products are unsigned */
-    dth = (int32_t)((uint32_t)(int32_t)(((int64_t)gauss_q12(r) * f->sd_q16) >> 12) * 65536u - (uint32_t)(Th / 20) * 256u);
-    dph = (int32_t)((uint32_t)gauss_q12(r) * 131072u + (uint32_t)(((tx_rand(r) & 1u) ? 1 : -1) * (f->psi / 20)) * 256u);
+    dth = (int32_t)((uint32_t)(int32_t)(((int64_t)tx_gauss_q12(r) * f->sd_q16) >> 12) * 65536u - (uint32_t)(Th / 20) * 256u);
+    dph = (int32_t)((uint32_t)tx_gauss_q12(r) * 131072u + (uint32_t)(((tx_rand(r) & 1u) ? 1 : -1) * (f->psi / 20)) * 256u);
     for (k = 3; k > 0; k--) f->th[k] = f->th[k - 1];
     f->th[0] = dth >> 8;
     f->psi += ((dph >> 8) - f->psi) >> 6;                    /* the azimuth memory (~64 steps; the model's k_phi 100) */
@@ -122,9 +114,9 @@ void tx_flash_start(tx_flash_t *f, tx_rng_t *r, uint32_t dist_m, uint32_t height
     /* N-wave: f_m = 683.5 Hz x (E_l / 1e4)^-1/2; T(1 km) = 0.33 / f_m; x sqrt((1 + 0.524 ln(r / 10)) / 3.413) */
     lf = 617690 - el_l2 / 2;                                 /* log2(683.5 Hz) = 9.417 */
     {
-        int32_t lr = log2_q16(dist_m * 10u) - log2_q16(100u);    /* log2(r / 10 m), Q16 */
+        int32_t lr = tx_log2_q16(dist_m * 10u) - tx_log2_q16(100u);    /* log2(r / 10 m), Q16 */
         uint32_t x = 65536u + (uint32_t)(((int64_t)(lr > 0 ? lr : 0) * 23808) >> 16);   /* 1 + 0.524 ln(r / 10) */
-        ls = (log2_q16(x) - (16 << 16) - 116104) / 2;        /* log2 sqrt(x / 3.413): log2 3.413 = 1.7714 */
+        ls = (tx_log2_q16(x) - (16 << 16) - 116104) / 2;        /* log2 sqrt(x / 3.413): log2 3.413 = 1.7714 */
     }
     T_us = tx_exp2_f(1201413 - lf + ls);                       /* 0.33e6 / f_m us (log2 330000 = 18.332) x stretch */
     l2 = (int32_t)(T_us * 2u * 441u / 10000u);               /* 2L = 2 T fs */
@@ -133,7 +125,7 @@ void tx_flash_start(tx_flash_t *f, tx_rng_t *r, uint32_t dist_m, uint32_t height
     f->recip = (int32_t)(65536u / (uint32_t)(l2 - 1));       /* 2 / (2L - 1), Q15 */
     /* air: f_c = 1000 Hz (600 m / r)^(2/3), 150 .. 12000 Hz */
     {
-        int32_t lc = (2 * (log2_q16(600u) - log2_q16(dist_m))) / 3;
+        int32_t lc = (2 * (tx_log2_q16(600u) - tx_log2_q16(dist_m))) / 3;
         uint32_t fc = tx_exp2_f(lc + 653125);                  /* 1000 x 2^lc: log2(1000) = 9.966 */
         fc = fc < 60u ? 60u : fc > 12000u ? 12000u : fc;
         f->lpa = 32768 - (int32_t)tx_exp2_f((15 << 16) - (int32_t)(fc * 862u >> 6));

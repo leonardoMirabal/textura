@@ -187,7 +187,7 @@ typedef struct {
 
 #define MUL15(a, b) ((((a) >> 15) * (b)) + ((((a) & 0x7FFF) * (b)) >> 15))
 
-static int32_t log2_q16(uint32_t x) { return (32 << 16) - (int32_t)(tx_neglog2_q12(x ? x : 1u) << 4); }
+static inline int32_t log2_q16(uint32_t x) { return tx_log2_q16(x ? x : 1u); }
 static int32_t db_q11(int32_t db10) { return (int32_t)tx_exp2((11 << 16) + db10 * 1089); }   /* tenths of a dB -> Q11 */
 static uint32_t corner_a(uint32_t hz) { return 32768u - tx_exp2((15 << 16) - (int32_t)((hz > 20000u ? 20000u : hz) * 862u >> 6)); }
 

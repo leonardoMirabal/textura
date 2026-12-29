@@ -117,13 +117,6 @@ static uint32_t isqrt32(uint32_t x)
     while (bit) { if (x >= r + bit) { x -= r + bit; r = (r >> 1) + bit; } else r >>= 1; bit >>= 2; }
     return r;
 }
-static int32_t gauss_q12(tx_rng_t *r)
-{
-    uint32_t a = tx_rand(r), b = tx_rand(r);
-    int32_t s = (int32_t)((a >> 16) + (a & 0xFFFFu) + (b >> 16) + (b & 0xFFFFu)) - 131072;
-    return (s * 7094) >> 15;
-}
-
 static void set_species(bees_t *s)
 {
     const species_t *sp = &SPECIES[(s->p[P_SPECIES] * NSP) >> 7];
@@ -231,7 +224,7 @@ static void launch(bees_t *s, const tx_event_t *e)
         b->vx = (tx_sin_f((uint32_t)ang) * b->speed) >> 15;     /* off tangentially */
         b->vy = -(tx_sin_f((uint32_t)ang + 0x40000000u) * b->speed) >> 15;
         b->home = home; b->home0 = home; b->ex = 0; b->son = 0; b->sk = 0;
-        f_l2 = ((int32_t)e->note - 60) * 2731 + (tx_vary_tone(&s->vy) >> 3) + ((gauss_q12(r) * s->cv * 3) >> 12);   /* CV -> log2: x 1.44, Q16 */
+        f_l2 = ((int32_t)e->note - 60) * 2731 + (tx_vary_tone(&s->vy) >> 3) + ((tx_gauss_q12(r) * s->cv * 3) >> 12);   /* CV -> log2: x 1.44, Q16 */
         b->inc0 = (uint32_t)(((uint64_t)s->f0 * 97391u * tx_exp2_f(f_l2 + (16 << 16))) >> 16);
         b->wob = 32768;
         b->fade = 0;
@@ -270,8 +263,8 @@ static void fly(bees_t *s, bug_t *b, int32_t *g1, int32_t *mix1)
         ay = (b->py / (rr >> 4 ? rr >> 4 : 1)) * (b->speed >> 2);
         if (!b->fade) b->fade = 1;
     }
-    ax += (gauss_q12(r) * b->speed) >> 10;                   /* wander (~ 4 x speed per s, ours) */
-    ay += (gauss_q12(r) * b->speed) >> 10;
+    ax += (tx_gauss_q12(r) * b->speed) >> 10;                   /* wander (~ 4 x speed per s, ours) */
+    ay += (tx_gauss_q12(r) * b->speed) >> 10;
     b->vx += (ax * 380) >> 16;                               /* dt = 5.8 ms: x 380 / 65536 */
     b->vy += (ay * 380) >> 16;
     v2 = (uint32_t)((b->vx >> 4) * (b->vx >> 4) + (b->vy >> 4) * (b->vy >> 4));
@@ -301,7 +294,7 @@ static void fly(bees_t *s, bug_t *b, int32_t *g1, int32_t *mix1)
     *mix1 = (cross > b->speed ? b->speed : cross) * 32767 / (b->speed > 0 ? b->speed : 1);
     if (*mix1 > 32767) *mix1 = 32767;
     /* level: 1 / r, the amplitude wander, the fly-off fade */
-    b->wob += ((32768 + ((gauss_q12(r) * 11) >> 1)) - b->wob) >> 4;   /* +-3 dB-ish slow wander */
+    b->wob += ((32768 + ((tx_gauss_q12(r) * 11) >> 1)) - b->wob) >> 4;   /* +-3 dB-ish slow wander */
     gm = (int32_t)(((int64_t)(G_REF * R_REF / (rr > R_MIN ? rr : R_MIN)) * b->wob) >> 15);
     gm = (int32_t)(((int64_t)gm * s->level) >> 15);
     gm = (gm * SPECIES[(s->p[P_SPECIES] * NSP) >> 7].lv) >> 7;   /* (the species' level: the loudness it had) */

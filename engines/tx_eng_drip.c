@@ -122,11 +122,6 @@ static uint32_t isqrt32(uint32_t x)                          /* floor(sqrt(x)), 
     return r;
 }
 
-static int32_t log2_q16(uint32_t x)                         /* log2(x) in Q16, x >= 1 */
-{
-    return (32 << 16) - (int32_t)(tx_neglog2_q12(x) << 4);
-}
-
 static void set_param(drip_t *s, unsigned id, unsigned v)
 {
     if (id >= NP) return;
@@ -232,7 +227,7 @@ static void drop(drip_t *s, const tx_event_t *e)
 {
     tx_rng_t *r = &s->cloud.rng;
     uint32_t u = (s->u_q8 * e->vel) / 100u, p_bub, wait, dur;
-    int32_t lu = log2_q16(u) - log2_q16(U_REF_Q8);           /* log2(U / U_ref), Q16 */
+    int32_t lu = tx_log2_q16(u) - tx_log2_q16(U_REF_Q8);           /* log2(U / U_ref), Q16 */
     int32_t a_l2, rel, amp, cl;
     if (u < 4u) u = 4u;
     /* impact: level ~ U^2, length ~ 0.3 D / U (D = 4 mm): 52.9 / U samples */
@@ -260,7 +255,7 @@ static void drop(drip_t *s, const tx_event_t *e)
     amp = AMP_L2 + rel + (lu > (5 << 15) ? (5 << 15) : lu < -(6 << 16) ? -(6 << 16) : lu);
     /* crater collapse delay: 25 ms (1102 samples) x (1.4 / U)^1.75, +-25 %, 4 .. 45 ms */
     {
-        int32_t l = 662300 + (7 * (log2_q16(358u) - log2_q16(u))) / 4;   /* log2(1102.5) = 10.106 Q16 */
+        int32_t l = 662300 + (7 * (tx_log2_q16(358u) - tx_log2_q16(u))) / 4;   /* log2(1102.5) = 10.106 Q16 */
         wait = tx_exp2(l);
         wait = wait > 4096u ? 4096u : wait;                  /* beyond, the clamp below gives 1984 anyway (no overflow) */
         wait = wait +(uint32_t)(((int32_t)wait * (tx_rand_s15(r) / 4)) >> 15);
@@ -376,7 +371,7 @@ static void dribble(drip_t *s, unsigned n)
     mu = (uint32_t)(((uint64_t)s->dr_rate * tx_exp2(s->dr_w + (16 << 16))) >> 16) * n / 44100u;   /* this block, Q8 */
     if (!mu) return;
     mean = 65536u / mu;
-    lu = log2_q16(s->u_q8 < 8u ? 8u : s->u_q8) - log2_q16(U_REF_Q8);
+    lu = tx_log2_q16(s->u_q8 < 8u ? 8u : s->u_q8) - tx_log2_q16(U_REF_Q8);
     for (k = 0, acc = dr_exp(r, mean); acc < 256u && k < 64u; k++, acc += dr_exp(r, mean)) {
         uint32_t u = tx_rand(r) >> 16, u3 = ((u * u) >> 16) * u >> 16, off = tx_rand_below(r, n);
         int32_t l2 = DR_L2 + (int32_t)(((int64_t)u3 * DR_SPAN) >> 16) + 2 * lu, a;

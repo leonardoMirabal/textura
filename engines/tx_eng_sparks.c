@@ -92,7 +92,6 @@ typedef struct {
     tx_vary_t vy;
 } sparks_t;
 
-static int32_t log2_q16(uint32_t x) { return (32 << 16) - (int32_t)(tx_neglog2_q12(x) << 4); }
 
 static void set_param(sparks_t *s, unsigned id, unsigned v)
 {
@@ -107,7 +106,7 @@ static void set_param(sparks_t *s, unsigned id, unsigned v)
     case P_DIST: {
         int32_t rl2 = (int32_t)(v * 3428u);                  /* log2(r / r0), Q16: 0 .. 6.64 (0.1 .. 10 m) */
         uint32_t x = 65536u + (uint32_t)(((uint64_t)(uint32_t)rl2 * 23808u) >> 16);   /* 1 + 0.524 ln 2 log2: Q16 */
-        int32_t l = log2_q16(x) - (16 << 16);                /* log2(1 + sigma0 ln(r/r0)), Q16 */
+        int32_t l = tx_log2_q16(x) - (16 << 16);                /* log2(1 + sigma0 ln(r/r0)), Q16 */
         s->len_l2 = l / 2;
         s->att_l2 = -rl2 - l / 2;
         break;
@@ -205,7 +204,7 @@ static void spark(sparks_t *s, const tx_event_t *e)
         ph = (u >> 4) & 255u;
         {   /* the split keeps the doublet's energy: x sqrt(2 / (6 p^2 - 6 p + 2)), p the onset's fraction */
             uint32_t en = 6u * ph * ph + 131072u - 1536u * ph;   /* Q16: 0.5 .. 2 */
-            int32_t sc = (int32_t)tx_exp2((((17 << 16) - log2_q16(en)) >> 1) + (12 << 16));   /* Q12: 1 .. 2 */
+            int32_t sc = (int32_t)tx_exp2((((17 << 16) - tx_log2_q16(en)) >> 1) + (12 << 16));   /* Q12: 1 .. 2 */
             a = (a * sc) >> 12;
         }
         b = (int32_t)(((uint32_t)a * (SPK_TAIL + (((u & 15u) * (32768u - SPK_TAIL)) >> 4))) >> 15);

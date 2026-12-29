@@ -101,5 +101,7 @@ int32_t tx_sin_f(uint32_t ph);
 uint32_t tx_rand_below_f(tx_rng_t *r, uint32_t n);
 uint32_t tx_knob_exp_f(uint32_t v, uint32_t lo, int32_t oct_q16);
 int32_t tx_svf_coef_f(uint32_t fc_hz);
+int32_t tx_log2_q16(uint32_t x);                 /* log2(x) in Q16, x >= 1 */
+int32_t tx_gauss_q12(tx_rng_t *r);               /* ~N(0, SD 2) in Q12: 4 uniforms (tx_core_chorus.h) */
 
 #endif
