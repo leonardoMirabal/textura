@@ -159,4 +159,76 @@
 4680 expect state msg MASTER_/1.5
 4690 expect state p132 3
 4700 shot
-4800 end
+# the home page: the header's tempo with the MASTER RATE beside it; each lane's own rate on its card, after ACTIVE
+4720 btn 8
+4740 btn 8
+4765 expect state page LANDSCAPE
+4770 shot
+# lane 1 playing (PLAY): its rate after MANY and ACTIVE
+4775 btn 13
+4790 expect state run0 1
+4795 shot
+# RATE as a mod target: MATRIX slot 2, CONSTANT > MASTER RATE +25 % (6 steps of 24): the master plays x6 (lane 1 /4:
+# x1.5), its own step kept (/1.5); DEPTH back to 0: the route gone, the master's step back
+4800 btn 10
+4820 expect state page MATRIX
+4830 turn 1 1
+4840 turn 2 15
+4850 turn 3 361
+4860 turn 4 25
+4870 expect state card1 MASTER_RATE
+4990 expect state p427 15
+4990 expect state rate0 x1.5
+4990 expect state rate1 /16
+5000 turn 4 -25
+5100 expect state p427 15
+5100 expect state rate0 /6
+# slot 2 onto lane 2's RATE, -50 % (12 steps down from /96, at /256: MAX); ALL LANES' RATE, SPREAD aside, +25 %: each
+# lane 6 steps up (lane 1 x2, lane 2 /12, lane 4 held at x16), over the master's /1.5
+5110 turn 3 -16
+5120 expect state card1 L2_RATE
+5130 turn 4 -50
+5230 expect state rate1 /256_CAP
+5240 turn 3 15
+5250 expect state card1 ALL_RATE
+5260 turn 4 75
+5360 expect state rate0 x4/3
+5360 expect state rate1 /18
+5360 expect state rate3 x32/3
+5370 turn 4 -25
+5470 expect state rate0 /6
+# RATE learn: LFO held, K1 turned (LFO 1 > L1 RATE), then ALGORITHM (LFO 1 > MASTER RATE)
+5500 btn 8
+5520 turn 0 1
+5522 turn 0 1
+5524 turn 0 1
+5526 turn 0 1
+5528 turn 0 1
+5540 expect state page LANES_3/5
+5550 press 5
+5560 turn 2 10
+5570 release 5
+5580 expect state msg LFO1_>_L1_RATE_+10%
+5600 press 5
+5610 turn 1 5
+5620 release 5
+5630 expect state msg LFO1_>_MASTER_RATE_+5%
+5700 shot
+# a preset load: lane 1's RATE /64 (CC 12: 21); F001 again (lane 1 keeps its sound): its x1 glides there over the load
+# (its steps, log spaced), no jump; F008 (lane 1 switches to rain on a roof): at once
+5750 midi 0xC0 0 0
+6500 expect state scene F001_DRIZZLE
+6550 midi 0xB0 12 21
+6600 expect state p032 4
+6700 midi 0xC0 0 0
+6850 expect state p032 4
+7050 expect state p032 9
+7150 expect state p032 11
+7350 expect state p032 16
+7400 midi 0xB0 12 21
+7500 expect state p032 4
+7550 midi 0xC0 7 0
+8000 expect state p032 4
+8050 expect state p032 16
+8500 expect state snd0 rain_on_a_roof
+8600 end

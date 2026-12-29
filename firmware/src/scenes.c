@@ -200,6 +200,7 @@ static uint8_t scn_edited;                      /* the player changed what plays
 static struct { uint16_t id, t0; int16_t from, to; } scn_gl[SCN_GL_N];   /* the glides (scn_put): t0, ms mod 2^16 */
 static uint8_t scn_gl_n;
 static scn_lm_t scn_ap_sw, scn_ap_cd;           /* this load's switched lanes (bit k); those whose cards are set */
+static scn_lm_t scn_ap_same;                    /* this load's lanes that keep their sound (a RATE glides on them) */
 static uint32_t scn_gl_tick;
 /* a save in progress */
 static uint8_t scn_sv_on, scn_sv_slot, scn_sv_go;   /* (a save: asked; its slot; started in flash) */
@@ -407,6 +408,9 @@ static int scn_fx_id(uint32_t id);
 static int scn_glides(uint32_t id)              /* an id a load glides to its value */
 {
     if (p_fmt(id) == F_ENUM || p_hi(id) < 16) return 0;
+    if (P_IS_LANE(P_SCOPE(id)) && P_IDX(id) == PL_RATE)   /* a lane's RATE: on a lane that plays on, its steps (log
+                                                 * spaced: a glide in the log domain); a lane that switches: at once */
+        return scn_ap_same >> P_LANE_OF(P_SCOPE(id)) & 1u;
     if (P_IS_LANE(P_SCOPE(id))) return P_IDX(id) >= PL_CARD0;
     return P_SCOPE(id) == P_GLOBAL && scn_fx_id(id) && P_IDX(id) != PG_GRAIN0 + TX_GD_TIME;
 }
@@ -519,6 +523,7 @@ static void scn_lanes(const scn_t *s)
         }
         scn_cards_reset(k, s, how);
         if (how == SCN_LANE_SWAP) scn_ap_sw |= (scn_lm_t)(1u << k);
+        if (how == SCN_LANE_SAME) scn_ap_same |= (scn_lm_t)(1u << k);
         sc.mem_cnt[k] = 0; m_cb_ok[k] = 0;
         sc.mute[k] = (uint8_t)(lf < LS_N && s->snd[k] >= 0 ? SCN_MUTE_OF(s, k) : 0u);
         if (how != SCN_LANE_SAME) {
@@ -570,7 +575,7 @@ static void scn_apply(const scn_t *s, uint32_t idx)
         if (P_IS_LANE(P_SCOPE(s->r[i].id)) && P_IDX(s->r[i].id) == PL_ODRIVE0 + TX_DR_AMOUNT && s->r[i].v > (int32_t)best) {
             best = (uint32_t)s->r[i].v; scn_ap_drv = (uint8_t)P_SCOPE(s->r[i].id);
         }
-    scn_ap_sw = scn_ap_cd = 0;
+    scn_ap_sw = scn_ap_cd = scn_ap_same = 0;
     if (scn_ap_fx) scn_fx_early(s);
     scn_lanes(s);
     ub_rebase();

@@ -543,9 +543,10 @@ static void batt_icon(int32_t x, int32_t y, uint16_t ink, uint16_t hi, uint16_t 
     }
     for (i = 0; i < lv; i++) cv_rect(x + 2 + 4 * (int32_t)i, y + 2, 3, 5, lv == 1u ? UI_ACC : hi);
 }
-static void ui_bpm_text(char *b)                /* "120.0" */
+static void ui_bpm_text(char *b)                /* "120.0"; the MASTER RATE beside it when not x1: "120.0 /4" (b: 16) */
 {
     p_fmt_dec(b, (int32_t)tempo_bpm10());
+    if (rt_mnow() != TX_RATE_X1) { char t[12]; rt_text(tx_rate_step(rt_mnow()), t); p_cat(b, " ", 15); p_cat(b, t, 15); }
 }
 
 /* what plays: the preset's family and its name ("COAST", "F034 HARBOUR NIGHT"; a load under way: the one coming),
@@ -563,7 +564,7 @@ static int ui_preset_of(char *fam, char *nm)
  * the edge alone) */
 static int32_t ui_status_at(int draw)
 {
-    char m[12];
+    char m[16];
     int32_t x = 230 - 17 - 6;
     if (draw) batt_icon(230 - 17, 6, FC_LAB, FC_VAL, FC_BG);
     ui_bpm_text(m);
@@ -793,7 +794,13 @@ static void draw_strip(uint32_t k)
     aa_text_ovr(vx, base - AF_S.asc, &AF_S, t, lit ? FC_VAL : FC_LAB);   /* VOL 89, then K1 at the edge */
     aa_text_ovr(vx - aa_text_w(&AF_S, t) - 4, base - AF_S.asc, &AF_S, "VOL", FC_LAB);
     aa_text_ovr(ST_KX, base - AF_S.asc, &AF_S, kk, mt.tag);
-    aa_text_ov(6, base - (big ? AF_L.asc : AF_S.asc), big ? &AF_L : &AF_S, nm, lit ? FC_VAL : FC_LAB);
+    x = aa_text_ov(6, base - (big ? AF_L.asc : AF_S.asc), big ? &AF_L : &AF_S, nm, lit ? FC_VAL : FC_LAB);
+    if (rt_q[k]) {                              /* its RATE when not x1 (master x lane: "/8", "x3/8"), before VOL */
+        char r[12];
+        int32_t rx = vx - aa_text_w(&AF_S, t) - 4 - aa_text_w(&AF_S, "VOL") - 10;
+        rt_text(rt_of(k), r);
+        if (rx - aa_text_w(&AF_S, r) >= x + 8) aa_text_ovr(rx, base - AF_S.asc, &AF_S, r, UI_ACC);
+    }
     if (sel) {
         cv_frame(0, 0, RW_W, RW_H, 2);
     }
@@ -837,6 +844,7 @@ static void cd_edge(int32_t ex, const int16_t *bx, uint32_t nb, uint16_t col)
     }
 }
 static int32_t ui_card_live = -1;               /* the card being drawn is modulated: its value now (-1: not) */
+static const char *ui_card_note;                /* the card being drawn: a note after its K tag ("= /6 MAX"; 0: none) */
 static int32_t ui_card_mark = -1;               /* the card being drawn marks a place on its bar, x px (-1: none): the
                                                  * M/S's 0 dB, 100 % */
 /* a MIX card's text (LK_MIX): DRY at 0, 50/50 at 64 (dry and wet both whole), WET at the top; between them none (the bar
@@ -850,6 +858,7 @@ static void draw_card(uint32_t k, const char *lab, const char *v0, const char *u
     const char *v = look == LK_MIX ? ui_mix_text(val, hi) : v0;   /* (a MIX: its own short text) */
     char kk[3] = {'K', (char)('1' + k), 0}, l[32];
     int32_t live = ui_card_live;
+    const char *note = ui_card_note;
     int hot = ui_hot_card == k && ui_hot_t && ui_now() - ui_hot_t < HOT_MS;
     const int32_t ltop = CD_BASE - AF_S.asc, vtop = CD_BASE - AF_L.asc;
     int32_t lwf = aa_text_w(&AF_S, lab) + (live >= 0 ? aa_text_w(&AF_S, "~") : 0);   /* (the label whole: kept whole
@@ -859,7 +868,7 @@ static void draw_card(uint32_t k, const char *lab, const char *v0, const char *u
     int filled;
     if (look <= LK_MIX && hi > 0) fw = (int32_t)RW_W * clampi(val, 0, hi) / hi;
     filled = (look == LK_FILL || look == LK_MIX) && fw > CD_PAD;
-    ui_card_live = -1;
+    ui_card_live = -1; ui_card_note = 0;
     if (live >= 0) { l[0] = '~'; p_strcpy(l + 1, lab, 30); }   /* (modulated: "~" and a marker at its value now) */
     else p_strcpy(l, lab, 31);
     if (l[0] >= '1' && l[0] <= '9' && l[1] == ' ' && aa_text_w(&AF_S, l) > CD_VR - vw - CD_GAP - CD_PAD)
@@ -915,6 +924,8 @@ static void draw_card(uint32_t k, const char *lab, const char *v0, const char *u
         aa_text_ov(CD_PAD, CD_KTAG_TOP, &AF_S, kk, mt.tag);
         aa_text_ov(CD_PAD, ltop, &AF_S, l, hot ? UI_ACC : FC_LAB);
     }
+    if (note && CD_PAD + kw + 8 + aa_text_w(&AF_S, note) <= CD_VR - vw - CD_GAP)   /* (beside the K tag, clear of the value) */
+        aa_text_ov(CD_PAD + kw + 8, CD_KTAG_TOP, &AF_S, note, filled ? FC_VAL : UI_ACC);
     if (big) aa_text_ovr(CD_VR, vtop, &AF_L, v, FC_VAL);
     else aa_text_ovr(CD_VR, ltop, &AF_S, v, FC_VAL);
     if (unit) aa_text_ov(CD_VR + CD_UGAP, ltop, &AF_S, unit, filled && fw > CD_VR ? RGB(206, 206, 210) : mt.unit);
@@ -939,6 +950,13 @@ static void draw_lane_row(uint32_t k)
     ui_mix_label(k, l);
     if (id == NOID) { draw_card(k, l, sc.mute[k] ? "MUTED" : "ON", 0, !sc.mute[k], 1, LK_LED); return; }
     if (ui_live(id, &lv)) ui_card_live = lv;
+    if (UI_RATE && (rt_mnow() != TX_RATE_X1 || rt_capped(k))) {   /* RATE: what the lane plays at, beside its K
+                                                 * tag ("K1  = /8"; MAX: the clamp at x16 or /256) */
+        static char t[20];
+        p_strcpy(t, "= ", 19); rt_text(rt_of(k), t + 2);
+        if (rt_capped(k)) p_cat(t, " MAX", 19);
+        ui_card_note = t;
+    }
     { const char *u = p_text(id, v); uint32_t lk = ui_look(id); draw_card(k, l, v, u, p_ord(id, p_get(id)), p_hi(id), lk == LK_MID ? LK_MIDL : lk); }
 }
 /* ---- GROOVE LANES: lane n's ROLE on Kn, one list over its PART and CYCLE (stored as they were: scenes and MIDI
@@ -1503,11 +1521,12 @@ static uint32_t ui_sig_of(uint32_t e)
     }
     if (e == E_HEADER) {
         h = sig_mix(h, tempo_bpm10()); h = sig_mix(h, batt_shown()); h = sig_mix(h, sc.fam); h = sig_mix(h, nt.mode); h = sig_mix(h, (uint32_t)nt.oct); h = sig_mix(h, ub.on);
+        h = sig_mix(h, rt_mnow());
         h = sig_mix(h, scn_busy() ? scn_ap_idx : scn_cur); h = sig_mix(h, scn_edited);
     }
     else if (e == E_TITLE) {
         h = sig_mix(h, ui_nsub(ui_g)); h = sig_mix(h, ui_fx_yours()); h = sig_mix(h, sc.mute_all);
-        if (ui_g == G_LAND) { h = sig_mix(h, tempo_bpm10()); h = sig_mix(h, batt_shown()); h = sig_mix(h, nt.mode); h = sig_mix(h, (uint32_t)nt.oct); }
+        if (ui_g == G_LAND) { h = sig_mix(h, tempo_bpm10()); h = sig_mix(h, batt_shown()); h = sig_mix(h, nt.mode); h = sig_mix(h, (uint32_t)nt.oct); h = sig_mix(h, rt_mnow()); }
     }
     else if (e == E_FOOTER) {
         ln.mix.ms.meter = (uint8_t)((ln.mix.ms.meter & ~1u) | (ui_g == G_MS));   /* (the M/S's meters: kept while its
@@ -1527,7 +1546,7 @@ static uint32_t ui_sig_of(uint32_t e)
         if (ui_g == G_LAND || ui_g == G_LANES || UI_GLANES) {
             h = sig_mix(h, sc.lf[k]); h = sig_mix(h, (uint32_t)sc.snd[k]); h = sig_mix(h, sc.run[k]);
             h = sig_mix(h, sc_vol_of(k)); h = sig_mix(h, sc.pan[k]); h = sig_mix(h, sc.mute[k] | sc.mute_all << 1);
-            h = sig_mix(h, sc_cnt_of(k)); h = sig_mix(h, ui_lane_act(k));
+            h = sig_mix(h, sc_cnt_of(k)); h = sig_mix(h, ui_lane_act(k)); h = sig_mix(h, rt_q[k]); h = sig_mix(h, rt_mnow());
             if (ui_g == G_LANES) { int32_t lv; uint32_t id = ui_row_id(k); h = sig_mix(h, id != NOID && mod_live(id, &lv) ? (uint32_t)lv / 4u + 1u : 0u); }
             if (ui_g == G_LAND) h = sig_mix(h, k == sc.sel);
             if (UI_GLANES) { h = sig_mix(h, gr_set[0][k] | gr_set[1][k] << 4); h = sig_mix(h, gr_lane[k].part | gr_lane[k].wl << 4); h = sig_mix(h, gr_type);
@@ -1955,12 +1974,9 @@ static uint8_t ui_click_learn;
 static uint32_t ui_latch_t;                     /* the latch's start (0: off) */
 static void ui_click_learn_set(int on) { ui_click_learn = on != 0; ui_latch_t = 0; }
 static int ui_latched(void) { if (ui_latch_t && fm1_ms - ui_latch_t >= LATCH_MS) ui_latch_t = 0; return ui_latch_t != 0; }
-static void ui_learn(uint32_t k, int32_t d)
+static void ui_learn_on(uint32_t k, uint32_t id, int32_t d)   /* (k: the card lit, SC_N none) */
 {
-    uint32_t id = NOID;
     int s;
-    if (ui_g == G_LAND) id = PID(P_LS(k), PL_LEVEL);   /* (LANDSCAPE: lane k's volume) */
-    else id = ui_row_id(k);
     ui_lfo_learned = 1;
     s = id == NOID ? -1 : mod_learn(ui_lsrc, id, d);
     if (s >= 0) scn_touch();
@@ -1974,7 +1990,11 @@ static void ui_learn(uint32_t k, int32_t d)
         else { (void)p_text(PID(P_MAT, (uint32_t)s * 4u + MQ_DEPTH), v); p_cat(t, v, 39); p_cat(t, "%", 39); }
         ui_say(t);
     }
-    ui_hot(k);
+    if (k < SC_N) ui_hot(k);
+}
+static void ui_learn(uint32_t k, int32_t d)
+{
+    ui_learn_on(k, ui_g == G_LAND ? PID(P_LS(k), PL_LEVEL) : ui_row_id(k), d);   /* (LANDSCAPE: lane k's volume) */
 }
 /* knob acceleration (as Frodhes'): a fast turn moves an amount more per detent, so 0 .. 127 takes about one turn; a
  * slow turn keeps single steps. The time per detent since that knob's last one: under 40 ms x2, 20 ms x4, 10 ms x8; a
@@ -2022,6 +2042,11 @@ static void ui_knob(uint32_t k, int32_t d)
 static void ui_algorithm(int32_t d)
 {
     uint32_t id;
+    if (UI_RATE && (ui_lfo_down || ui_latched())) {   /* LFO / ENV held (or latched): the MASTER RATE learned */
+        ui_learn_on(SC_N, PID(P_GLOBAL, PG_RATE), d);
+        if (!ui_lfo_down) { ui_latch_t = fm1_ms - (LATCH_MS - 800u); if (!ui_latch_t) ui_latch_t = 1u; }
+        return;
+    }
     if (ui_g == G_LAND) { ui_msg_t = 0; sc_family_turn(d); return; }   /* (picked, not loaded: EDIT loads it, P4; the
                                                  * footer names it at once, no older message over it) */
     if (ui_g == G_SOUND) { ub_open(); return; }   /* (the first detent opens the sound browser; it does not move) */
