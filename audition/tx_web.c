@@ -10,6 +10,7 @@
 #include "tx_core_chamber.h"
 #include "tx_core_limit.h"
 #include "tx_core_mix.h"
+#include "tx_rate.h"
 #include "tx_core_gen.h"
 #include "tx_core_gov.h"
 #include "tx_core_ring.h"
@@ -41,6 +42,8 @@ static int lim_db10;                                    /* the output limiter's 
 static tx_gen_t gens[TX_MIX_SLOTS];
 static int gen_on[TX_MIX_SLOTS], gen_ready[TX_MIX_SLOTS], gen_mute[TX_MIX_SLOTS];   /* (mute: no notes, a one-shot lane) */
 static int32_t gen_stat[8];
+static uint8_t rate_pv[TX_MIX_SLOTS];                   /* each layer's RATE as its engine has it (TX_PID_RATE; 0: x1,
+                                                         * never set) */
 /* the CPU governor across the layers (tx_core_gov): each layer's render time per block, scaled to the FM-1 by the
  * player's calibration (gov_factor: FM-1 us per host us, x 1000), against the sources' budget (55 %: 3193 us) */
 static tx_gov_t gov;
@@ -99,7 +102,23 @@ EMSCRIPTEN_KEEPALIVE int txw_select(int i, unsigned seed)
     tx_mix_set(&mixer, (unsigned)ed, eng(i), arenas[ed][side[ed]], seed);
     cur = eng(i); arena = arenas[ed][side[ed]];
     gov_init(); gov.cur[ed] = 0; tx_gov_user(&gov, (unsigned)ed, eng(i)->particles_def);
+    if (rate_pv[ed] && rate_pv[ed] != 128u) cur->param(arena, TX_PID_RATE, rate_pv[ed]);   /* (the layer's RATE) */
     return 0;
+}
+/* layer k's RATE (engines/tx_rate.h, as the firmware's lanes.c): master step m x lane step l (0 .. 24, 16 = x1) for its
+ * generator and its engine; returns the ratio num << 16 | den (the player spaces a classic engine's presses by it) */
+EMSCRIPTEN_KEEPALIVE int txw_rate(int k, int m, int l)
+{
+    tx_ratio_t r;
+    uint8_t pv;
+    if (k < 0 || k >= (int)TX_MIX_SLOTS) return 1 << 16 | 1;
+    r = tx_rate_of((unsigned)m, (unsigned)l, 0);
+    pv = tx_rate_pid(r);
+    if (!gen_ready[k]) { tx_gen_init(&gens[k], 1u + (unsigned)k); gen_ready[k] = 1; }
+    tx_gen_rate(&gens[k], r.num, r.den);
+    if (pv != (rate_pv[k] ? rate_pv[k] : 128u) && mixer.e[k]) mixer.e[k]->param(mixer.st[k], TX_PID_RATE, pv);
+    rate_pv[k] = pv;
+    return (int)((uint32_t)r.num << 16 | r.den);
 }
 EMSCRIPTEN_KEEPALIVE void txw_pan(int k, int v) { ready(); tx_mix_pan(&mixer, (unsigned)k, (unsigned)(v < 0 ? 0 : v)); }
 EMSCRIPTEN_KEEPALIVE void txw_trim(int k, int q12) { ready(); tx_mix_trim(&mixer, (unsigned)k, (unsigned)(q12 < 0 ? 0 : q12)); }

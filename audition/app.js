@@ -977,11 +977,37 @@ function quickPress(k) {                              // a one-shot engine's nex
 function quickNext(k, first) {                        // the next press after a random (exponential) gap at the step's rate
   const q = QUICK[engName(k)];
   if (!q || !q.every) return;
-  const [a, b] = q.every, x = quickPos(k), mean = 1 / (1 / a + (1 / b - 1 / a) * Math.pow(x, 2.5));   // (the press rate
-  // perceptually even between C4's and C6's)
-  let g = Math.max(150, -Math.log(1 - Math.random()) * mean * 1000);
+  const [a, b] = q.every, x = quickPos(k), [rn, rd] = rateQ[k];
+  let mean = 1 / (1 / a + (1 / b - 1 / a) * Math.pow(x, 2.5));   // (the press rate perceptually even between C4's and C6's)
+  if (rn > rd) mean = Math.max(mean * rd / rn, Math.min(mean, b));   // (RATE faster: never closer than the busiest, C6's)
+  else if (rn < rd && !first) mean = mean * rd / rn;   // (RATE slower: the first press keeps real time)
+  let g = Math.min(7200000, Math.max(150, -Math.log(1 - Math.random()) * mean * 1000));
   if (first && g > 2650) g = 150 + Math.random() * 2500;   // (the first strike within ~2.5 s: the rarest step is never silent)
   quick[k].timer = setTimeout(() => quickPress(k), g);
+}
+// RATE (engines/tx_rate.h, as the FM-1's): the MASTER RATE and each lane's own, 25 steps (16 = x1); the lane plays at
+// master x lane (clamped to /256 .. x16): its generator, its engine (tx_web.c txw_rate), a classic engine's presses
+const RATE_TXT = ["\u00f7256", "\u00f7192", "\u00f7128", "\u00f796", "\u00f764", "\u00f748", "\u00f732", "\u00f724", "\u00f716", "\u00f712",
+  "\u00f78", "\u00f76", "\u00f74", "\u00f73", "\u00f72", "\u00f71.5", "\u00d71", "\u00d71.5", "\u00d72", "\u00d73", "\u00d74", "\u00d76", "\u00d78",
+  "\u00d712", "\u00d716"];
+const RATE_X1 = 16;
+let rateM = RATE_X1;
+const rateL = [RATE_X1, RATE_X1, RATE_X1, RATE_X1], rateQ = [[1, 1], [1, 1], [1, 1], [1, 1]];
+function laneRate(k) {                                // lane k's ratio to its generator, its engine, its presses
+  const r = M._txw_rate(k, rateM, rateL[k]) >>> 0, was = rateQ[k];
+  rateQ[k] = [r >>> 16, r & 0xFFFF];
+  if ((was[0] !== rateQ[k][0] || was[1] !== rateQ[k][1]) && quick[k].timer && laneRun[k] && layers[k].eng !== srcEng) {
+    clearTimeout(quick[k].timer); quickNext(k);       // (a press drawn anew at the new rate: its gaps are memoryless)
+  }
+}
+function rateSet(k, v) { if (k < 0) rateM = v; else rateL[k] = v; for (let i = 0; i < 4; i++) laneRate(i); }
+function rateSelect(v, on) {                          // a RATE list (the step's index as its value)
+  const s = document.createElement("select");
+  RATE_TXT.forEach((t, i) => s.insertAdjacentHTML("beforeend", `<option value="${i}">${t}</option>`));
+  s.value = v;
+  s.onchange = () => on(+s.value);
+  s.ondblclick = () => { s.value = RATE_X1; on(RATE_X1); };
+  return s;
 }
 // THE LANE GENERATOR (tx_core_gen, in tx_web.c): when a lane's Notes are on, it sets the source's ACTIVITY along a
 // wandering, remembering trajectory around the fader and presses pitched notes; for an old engine the quick mapping
@@ -1146,6 +1172,14 @@ function showLanes() {                                // the LEDs: the bar on th
   const box = $("lanes-box");
   box.textContent = "";
   famBar();
+  if (laneMode) {                                    // the MASTER RATE: every lane's time (x its own)
+    const m = document.createElement("div"), ms = rateSelect(rateM, v => rateSet(-1, v));
+    m.className = "master-rate";
+    m.innerHTML = `<span class="small">master rate</span>`;
+    ms.title = "the MASTER RATE: every lane slower or faster (double-click: x1)";
+    m.appendChild(ms);
+    box.appendChild(m);
+  }
   $("src-grid").hidden = laneMode;                   // (lane mode: the landscape's sounds; otherwise every sound)
   if (!laneMode) return;
   for (let i = 0; i < 4; i++) {
@@ -1162,6 +1196,7 @@ function showLanes() {                                // the LEDs: the bar on th
     d.innerHTML = `<span class="lab"></span><span class="bars"><span class="small">how many</span>` +
       `<span class="abar cbar" title="how many: click or drag (F3 off, then 1, 2, 4, 10, 19, 32)"></span>` +
       `<span class="small">how active</span><span class="abar" title="how active each one is: click or drag (F4 rare .. G5 busy)"><i class="mk"></i></span>` +
+      `<span class="small">rate</span><span class="rate"></span>` +
       `<span class="small">volume</span><input type="range" class="vol" min="0" max="127" aria-label="volume"></span>`;
     const [cbar, bar] = d.querySelectorAll(".abar");
     for (let w = 0; w < NCNT; w++) cbar.insertAdjacentHTML("beforeend", `<b data-w="${w}">${w ? 1 << (w - 1) : "off"}</b>`);
@@ -1183,6 +1218,9 @@ function showLanes() {                                // the LEDs: the bar on th
     vol.title = `volume ${vol.value} (100 = as tuned)`;
     vol.oninput = () => { laneVol(i, +vol.value); vol.title = `volume ${vol.value} (100 = as tuned)`; };
     fader(bar, NACT, w => laneStep(i, actStep(w)));
+    const rs = rateSelect(rateL[i], v => rateSet(i, v));
+    rs.title = "the lane's RATE over the master's: slower or faster, what happens the same (double-click: x1)";
+    d.querySelector("span.rate").appendChild(rs);
     box.appendChild(d);
     laneBar(i);
   }
