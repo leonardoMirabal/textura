@@ -80,6 +80,7 @@
 #define SB_SCN_V1_HEX (2u * sizeof(scn_v1_t))   /* (a state of before: the FM-1's four-lane scene record) */
 #define SB_USER_HEX (SCN_NU * 2u * sizeof(scn_t))   /* the user scenes, all sixteen saved */
 _Static_assert(SB_SCN_HEX + SB_USER_HEX + 2048u < TXP_STATE_MAX, "the state fits bridge.h TXP_STATE_MAX");
+_Static_assert(TXP_SND_MAX >= LS_SND_MAX && TXP_FAM_MAX >= LS_N, "the catalog holds every family and sound");
 #define SB_NOBEAT 0xFFFFFFFFu            /* (sbx.beat_q8: none) */
 #define SB_KEY0 53u                      /* KEYS: F3, the FM-1's first key (notes.c) */
 

@@ -203,7 +203,7 @@ typedef struct {
 /* the app's constant tables the window shows (families and sounds, the engines, the factory presets): the same for every
  * slot, from constant tables only (any thread) */
 #define TXP_FAM_MAX 10u
-#define TXP_SND_MAX 12u
+#define TXP_SND_MAX 16u                  /* (landscapes.h LS_SND_MAX: a family's sounds at most) */
 #define TXP_ENG_MAX 64u
 #define TXP_PR_MAX 128u
 #define TXP_CAT_MAX 15u
