@@ -1826,7 +1826,7 @@ static void host_switch(src_t *s, unsigned pre)
             for (c = 0; c < HOST_NC && s->kid[i] >= 0; c++) if (s->hid[c] == s->kid[i]) s->kcur[i] = (int8_t)c;
         }
         if (s->lvl_v) ne->param(s->host, TX_PID_LEVEL, s->lvl_v);
-        if (s->slow && !hd->e64) ne->param(s->host, TX_PID_RATE, (uint8_t)(128u - s->slow));
+        if (s->slow && (!hd->e64 || !hd->oneshot)) ne->param(s->host, TX_PID_RATE, (uint8_t)(128u - s->slow));
         {   /* (the lane's PARTICLES, or the engine's own: at most its cap) */
             unsigned pp = host_heroes(hd, s->part_v ? s->part_v : ne->particles_def);
             if (s->part_v || pp != ne->particles_def) ne->param(s->host, TX_PID_PARTICLES, (uint8_t)pp);
@@ -2248,8 +2248,11 @@ static void src_param(void *st, uint8_t id, uint8_t val)
         s->slow = tx_slow_of(val); s->keep = s->slow ? tx_slow_keep(s->slow) : 0u;
         s->fast = (uint8_t)(val > 128u ? val - 128u : 0u);
         if (!s->fast) s->afast = 0;
-        if (s->hst && !s->hd->e64) s->hst->param(s->host, id, val);   /* (a held engine's stream thins; an event
-                                                             * engine's presses are slowed here, each press whole) */
+        if (s->hst && (!s->hd->e64 || !s->hd->oneshot)) s->hst->param(s->host, id, val);   /* (a held engine's stream
+                                                             * thins; an event engine's presses are slowed here, a
+                                                             * one-shot's press whole; a press held to the next one
+                                                             * (wood) thins its stream too, else a press D times longer
+                                                             * streams D times more) */
         if (s->wst) s->wst->param((uint8_t *)s->host + WATER_OFF, id, val);
         return;
     }

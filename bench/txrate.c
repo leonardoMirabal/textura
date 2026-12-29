@@ -43,7 +43,7 @@ static const snd_t SND[] = {
     {"gusty autumn", "wind", 48, {0, 0}}, {"field cricket", "crickets", 10, {0, 0}}, {"cicada chorus", "cicadas", 64, {0, 0}},
     {"songbird", "songbird", 0, {0, 0}}, {"blackbird", "blackbird", 0, {0, 0}}, {"cuckoo", "cuckoo", 0, {0, 0}},
     {"thunder", "#thunder", 0, {40, 8}}, {"spring echo", "#spring", 0, {20, 0.25}}, {"sparks", "#sparks", 0, {0, 0}},
-    {"thunder sheet", "#plate", 0, {20, 0.35}},
+    {"thunder sheet", "#plate", 0, {20, 0.35}}, {"marbles", "gravel", 96, {0, 0}},
 };
 #define NSND (sizeof SND / sizeof SND[0])
 
