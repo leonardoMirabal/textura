@@ -65,7 +65,7 @@
 3860 btn 6
 3900 turn 1 1
 3901 turn 1 -200
-3902 turn 1 44
+3902 turn 1 56
 3903 btn 6
 3904 btn 8
 3950 expect state snd1 green_branch
@@ -83,7 +83,7 @@
 4310 btn 6
 4350 turn 1 1
 4351 turn 1 -200
-4352 turn 1 45
+4352 turn 1 57
 4353 btn 6
 4354 btn 8
 4400 expect state snd1 tree_trunk
@@ -95,7 +95,7 @@
 4610 btn 6
 4650 turn 1 1
 4651 turn 1 -200
-4652 turn 1 46
+4652 turn 1 58
 4653 btn 6
 4654 btn 8
 4700 expect state snd1 twigs_underfoot

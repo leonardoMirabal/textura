@@ -46,7 +46,7 @@
 3410 btn 6
 3450 turn 1 1
 3451 turn 1 -200
-3452 turn 1 24
+3452 turn 1 36
 3453 btn 6
 3454 btn 8
 3500 expect state snd1 lake_ice
@@ -58,7 +58,7 @@
 3710 btn 6
 3750 turn 1 1
 3751 turn 1 -200
-3752 turn 1 25
+3752 turn 1 37
 3753 btn 6
 3754 btn 8
 3800 expect state snd1 frozen_lake_booming
@@ -70,7 +70,7 @@
 4010 btn 6
 4050 turn 1 1
 4051 turn 1 -200
-4052 turn 1 26
+4052 turn 1 38
 4053 btn 6
 4054 btn 8
 4100 expect state snd1 thin_ice_underfoot
@@ -82,7 +82,7 @@
 4310 btn 6
 4350 turn 1 1
 4351 turn 1 -200
-4352 turn 1 27
+4352 turn 1 39
 4353 btn 6
 4354 btn 8
 4400 expect state snd1 glass_pane
@@ -100,7 +100,7 @@
 4760 btn 6
 4800 turn 1 1
 4801 turn 1 -200
-4802 turn 1 28
+4802 turn 1 40
 4803 btn 6
 4804 btn 8
 4850 expect state snd1 bottles
@@ -112,7 +112,7 @@
 5060 btn 6
 5100 turn 1 1
 5101 turn 1 -200
-5102 turn 1 29
+5102 turn 1 41
 5103 btn 6
 5104 btn 8
 5150 expect state snd1 shards_settling

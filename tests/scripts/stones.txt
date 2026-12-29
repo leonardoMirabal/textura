@@ -1,6 +1,6 @@
 # the Stones & sand landscape's SOUND cards (sound_cards.h, the approved study): stones SIZE, GROUND (HARD), RING
 # (TONE), CLUMPS (SPACING) / SPREAD, DIST; rockfall VOLUME, HEIGHT, GROUND, FRAG / DIST; ringing rocks STONE (MATERIAL),
-# TUNE, MALLET, SHAPE / DAMP, POS, VARY, DIST; gravel, marbles, sand, singing dune, minerals, stone friction their own
+# TUNE, MALLET, SHAPE / DAMP, POS, VARY, DIST; gravel, marbles (CLINK second: the balls meeting), sand, singing dune, minerals, stone friction their own
 1700 turn 1 1
 2000 btn 6
 2100 expect state landscape Stones_&_sand
@@ -65,25 +65,27 @@
 3860 btn 6
 3900 turn 1 1
 3901 turn 1 -200
-3902 turn 1 14
+3902 turn 1 20
 3903 btn 6
 3904 btn 8
 3950 expect state snd1 marbles
 4050 expect state lab0 SIZE
-4050 expect state lab1 SURFACE
-4050 expect state lab2 ROUGH
-4050 expect state lab3 SPEED
+4050 expect state lab1 CLINK
+4050 expect state lab2 SURFACE
+4050 expect state lab3 ROUGH
+# marbles' own value (audition/app.js FAMILIES {"CLINK": 115}, sent after its TYPE): its card shows it
+4050 expect state card1 115
 4100 turn 0 1
-4150 expect state lab0 DRAG
-4150 expect state lab1 ROUND
-4150 expect state lab2 DIST
-4150 expect state lab3 -
+4150 expect state lab0 SPEED
+4150 expect state lab1 DRAG
+4150 expect state lab2 ROUND
+4150 expect state lab3 DIST
 4200 turn 0 -1
 4300 btn 8
 4310 btn 6
 4350 turn 1 1
 4351 turn 1 -200
-4352 turn 1 15
+4352 turn 1 21
 4353 btn 6
 4354 btn 8
 4400 expect state snd1 sand
@@ -101,7 +103,7 @@
 4760 btn 6
 4800 turn 1 1
 4801 turn 1 -200
-4802 turn 1 16
+4802 turn 1 22
 4803 btn 6
 4804 btn 8
 4850 expect state snd1 singing_dune
@@ -119,7 +121,7 @@
 5210 btn 6
 5250 turn 1 1
 5251 turn 1 -200
-5252 turn 1 17
+5252 turn 1 23
 5253 btn 6
 5254 btn 8
 5300 expect state snd1 minerals
@@ -137,7 +139,7 @@
 5660 btn 6
 5700 turn 1 1
 5701 turn 1 -200
-5702 turn 1 18
+5702 turn 1 24
 5703 btn 6
 5704 btn 8
 5750 expect state snd1 stone_friction

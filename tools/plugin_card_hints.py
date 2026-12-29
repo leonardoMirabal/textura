@@ -48,12 +48,12 @@ def parse():
                 in_snd = False
             continue
         if in_snd and eng is None:
-            snd.append((cells[0].lower(), cells[1]))
+            snd.append((cells[0], cells[1]))   # (as the browser names it: "Mediterranean cricket")
             continue
         m = re.match(r"^\*\*(.+?)\*\*$", cells[0])
         if eng and m:
             hint = cells[1]
-            names = {s for s, e in snd if e == eng}
+            names = {s.lower() for s, e in snd if e == eng}
             p = re.search(r"\s*\(([^()]*)\)$", hint)   # a trailing list of the engine's sounds: not a hint's part
             if p and all(x.strip().lower() in names for x in p.group(1).split(",")):
                 hint = hint[: p.start()]

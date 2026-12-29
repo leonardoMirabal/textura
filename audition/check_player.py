@@ -97,6 +97,8 @@ def main():
         nv = page.eval_on_selector_all("#lanes-box .vol", "x => x.length")
         check(v == [40, 40] and nv == 4, f"a volume per sound: set 40, kept with the sound across landscapes ({v}), {nv} volume sliders")
         page.evaluate("window.txTest.vol(0, 100)")
+        own = page.evaluate("(window.txTest.family(1), [window.txTest.own(0, 4, 'CLINK'), window.txTest.own(0, 3, 'CLINK')])")
+        check(own == [["pebble", 115], ["gravel", -1]], f"a sound's own values (marbles: CLINK 115 on its pebble), none on the next sound (gravel): {own}")
         page.evaluate("window.txTest.family(0)")
         page.evaluate("window.txTest.setLaneMode(false)")   # (the classic checks below: lane mode off, layers 2-4 off)
         for k in (1, 2, 3):

@@ -53,7 +53,7 @@
 8670 btn 6
 8710 turn 1 1
 8711 turn 1 -200
-8712 turn 1 64
+8712 turn 1 76
 8713 btn 6
 8714 btn 8
 8760 expect state snd1 ridge_gale
@@ -71,7 +71,7 @@
 9020 btn 6
 9060 turn 1 1
 9061 turn 1 -200
-9062 turn 1 65
+9062 turn 1 77
 9063 btn 6
 9064 btn 8
 9110 expect state snd1 winter_storm
@@ -81,7 +81,7 @@
 9270 btn 6
 9310 turn 1 1
 9311 turn 1 -200
-9312 turn 1 66
+9312 turn 1 78
 9313 btn 6
 9314 btn 8
 9360 expect state snd1 hail_on_a_roof

@@ -26,9 +26,9 @@
 2100 expect state toast EVERYTHING
 2100 expect state sel 1
 3500 expect state snd0 nightingale
-3500 expect state snd1 waves_on_sand
+3500 expect state snd1 bubbling_spring
 3500 expect state snd2 wood_pigeon
-3500 expect state snd3 lake_lapping
+3500 expect state snd3 waves_on_shingle
 3500 expect state pan0 64
 3500 expect state pan1 64
 3500 expect state cnt0 2
@@ -51,14 +51,14 @@
 3900 btn 0
 3920 btn 1
 4000 expect state toasthd LANE_2
-4000 expect state toast BUMBLEBEE
+4000 expect state toast TWIGS_UNDERFOOT
 4900 expect state snd0 nightingale
-4900 expect state snd1 bumblebee
+4900 expect state snd1 twigs_underfoot
 4900 expect state snd2 wood_pigeon
-4900 expect state snd3 lake_lapping
+4900 expect state snd3 waves_on_shingle
 4900 expect state sel 2
 4900 expect state browser 2
-4900 expect state brkept bumblebee
+4900 expect state brkept twigs_underfoot
 4900 expect state vol1 100
 4900 expect state cnt1 1
 5000 btn 8
@@ -66,6 +66,6 @@
 # SAVE held: the lane's roll undone
 5200 press 9
 6000 release 9
-6900 expect state snd1 waves_on_sand
+6900 expect state snd1 bubbling_spring
 6900 expect state toasthd UNDO:_BACK
 7000 end

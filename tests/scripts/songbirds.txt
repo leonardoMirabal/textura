@@ -65,7 +65,7 @@
 3910 btn 6
 3950 turn 1 1
 3951 turn 1 -200
-3952 turn 1 87
+3952 turn 1 105
 3953 btn 6
 3954 btn 8
 4000 expect state snd1 robin
@@ -83,7 +83,7 @@
 4360 btn 6
 4400 turn 1 1
 4401 turn 1 -200
-4402 turn 1 88
+4402 turn 1 106
 4403 btn 6
 4404 btn 8
 4450 expect state snd1 wren
@@ -101,7 +101,7 @@
 4810 btn 6
 4850 turn 1 1
 4851 turn 1 -200
-4852 turn 1 89
+4852 turn 1 107
 4853 btn 6
 4854 btn 8
 4900 expect state snd1 hermit_thrush
@@ -119,7 +119,7 @@
 5260 btn 6
 5300 turn 1 1
 5301 turn 1 -200
-5302 turn 1 90
+5302 turn 1 108
 5303 btn 6
 5304 btn 8
 5350 expect state snd1 skylark
@@ -137,7 +137,7 @@
 5710 btn 6
 5750 turn 1 1
 5751 turn 1 -200
-5752 turn 1 91
+5752 turn 1 109
 5753 btn 6
 5754 btn 8
 5800 expect state snd1 wood_thrush
@@ -155,7 +155,7 @@
 6160 btn 6
 6200 turn 1 1
 6201 turn 1 -200
-6202 turn 1 92
+6202 turn 1 110
 6203 btn 6
 6204 btn 8
 6250 expect state snd1 reed_warbler

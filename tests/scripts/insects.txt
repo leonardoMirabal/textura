@@ -66,7 +66,7 @@
 3860 btn 6
 3900 turn 1 1
 3901 turn 1 -200
-3902 turn 1 76
+3902 turn 1 89
 3903 btn 6
 3904 btn 8
 3950 expect state snd1 small_cicada
@@ -84,7 +84,7 @@
 4310 btn 6
 4350 turn 1 1
 4351 turn 1 -200
-4352 turn 1 77
+4352 turn 1 90
 4353 btn 6
 4354 btn 8
 4400 expect state snd1 cicada_chorus
@@ -102,7 +102,7 @@
 4760 btn 6
 4800 turn 1 1
 4801 turn 1 -200
-4802 turn 1 78
+4802 turn 1 91
 4803 btn 6
 4804 btn 8
 4850 expect state snd1 katydid
@@ -120,7 +120,7 @@
 5210 btn 6
 5250 turn 1 1
 5251 turn 1 -200
-5252 turn 1 79
+5252 turn 1 92
 5253 btn 6
 5254 btn 8
 5300 expect state snd1 grasshopper
@@ -138,7 +138,7 @@
 5660 btn 6
 5700 turn 1 1
 5701 turn 1 -200
-5702 turn 1 80
+5702 turn 1 93
 5703 btn 6
 5704 btn 8
 5750 expect state snd1 honeybee
@@ -150,7 +150,7 @@
 5960 btn 6
 6000 turn 1 1
 6001 turn 1 -200
-6002 turn 1 81
+6002 turn 1 94
 6003 btn 6
 6004 btn 8
 6050 expect state snd1 bumblebee

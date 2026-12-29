@@ -27,7 +27,7 @@
 # lane 1: a blackbird (SEQ, to the list's top, ALGORITHM on to Songbirds' second, EDIT, HOME), dense
 4200 btn 11
 4201 turn 1 -200
-4202 turn 1 84
+4202 turn 1 102
 4250 btn 6
 4251 btn 8
 4260 expect state snd0 blackbird

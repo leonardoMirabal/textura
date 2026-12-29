@@ -38,7 +38,7 @@ an electric piano for the same keyboard by the same author.
    [MOD MATRIX](#mod-matrix), [GROOVE](#groove-and-groove-lanes), [TEMPO](#tempo), [SCALE](#scale),
    [MIDI CLOCK](#midi-clock), [MIDI IN](#midi-in), [BINAURAL](#binaural) (the OUTPUT page), [DISPLAY](#display), [the sound browser](#the-sound-browser-sounds),
    [the presets list](#the-presets-list-presets), [the save mode](#the-save-mode)
-5. [The sounds](#5-the-sounds): [all 103 at a glance](#all-103-sounds-at-a-glance), then each family and its engines
+5. [The sounds](#5-the-sounds): [all 121 at a glance](#all-121-sounds-at-a-glance), then each family and its engines
 6. [Presets, landscapes and scenes](#6-presets-landscapes-and-scenes): [RANDOM](#random)
 7. [The effects](#7-the-effects)
 8. [LFO: LFOs, envelopes, followers and the matrix](#8-lfo-lfos-envelopes-followers-and-the-matrix)
@@ -57,7 +57,7 @@ Every feature in a line or two. Each one links to its full description.
 | --- | --- |
 | **Landscapes** | Ten places to start from: Water, Stones & sand, Ice & glass, Fire, Wood, Wind, Storm, Insects, Songbirds and Wild birds. Pick one and its sounds come onto the lanes, ready to play. [More](#6-presets-landscapes-and-scenes) |
 | **Four lanes** | Four sounds at once, any sound on any lane (the same one on two lanes too). Each lane has HOW MANY, HOW ACTIVE, a volume, a pan and a mute. [More](#2-the-idea-landscapes-lanes-and-clouds) |
-| **103 sounds in 10 families** | Rain, brooks, waves, drips, stones, gravel, sand, minerals, ice, glass, fire, sparks, wood, wind, chimes, thunder, insects and twenty birds. Every one computed live, each with its own controls. [More](#5-the-sounds) |
+| **121 sounds in 10 families** | Rain, brooks, waves, drips, stones, gravel, sand, minerals, ice, glass, fire, sparks, wood, wind, chimes, thunder, insects and twenty birds. Every one computed live, each with its own controls. [More](#5-the-sounds) |
 | **HOW MANY and HOW ACTIVE** | Two rows of white keys: how many sources play (off, 1, 2, 4, 10, 19 or 32) and how often they sound (rare to busy). [More](#your-first-sound) |
 | **Mute** | Hold a lane's black key: the lane goes silent but keeps playing, so it comes back at once. Tap the last black key (F#5) to mute every lane at once. [More](#the-keys) |
 | **The sound browser** | SEQ lists every sound by family. Turn to one and you hear it on the lane before you keep it. [More](#the-sound-browser-sounds) |
@@ -812,7 +812,7 @@ footer says **ALL 16 USED: REPLACES U01**. The factory presets are never written
 
 ## 5. The sounds
 
-Textura has **103 sounds** in **10 families**. Each family is also a landscape. Any sound can go on any lane ([the sound browser](#the-sound-browser-sounds)), and every sound has its own cards on its [SOUND](#sound) pages: up to eight, four on a page. The cards are the source's own physical controls: a drop's size, a fire's moisture, a bird's excitement.
+Textura has **121 sounds** in **10 families**. Each family is also a landscape. Any sound can go on any lane ([the sound browser](#the-sound-browser-sounds)), and every sound has its own cards on its [SOUND](#sound) pages: up to eight, four on a page. The cards are the source's own physical controls: a drop's size, a fire's moisture, a bird's excitement.
 
 Behind the sounds are **engines**: one engine can make several sounds, each with its own setting (a campfire and a bonfire are the same fire engine, at a different size). Sounds that share an engine share their cards, so this chapter describes each engine once, with a picture of its SOUND page.
 
@@ -830,24 +830,24 @@ Each card shows 0 to 127. At 64 most cards give the sound's own setting, and DIS
 
 In PLAY mode a key sets the size or pitch of the events, so a sound keeps its character: lower keys play bigger drops, stones or birds ([section 10](#10-play-mode-and-scales)).
 
-### All 103 sounds at a glance
+### All 121 sounds at a glance
 
 | Family | Sounds | Engines |
 | --- | --- | --- |
-| **[Water](#51-water)** (10) | rain on water, lake lapping, water drops, cave drips, eaves dripping, brook, bubbling spring, waterfall, waves on sand, waves on shingle | Rain on water, Waves, Water drops, Drips, Streams |
-| **[Stones & sand](#52-stones--sand)** (10) | stones, rockfall, ringing rocks, gravel, marbles, sand, singing dune, minerals, stone friction, stone clinks | Stones, Rockfall, Ringing rocks, Gravel, Marbles, Sand, Singing dune, Minerals, Stone friction, Stone clinks |
+| **[Water](#51-water)** (16) | rain on water, lake lapping, water drops, cave drips, eaves dripping, brook, bubbling spring, waterfall, waves on sand, waves on shingle, water lapping a hull, trickle over stones, dripping tap, plops in a pond, gurgling drain, pouring water | Rain on water, Waves, Water drops, Drips, Streams |
+| **[Stones & sand](#52-stones--sand)** (16) | stones, rockfall, ringing rocks, gravel, marbles, sand, singing dune, minerals, stone friction, stone clinks, flint knapping, rock gong, pebbles knocked, grinding stones, distant scree, cobbles underfoot | Stones, Rockfall, Ringing rocks, Gravel, Marbles, Sand, Singing dune, Minerals, Stone friction, Stone clinks |
 | **[Ice & glass](#53-ice--glass)** (10) | icicles, ice in a glass, frost tinkling, snow underfoot, lake ice, frozen lake booming, thin ice underfoot, glass pane, bottles, shards settling | Ice, Lake ice, Glass |
 | **[Fire](#54-fire)** (10) | campfire, bonfire, fireplace, embers, kindling, pine fire, leaves, paper, torch, flame, sparks | Fire, Flame, Sparks |
 | **[Wood](#55-wood)** (9) | spruce, pine, maple, oak, green branch, tree trunk, twigs underfoot, rain stick, crumpled paper | Wood, Rain stick, Crumpled paper |
 | **[Wind](#56-wind)** (11) | wind, breeze in grass, wind in pines, leafy trees, open moor, sea wind, ridge gale, gusty autumn, winter storm, desert wind, wind chimes | Wind, Wind chimes |
-| **[Storm](#57-storm)** (12) | rain on water, rain on a roof, storm, thunder, ridge gale, winter storm, hail on a roof, hail on a car, hail in leaves, sleet on a window, thunder sheet, spring echo | Rain on water, Rain and hail on surfaces, Storm, Thunder, Wind, Thunder sheet, Spring echo |
-| **[Insects](#58-insects)** (11) | field cricket, tree cricket, mole cricket, cicada, small cicada, cicada chorus, katydid, grasshopper, honeybee, bumblebee, cicada up close | Crickets, Cicadas, Katydids and grasshoppers, Bees, Cicada up close |
+| **[Storm](#57-storm)** (13) | rain on water, rain on a roof, storm, thunder, ridge gale, winter storm, hail on a roof, hail on a car, hail in leaves, sleet on a window, thunder sheet, spring echo, rain on a tin roof | Rain on water, Rain and hail on surfaces, Storm, Thunder, Wind, Thunder sheet, Spring echo |
+| **[Insects](#58-insects)** (16) | field cricket, tree cricket, mole cricket, cicada, small cicada, cicada chorus, katydid, grasshopper, honeybee, bumblebee, cicada up close, field grasshopper, ground cricket, low cicada, Mediterranean cricket, low cricket | Crickets, Cicadas, Katydids and grasshoppers, Bees, Cicada up close |
 | **[Songbirds](#59-songbirds)** (10) | songbird, blackbird, song thrush, nightingale, robin, wren, hermit thrush, skylark, wood thrush, reed warbler | Songbirds |
 | **[Wild birds](#510-wild-birds)** (10) | chirper, crow, gull, curlew, oystercatcher, cuckoo, woodpecker, wood pigeon, nightjar, bittern | Wild birds |
 
 ### 5.1 Water
 
-Rain falling on water, drops, drips, brooks, springs, a waterfall, waves and a lake's lapping. Every drop rings a small air bubble under the surface: that ringing is what makes water sound like water.
+Rain falling on water, drops, drips, brooks, springs, a waterfall, waves and a lake's lapping, and water closer to home: a dripping tap, a drain, water poured from a jug. Every drop rings a small air bubble under the surface: that ringing is what makes water sound like water.
 
 | Sound | Engine |
 | --- | --- |
@@ -861,6 +861,12 @@ Rain falling on water, drops, drips, brooks, springs, a waterfall, waves and a l
 | waterfall | Streams |
 | waves on sand | Waves |
 | waves on shingle | Waves |
+| water lapping a hull | Waves |
+| trickle over stones | Streams |
+| dripping tap | Drips |
+| plops in a pond | Drips |
+| gurgling drain | Streams |
+| pouring water | Streams |
 
 #### Rain on water
 
@@ -883,11 +889,11 @@ Waves breaking on a beach: the crash, the long wash up the shore and the backwas
 
 ![Waves: its SOUND page](manual/img/eng-surf.png)
 
-Sounds: lake lapping, waves on sand, waves on shingle.
+Sounds: lake lapping, waves on sand, waves on shingle, water lapping a hull.
 
 | Card | What it does |
 | --- | --- |
-| **FACE** | What the lake's waves meet: a sloping shore (soft washes) .. a hull or a jetty (short slaps) (lake lapping) |
+| **FACE** | What the lake's waves meet: a sloping shore (soft washes) .. a hull or a jetty (short slaps) (lake lapping, water lapping a hull) |
 | **HEIGHT** | The waves' height: bigger is louder, longer and deeper |
 | **PERIOD** | Time between waves: the sea 6 .. 15 s; a lake's short waves, then calms |
 | **DIST** | How far: on the shore .. far away (quieter, darker) |
@@ -897,7 +903,7 @@ Sounds: lake lapping, waves on sand, waves on shingle.
 
 The cards come in the order that matters most for each sound:
 
-- lake lapping: FACE, HEIGHT, PERIOD, DIST, CHOP
+- lake lapping, water lapping a hull: FACE, HEIGHT, PERIOD, DIST, CHOP
 - waves on sand, waves on shingle: HEIGHT, PERIOD, DIST, BACKWSH, CHOP, FLOOR
 
 #### Water drops
@@ -918,34 +924,34 @@ Single drops falling into water. Each drop's splash rings a bubble whose pitch c
 
 #### Drips
 
-Water dripping from a height into a pool: a cave ceiling or the eaves of a roof. Each drop plinks with a bubble that glides up in pitch.
+Water dripping from a height into a pool: a cave ceiling, the eaves of a roof, a leaking tap; or something heavier plopping into a pond. Each drop plinks with a bubble that glides up in pitch.
 
 ![Drips: its SOUND page](manual/img/eng-drip.png)
 
-Sounds: cave drips, eaves dripping.
+Sounds: cave drips, eaves dripping, dripping tap, plops in a pond.
 
 | Card | What it does |
 | --- | --- |
 | **SIZE** | The bubble's size: small (high plinks) .. big (low plonks) |
 | **HEIGHT** | The fall's height, 1 cm .. 3 m: higher is louder, with a harder click |
 | **POOL** | How deep the bubble forms: at the surface (rising plink) .. deep (softer, no glide) |
-| **CAVE** | The space around: open air .. a cave's long tail (cave drips) |
+| **CAVE** | The space around: open air .. a cave's long tail (cave drips, dripping tap, plops in a pond) |
 | **SCATTER** | How different the drops are: all alike .. up to an octave apart |
 | **RHYTHM** | The timing: at random .. in runs of quick drops and quiet spells |
 | **DIST** | How far away: close (low) .. far (high). Far is quieter and darker. |
 
 The cards come in the order that matters most for each sound:
 
-- cave drips: SIZE, HEIGHT, POOL, CAVE, SCATTER, RHYTHM, DIST
+- cave drips, dripping tap, plops in a pond: SIZE, HEIGHT, POOL, CAVE, SCATTER, RHYTHM, DIST
 - eaves dripping: SIZE, HEIGHT, RHYTHM, POOL, SCATTER, DIST
 
 #### Streams
 
-Running water: thousands of small bubbles bursting near the surface, from a trickle to a rushing waterfall.
+Running water: small bubbles bursting near the surface, from a few plinks over stones to a rushing waterfall; big gulps in a drain, glugs and splashes from a jug.
 
 ![Streams: its SOUND page](manual/img/eng-stream.png)
 
-Sounds: brook, bubbling spring, waterfall.
+Sounds: brook, bubbling spring, waterfall, trickle over stones, gurgling drain, pouring water.
 
 | Card | What it does |
 | --- | --- |
@@ -958,13 +964,13 @@ Sounds: brook, bubbling spring, waterfall.
 
 The cards come in the order that matters most for each sound:
 
-- brook: SIZE, SURFACE, GURGLE, SPREAD, ROAR, DIST
-- bubbling spring: SIZE, SURFACE, SPREAD, GURGLE, ROAR, DIST
+- brook, trickle over stones, pouring water: SIZE, SURFACE, GURGLE, SPREAD, ROAR, DIST
+- bubbling spring, gurgling drain: SIZE, SURFACE, SPREAD, GURGLE, ROAR, DIST
 - waterfall: ROAR, SIZE, DIST, SURFACE, SPREAD, GURGLE
 
 ### 5.2 Stones & sand
 
-Stones knocking, a rockfall, ringing rocks, gravel, marbles rolling, sand pouring, a singing dune and the clink and scrape of minerals.
+Stones knocking, a rockfall, ringing rocks, gravel, marbles rolling, sand pouring, a singing dune and the clink and scrape of minerals; flint being knapped, a rock gong, stones ground together, scree far off and cobbles underfoot.
 
 | Sound | Engine |
 | --- | --- |
@@ -978,6 +984,12 @@ Stones knocking, a rockfall, ringing rocks, gravel, marbles rolling, sand pourin
 | minerals | Minerals |
 | stone friction | Stone friction |
 | stone clinks | Stone clinks |
+| flint knapping | Minerals |
+| rock gong | Ringing rocks |
+| pebbles knocked | Minerals |
+| grinding stones | Stone friction |
+| distant scree | Rockfall |
+| cobbles underfoot | Gravel |
 
 #### Stones
 
@@ -1000,6 +1012,8 @@ A block of rock falling from a cliff: the silence of the fall, the impact, then 
 
 ![Rockfall: its SOUND page](manual/img/eng-rockfall.png)
 
+Sounds: rockfall, distant scree.
+
 | Card | What it does |
 | --- | --- |
 | **VOLUME** | The rock's size: bigger is louder, with more fragments |
@@ -1013,6 +1027,8 @@ A block of rock falling from a cliff: the silence of the fall, the impact, then 
 Stones struck like a xylophone: slabs, bars and boulders of different stones, each ringing with its own tones.
 
 ![Ringing rocks: its SOUND page](manual/img/eng-stonedrum.png)
+
+Sounds: ringing rocks, rock gong.
 
 | Card | What it does |
 | --- | --- |
@@ -1031,6 +1047,8 @@ Stones rattling against each other in a heap: footsteps on a path, a shaken box.
 
 ![Gravel: its SOUND page](manual/img/eng-gravel.png)
 
+Sounds: gravel, cobbles underfoot.
+
 | Card | What it does |
 | --- | --- |
 | **SIZE** | The stones' size: grit .. pebbles (lower) |
@@ -1041,13 +1059,14 @@ Stones rattling against each other in a heap: footsteps on a path, a shaken box.
 
 #### Marbles
 
-A ball rolling on a surface: a marble on a table, a pebble on a stone slab. The sound comes from the small bumps of the surface under it.
+A ball rolling on a surface: a marble on a table, a pebble on a stone slab. The sound comes from the small bumps of the surface under it, and from the balls clicking when they meet.
 
 ![Marbles: its SOUND page](manual/img/eng-pebble.png)
 
 | Card | What it does |
 | --- | --- |
 | **SIZE** | The ball's size: a small marble .. a big ball (softer, sparser) |
+| **CLINK** | How often the balls meet: never .. crowded (bright clicks, each with a short rattle) |
 | **SURFACE** | What it rolls on: a wood floor, a table, a stone slab, glass, a metal tray |
 | **ROUGH** | How rough the surface is: smooth .. rough (louder) |
 | **SPEED** | How fast it rolls |
@@ -1090,6 +1109,8 @@ Stone specimens held in the hand and struck, knocked together or rubbed.
 
 ![Minerals: its SOUND page](manual/img/eng-minerals.png)
 
+Sounds: minerals, flint knapping, pebbles knocked.
+
 | Card | What it does |
 | --- | --- |
 | **MINERAL** | The stone: granite, marble, sandstone, slate, limestone, basalt, flint, obsidian, quartz |
@@ -1105,6 +1126,8 @@ Stone specimens held in the hand and struck, knocked together or rubbed.
 One stone rubbed over another: a smooth rub, a scratch or a grind, and the groan when it sticks and slips.
 
 ![Stone friction: its SOUND page](manual/img/eng-mineral.png)
+
+Sounds: stone friction, grinding stones.
 
 | Card | What it does |
 | --- | --- |
@@ -1430,6 +1453,7 @@ Rain on water and on roofs, a whole storm, thunder, hail, sleet, gales, and two 
 | sleet on a window | Rain and hail on surfaces |
 | thunder sheet | Thunder sheet |
 | spring echo | Spring echo |
+| rain on a tin roof | Rain and hail on surfaces |
 
 **Rain on water** (rain on water): see [Rain on water](#rain-on-water).
 
@@ -1439,7 +1463,7 @@ Rain, hail or sleet falling on something: leaves, a tent, wood, a window or a me
 
 ![Rain and hail on surfaces: its SOUND page](manual/img/eng-rainsurf.png)
 
-Sounds: rain on a roof, hail on a roof, hail on a car, hail in leaves, sleet on a window.
+Sounds: rain on a roof, rain on a tin roof, hail on a roof, hail on a car, hail in leaves, sleet on a window.
 
 | Card | What it does |
 | --- | --- |
@@ -1453,7 +1477,7 @@ Sounds: rain on a roof, hail on a roof, hail on a car, hail in leaves, sleet on 
 
 The cards come in the order that matters most for each sound:
 
-- rain on a roof: SURFACE, DROPS, INSIDE, AREA, DIST
+- rain on a roof, rain on a tin roof: SURFACE, DROPS, INSIDE, AREA, DIST
 - hail on a roof, hail on a car, hail in leaves: STONES, AREA, INSIDE, BOUNCE, DIST
 - sleet on a window: STONES, AREA, INSIDE, DIST
 
@@ -1531,6 +1555,11 @@ Crickets, cicadas, katydids, grasshoppers and bees. Each insect sings its own rh
 | honeybee | Bees |
 | bumblebee | Bees |
 | cicada up close | Cicada up close |
+| field grasshopper | Katydids and grasshoppers |
+| ground cricket | Crickets |
+| low cicada | Cicadas |
+| Mediterranean cricket | Crickets |
+| low cricket | Crickets |
 
 #### Crickets
 
@@ -1538,7 +1567,7 @@ Crickets chirping or trilling, each its own pitch and pace, faster in warm air. 
 
 ![Crickets: its SOUND page](manual/img/eng-crickets.png)
 
-Sounds: field cricket, tree cricket, mole cricket.
+Sounds: field cricket, tree cricket, mole cricket, ground cricket, Mediterranean cricket, low cricket.
 
 | Card | What it does |
 | --- | --- |
@@ -1550,8 +1579,8 @@ Sounds: field cricket, tree cricket, mole cricket.
 
 The cards come in the order that matters most for each sound:
 
-- field cricket, tree cricket: TEMP, CHORUS, SYNC, DIST, SIZE
-- mole cricket: TEMP, CHORUS, DIST, SYNC, SIZE
+- field cricket, tree cricket, Mediterranean cricket, low cricket: TEMP, CHORUS, SYNC, DIST, SIZE
+- mole cricket, ground cricket: TEMP, CHORUS, DIST, SYNC, SIZE
 
 #### Cicadas
 
@@ -1559,7 +1588,7 @@ Cicadas buzzing: each cicada's tymbal clicks fast and rings, in long songs.
 
 ![Cicadas: its SOUND page](manual/img/eng-source-cicadas.png)
 
-Sounds: cicada, small cicada, cicada chorus.
+Sounds: cicada, small cicada, cicada chorus, low cicada.
 
 | Card | What it does |
 | --- | --- |
@@ -1571,7 +1600,7 @@ Sounds: cicada, small cicada, cicada chorus.
 
 The cards come in the order that matters most for each sound:
 
-- cicada, small cicada: SIZE, RING, DEPTH, DIST, BUZZ
+- cicada, small cicada, low cicada: SIZE, RING, DEPTH, DIST, BUZZ
 - cicada chorus: DEPTH, SIZE, RING, DIST, BUZZ
 
 #### Katydids and grasshoppers
@@ -1580,7 +1609,7 @@ Katydids rasping and grasshoppers scraping their legs on their wings.
 
 ![Katydids and grasshoppers: its SOUND page](manual/img/eng-katydids.png)
 
-Sounds: katydid, grasshopper.
+Sounds: katydid, grasshopper, field grasshopper.
 
 | Card | What it does |
 | --- | --- |
@@ -1595,7 +1624,7 @@ Sounds: katydid, grasshopper.
 The cards come in the order that matters most for each sound:
 
 - katydid: TEMP, RASP, CHORUS, DIST, SYNC, SIZE
-- grasshopper: PEGS, TEMP, RASP, DIST, CHORUS, SYNC, SIZE
+- grasshopper, field grasshopper: PEGS, TEMP, RASP, DIST, CHORUS, SYNC, SIZE
 
 #### Bees
 
@@ -2042,7 +2071,7 @@ well as computers.
 
 | | |
 | --- | --- |
-| **Sound** | Physical models computed live, no samples: 103 sounds in 10 families, played as clouds of events; no two events alike |
+| **Sound** | Physical models computed live, no samples: 121 sounds in 10 families, played as clouds of events; no two events alike |
 | **Lanes** | 4 at once, any sound on any lane; HOW MANY (off, 1, 2, 4, 10, 19, 32), HOW ACTIVE (9 steps), volume, pan, mute |
 | **Audio** | 44.1 kHz, integer processing, 256-frame blocks (5.8 ms), the work shared over both of the FM-1's processor cores; output limiter |
 | **Effects** | COMPRESSOR → DRIVE (5 types) → FILTER (high-pass into low-pass, 12 / 18 / 24 dB) → GRAIN DELAY (20 ms to 2 s, up to 30 grains, freeze) → REVERB (8 types, shimmer) → M/S (mid, side, width, mono) → limiter |

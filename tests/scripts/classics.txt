@@ -6,7 +6,7 @@
 # run out in seconds when it is only held: it went silent): still alive after 30 s
 1700 btn 11
 1701 turn 1 -200
-1702 turn 1 47
+1702 turn 1 59
 2050 btn 6
 2051 btn 8
 2100 expect state browser 0
@@ -30,7 +30,7 @@
 31000 expect state alive0 1
 31100 btn 11
 31101 turn 1 -200
-31102 turn 1 48
+31102 turn 1 60
 31450 btn 6
 31451 btn 8
 31500 expect state browser 0
@@ -40,7 +40,7 @@
 35100 expect state alive0 1
 35200 btn 11
 35201 turn 1 -200
-35202 turn 1 19
+35202 turn 1 25
 35550 btn 6
 35551 btn 8
 35600 expect state browser 0
@@ -50,7 +50,7 @@
 39200 expect state alive0 1
 39300 btn 11
 39301 turn 1 -200
-39302 turn 1 59
+39302 turn 1 71
 39650 btn 6
 39651 btn 8
 39700 expect state browser 0
@@ -60,7 +60,7 @@
 43300 expect state alive0 1
 43400 btn 11
 43401 turn 1 -200
-43402 turn 1 70
+43402 turn 1 82
 43750 btn 6
 43751 btn 8
 43800 expect state browser 0
@@ -70,7 +70,7 @@
 47400 expect state alive0 1
 47500 btn 11
 47501 turn 1 -200
-47502 turn 1 71
+47502 turn 1 83
 47850 btn 6
 47851 btn 8
 47900 expect state browser 0
@@ -80,7 +80,7 @@
 51500 expect state alive0 1
 51600 btn 11
 51601 turn 1 -200
-51602 turn 1 82
+51602 turn 1 95
 51950 btn 6
 51951 btn 8
 52000 expect state browser 0

@@ -25,14 +25,14 @@
 2600 expect state run0 1
 2600 expect state brkept rain_on_water
 2650 shot
-# ALGORITHM 8 on: past waves on shingle (Water's last) into Stones & sand's first; 1 back: waves on shingle
-2700 turn 1 8
+# ALGORITHM 14 on: past pouring water (Water's last) into Stones & sand's first; 1 back: pouring water
+2700 turn 1 14
 2720 expect state brfam Stones_&_sand
 2720 expect state brcur 0
 2750 shot
 2800 turn 1 -1
 2820 expect state brfam Water
-2820 expect state brcur 9
+2820 expect state brcur 15
 # SELECT 3: Fire, its first (campfire), heard; HOME: rain on water back, closed
 2900 turn 0 3
 2920 expect state brfam Fire

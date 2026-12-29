@@ -114,6 +114,11 @@ async function init() {
   window.txTest.landscape = startLandscape;
   window.txTest.sound = laneSound;
   window.txTest.vol = (k, v) => laneVol(k, v);
+  window.txTest.own = (k, i, name) => {                // the family's sound i into lane k: its hosted engine and one of
+    soundLoad(k, i); M._txw_slot(k);                   // its values now (a sound's own, FAMILIES {"NAME": v}: srcOwn)
+    let v = -1; for (let p = 0; p < M._txw_host_n(); p++) if (S(M._txw_host_pname(p)) === name) v = M._txw_host_value(p);
+    const h = S(M._txw_host_name()); M._txw_slot(ed); return [h, v];
+  };
   window.txTest.family = f => { setFamily(f); return { fam, snd: [...laneSnd], names: FAMILIES[fam][1].map((_, i) => soundName(i)) }; };
   window.txTest.gov = (budget) => { if (budget) M._txw_gov_budget(budget); return [0, 1, 2, 3].map(k => [M._txw_gov_cur(k), M._txw_gov_user(k)]); };
   window.txTest.gen = k => ({ on: gen[k].on, state: genState(k), step: gen[k].step, act: genGet(k, "ACTIVITY") });
@@ -490,10 +495,21 @@ let SRC_PRESETS = ["rain on water", "stone cloud", "cicadas", "water drops"];   
 const FAMILIES = [
   ["Water", [["rain on water", "rain on water", 0], ["lake lapping", "water", 120], ["water drops", "water", 0],
     ["cave drips", "water", 16], ["eaves dripping", "water", 32], ["brook", "water", 48], ["bubbling spring", "water", 64],
-    ["waterfall", "water", 80], ["waves on sand", "water", 96], ["waves on shingle", "water", 112]]],
+    ["waterfall", "water", 80], ["waves on sand", "water", 96], ["waves on shingle", "water", 112],
+    ["water lapping a hull", "water", 127], ["trickle over stones", "water", 49, {"FLOW": 20, "SIZE": 60, "NEAR": 105}],
+    ["dripping tap", "water", 17, {"CAVE": 0, "HEIGHT": 35, "SIZE": 60}],
+    ["plops in a pond", "water", 18, {"CAVE": 0, "SIZE": 120, "HEIGHT": 110}],
+    ["gurgling drain", "water", 65, {"SIZE": 105, "EDDY": 120, "SPREAD": 10}],
+    ["pouring water", "water", 81, {"FLOW": 20, "EDDY": 110, "SIZE": 80}]]],
   ["Stones & sand", [["stones", "stone cloud", 0], ["rockfall", "stone cloud", 32], ["ringing rocks", "stone cloud", 100],
-    ["gravel", "gravel", 0], ["marbles", "gravel", 96], ["sand", "sand", 0], ["singing dune", "sand", 96],
-    ["minerals", "minerals", 0], ["stone friction", "minerals", 96], ["stone clinks", "#stonecloud"]]],
+    ["gravel", "gravel", 0], ["marbles", "gravel", 83, {"CLINK": 115, "DRAG": 5}], ["sand", "sand", 0], ["singing dune", "sand", 96],
+    ["minerals", "minerals", 0], ["stone friction", "minerals", 96], ["stone clinks", "#stonecloud"],
+    ["flint knapping", "minerals", 46, {"ACTION": 0, "HOLD": 115, "VARY": 127}],
+    ["rock gong", "stone cloud", 67, {"TUNE": 25, "MALLET": 15, "POS": 80}],
+    ["pebbles knocked", "minerals", 3, {"ACTION": 64, "SIZE": 40, "HOLD": 90}],
+    ["grinding stones", "minerals", 76, {"ROUGH": 120, "SPEED": 25, "PRESSURE": 100}],
+    ["distant scree", "stone cloud", 33, {"DIST": 85, "FRAG": 120, "VOLUME": 30}],
+    ["cobbles underfoot", "gravel", 1, {"SIZE": 115, "SHAKE": 8, "GROUND": 0}]]],
   ["Ice & glass", [["icicles", "ice", 8], ["ice in a glass", "ice", 24], ["frost tinkling", "ice", 40], ["snow underfoot", "ice", 56],
     ["lake ice", "ice", 72], ["frozen lake booming", "ice", 104], ["thin ice underfoot", "ice", 120], ["glass pane", "glass", 0],
     ["bottles", "glass", 64], ["shards settling", "glass", 110]]],
@@ -509,11 +525,12 @@ const FAMILIES = [
   ["Storm", [["rain on water", "rain on water", 0], ["rain on a roof", "rain on water", 50], ["#storm"], ["#thunder"], ["ridge gale", "wind", 41],
     ["winter storm", "wind", 54], ["hail on a roof", "rain on water", 103], ["hail on a car", "rain on water", 110],
     ["hail in leaves", "rain on water", 117], ["sleet on a window", "rain on water", 124], ["thunder sheet", "#plate"],
-    ["spring echo", "#spring"]]],
+    ["spring echo", "#spring"], ["rain on a tin roof", "rain on water", 99]]],
   ["Insects", [["field cricket", "crickets", 10], ["tree cricket", "crickets", 53], ["mole cricket", "crickets", 74],
     ["cicada", "cicadas", 0], ["small cicada", "cicadas", 20], ["cicada chorus", "cicadas", 64], ["katydid", "katydids", 16],
     ["grasshopper", "katydids", 80], ["honeybee", "bees", 10], ["bumblebee", "bees", 53],
-    ["cicada up close", "#cicadas"]]],
+    ["cicada up close", "#cicadas"], ["field grasshopper", "katydids", 112], ["ground cricket", "crickets", 96],
+    ["low cicada", "cicadas", 106], ["Mediterranean cricket", "crickets", 32], ["low cricket", "crickets", 117]]],
   ["Songbirds", ["songbird", "blackbird", "song thrush", "nightingale", "robin", "wren", "hermit thrush", "skylark",
     "wood thrush", "reed warbler"].map(n => [n, n, 0])],
   ["Wild birds", ["chirper", "crow", "gull", "curlew", "oystercatcher", "cuckoo", "woodpecker", "wood pigeon", "nightjar",
@@ -526,9 +543,9 @@ const FAMILIES = [
 // measures and writes them
 const LEVEL_DB = {
   "Water": {"rain on water": 12, "lake lapping": 3, "water drops": 6, "cave drips": -7, "eaves dripping": -4,
-    "brook": -1, "bubbling spring": 2, "waterfall": -2, "waves on sand": 0, "waves on shingle": 1},
-  "Stones & sand": {"stones": -3, "rockfall": 1, "ringing rocks": -12, "gravel": -5, "marbles": 8, "sand": -1,
-    "singing dune": 2, "minerals": -12, "stone friction": 0, "stone clinks": -3},
+    "brook": -1, "bubbling spring": 2, "waterfall": -2, "waves on sand": 0, "waves on shingle": 1, "water lapping a hull": -4, "trickle over stones": 4, "dripping tap": 7, "plops in a pond": -10, "gurgling drain": -6, "pouring water": 3},
+  "Stones & sand": {"stones": -3, "rockfall": 1, "ringing rocks": -12, "gravel": -5, "marbles": 7, "sand": -1,
+    "singing dune": 2, "minerals": -12, "stone friction": 0, "stone clinks": -3, "flint knapping": 2, "rock gong": -11, "pebbles knocked": -9, "grinding stones": 0, "distant scree": 19, "cobbles underfoot": -17},
   "Ice & glass": {"icicles": -14, "ice in a glass": -24, "frost tinkling": -18, "snow underfoot": -17, "lake ice": -10,
     "frozen lake booming": -8, "thin ice underfoot": -6, "glass pane": -9, "bottles": -5, "shards settling": 1},
   "Fire": {"campfire": -22, "bonfire": -16, "fireplace": -18, "embers": -11, "kindling": -20, "pine fire": -18,
@@ -539,9 +556,9 @@ const LEVEL_DB = {
     "ridge gale": -8, "gusty autumn": -2, "winter storm": -6, "desert wind": 4, "wind chimes": -5},
   "Storm": {"rain on water": 12, "rain on a roof": 3, "storm": 0, "thunder": 5, "ridge gale": -8, "winter storm": -6,
     "hail on a roof": 6, "hail on a car": 8, "hail in leaves": 6, "sleet on a window": 11, "thunder sheet": -11,
-    "spring echo": -8},
+    "spring echo": -8, "rain on a tin roof": 2},
   "Insects": {"field cricket": 7, "tree cricket": 0, "mole cricket": -2, "cicada": -3, "small cicada": -5,
-    "cicada chorus": -2, "katydid": 13, "grasshopper": 18, "honeybee": -4, "bumblebee": -4, "cicada up close": -8},
+    "cicada chorus": -2, "katydid": 13, "grasshopper": 18, "honeybee": -4, "bumblebee": -4, "cicada up close": -8, "field grasshopper": 18, "ground cricket": -4, "low cicada": -2, "Mediterranean cricket": 0, "low cricket": -1},
   "Songbirds": {"songbird": 9, "blackbird": 9, "song thrush": 9, "nightingale": 7, "robin": 5, "wren": 9,
     "hermit thrush": 8, "skylark": 7, "wood thrush": 7, "reed warbler": 5},
   "Wild birds": {"chirper": 10, "crow": 3, "gull": 12, "curlew": 15, "oystercatcher": 10, "cuckoo": 10,
@@ -562,18 +579,30 @@ const KEY_DB = {
     "waterfall": [8.5, 1, -8, 6, -3.5, -8, 4.5, -7.5, -8],
     "waves on sand": [0.5, 0, -6, 0.5, -2, -8.5, -3, -6, -13],
     "waves on shingle": [0.5, 0.5, -5.5, 0.5, -5.5, -9.5, -5.5, -9, -13.5],
+    "water lapping a hull": [2, 0, -3, 0.5, 0, -3.5, 1, -0.5, -4.5],
+    "trickle over stones": [-0.5, -0.5, -9, -0.5, -5.5, -14, -0.5, -10.5, -17.5],
+    "dripping tap": [0.5, 0.5, -1.5, 0.5, -0.5, -3.5, 0.5, -3.5, -5],
+    "plops in a pond": [-1, -1, -2.5, -1, -1.5, -3.5, -1, -3, -4.5],
+    "gurgling drain": [0, -0.5, -3.5, 0, -2.5, -5, -0.5, -5, -6],
+    "pouring water": [0.5, 0.5, -1.5, 0.5, -1.5, -4, 0.5, -4, -5.5],
   },
   "Stones & sand": {
     "stones": [0, -1, -12.5, 0, -3.5, -8, 0, -6.5, -13],
     "rockfall": [0, 0.5, -3, -2, 0.5, -9.5, 0.5, -18.5, -25],
     "ringing rocks": [0, 0, -2, 0, 0, -1.5, 0, -0.5, -2.5],
     "gravel": [0.5, 0, -14, 0.5, 0, -14.5, -1, -1.5, -16],
-    "marbles": [1, 0.5, -5, 1, -1.5, -20, -0.5, -2.5, -15],
+    "marbles": [1, 1, -8, 1, -9, -19.5, -6.5, -8.5, -17.5],
     "sand": [-0.5, -0.5, -10.5, -2, -5.5, -12.5, -11, -11, -12.5],
     "singing dune": [0.5, -0.5, -6, 0.5, -2.5, -6, -1.5, -4.5, -9],
     "minerals": [0, 0, -1, 0, 0, -1, 0, 0, -1],
     "stone friction": [1.5, 0, -11, 1.5, -2, -14, 1.5, -6.5, -16],
     "stone clinks": [0.5, 0.5, -0.5, 0.5, 0, 0, 0.5, -0.5, -1.5],
+    "flint knapping": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "rock gong": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "pebbles knocked": [-0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5],
+    "grinding stones": [0.5, 0.5, -8, 0.5, -2.5, -11, 0.5, -8, -15],
+    "distant scree": [-1.5, -1, -1, -1.5, -1, -2, -2, -5, -15.5],
+    "cobbles underfoot": [5, 0, -6.5, 5.5, -2.5, -7.5, 4.5, -2.5, -8.5],
   },
   "Ice & glass": {
     "icicles": [2.5, -0.5, 2.5, 2.5, -1.5, 2.5, 2.5, -2, 2.5],
@@ -636,6 +665,7 @@ const KEY_DB = {
     "sleet on a window": [3.5, 0.5, -15.5, 3.5, -3, -23.5, -1.5, -7.5, -26],
     "thunder sheet": [0, 0, 0, 0, 0, 0, 0, 0, 0],
     "spring echo": [-0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5],
+    "rain on a tin roof": [8.5, 1, -20.5, 6.5, 0.5, -19.5, 5, -9.5, -23],
   },
   "Insects": {
     "field cricket": [-0.5, -3.5, -3, -0.5, -0.5, -5, -5.5, -5.5, -7],
@@ -649,6 +679,11 @@ const KEY_DB = {
     "honeybee": [2, 0, -5.5, 1.5, 0, -6, 1, 0, -6],
     "bumblebee": [3, 1, -7.5, 2, 1, -10.5, 1.5, 0, -7],
     "cicada up close": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "field grasshopper": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+    "ground cricket": [0, 0, -0.5, 0, -1, -0.5, -1.5, -3, -4],
+    "low cicada": [-0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5],
+    "Mediterranean cricket": [-0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -1.5, -2.5],
+    "low cricket": [-1.5, -0.5, -1, -0.5, -0.5, -0.5, -0.5, -2, -3],
   },
   "Songbirds": {
     "songbird": [0, 0, -2, 0, -3.5, -3, -1, -1.5, -2.5],

@@ -5,7 +5,7 @@
 wind, storms, insects and birds, computed from physical models on up to 16 lanes and shaped through its own effects.**
 
 The Textura plugin is the FM-1 firmware running inside your music software: field-recording sounds made from
-physical models, to sit under a track or to be one. It plays the same 103 engines, the same presets and landscapes,
+physical models, to sit under a track or to be one. It plays the same 121 engines, the same presets and landscapes,
 and the same effects and modulation as the FM-1, from MIDI tracks, with a window of its own. It comes as CLAP, VST3
 and Audio Unit for macOS, and as CLAP and VST3 for Windows and Linux.
 
@@ -582,7 +582,7 @@ Opens from a lane's swap-icon button (in its row or at the top of the place), **
   **▶** marks the one the lane plays.
 - **Right**: the engine under the cursor: its family and source, what it is in one line, the lane's live event line and
   level, **▶ PREVIEW** / **■ STOP**, the preview's **MANY** and **ACTIVE**, and its source's colour row.
-- **Type** to search all 103 engines by name, family or source. Backspace deletes.
+- **Type** to search all 121 engines by name, family or source. Backspace deletes.
 - **Up / down** move the cursor; **left / right** change the family; the wheel scrolls.
 
 **Every engine you move to plays on the lane**: a click at once, the arrow keys once they rest, or **▶ PREVIEW**. A

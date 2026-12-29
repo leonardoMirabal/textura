@@ -60,7 +60,7 @@ needs no copy of Frodhes to build or install.
 
 ## What you get
 
-- **10 landscapes, 103 sounds**: Water, Stones & sand, Ice & glass, Fire, Wood, Wind, Storm, Insects, Songbirds and
+- **10 landscapes, 121 sounds**: Water, Stones & sand, Ice & glass, Fire, Wood, Wind, Storm, Insects, Songbirds and
   Wild birds. A landscape is a place to start: its sounds load onto the lanes, ready to play.
 - **4 lanes**: four sounds at once, any sound on any lane. Each lane has HOW MANY (how many sources: off, 1 .. 32),
   HOW ACTIVE (rare to busy), pan, volume and mute.
@@ -90,7 +90,7 @@ needs no copy of Frodhes to build or install.
 Textura also runs in your music software as an instrument plugin: CLAP and VST3 on macOS, Windows and Linux, and an
 Audio Unit on macOS.
 
-- The same 103 engines, presets, landscapes and effects as the FM-1, computed by the same code. A computer has room to
+- The same 121 engines, presets, landscapes and effects as the FM-1, computed by the same code. A computer has room to
   spare, so nothing is thinned: every lane plays all its events.
 - **16 lanes** instead of 4, each on its own MIDI channel.
 - Its own window: the **MAP** and **SPACE** views to place sources, the lanes with a drawer for the selected one, and
