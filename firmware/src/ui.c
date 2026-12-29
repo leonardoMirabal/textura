@@ -1440,7 +1440,7 @@ static uint32_t ms_level_px(int32_t pk)         /* a Q23 peak's bar: 8 octaves (
     int32_t q;
     if (pk <= 0) return 0;
     u = pk >= (1 << 24) ? 0xFFFFFFFFu : (uint32_t)pk << 8;     /* (full scale 2^23: u 2^31, -log2 1.0) */
-    nl = tx_neglog2_q12(u);
+    nl = tx_neglog2_f(u);
     q = (9 << 12) - (int32_t)nl;                                 /* octaves over -48 dBFS, Q12 */
     if (q <= 0) return 0;
     return (uint32_t)clampi(q * MSM_BW / (8 << 12), 0, MSM_BW);

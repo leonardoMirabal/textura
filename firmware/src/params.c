@@ -686,7 +686,7 @@ static const char *p_text_v(uint32_t id, int32_t v, char *t)
     case F_HZ_HI: if (v >= 127) { p_strcpy(t, "OFF", 3); return 0; } goto hz;
     hz:
     case F_HZ_FL: {                             /* 20 Hz .. 20 kHz, log (TX_FX_FL_G's law: -3 dB there) */
-        uint32_t hz = (20u * tx_exp2((int32_t)(16 << 16) + v * 653117 / 127)) >> 16;   /* (653117: log2(1000) Q16) */
+        uint32_t hz = (20u * tx_exp2_f((int32_t)(16 << 16) + v * 653117 / 127)) >> 16;   /* (653117: log2(1000) Q16) */
         if (hz >= 995u) { p_fmt_dec(t, (int32_t)((hz + 50u) / 100u)); return "kHz"; }   /* (rounded: 19 999 Hz is 20.0) */
         p_fmt_int(t, (int32_t)hz); return "Hz";
     }

@@ -325,11 +325,11 @@ static uint32_t sc_quick_gap(uint32_t k)
 {
     const ls_quick_t *q = sc.q[k];
     uint32_t x = sc_quick_pos(k), mean, nl, b, ra, rb, r;
-    b = (LS_EVERY_MS(q) * (tx_exp2(q->every_oct_q16 + (16 << 16)) >> 4)) >> 12;   /* C6's gap, ms */
+    b = (LS_EVERY_MS(q) * (tx_exp2_f(q->every_oct_q16 + (16 << 16)) >> 4)) >> 12;   /* C6's gap, ms */
     ra = 10000000u / (q->every_s ? LS_EVERY_MS(q) : 1u); rb = 10000000u / (b ? b : 1u);   /* presses per 10^4 s */
     r = ra + (uint32_t)(((int32_t)(rb - ra) * (int32_t)(tx_lin_pow(x) >> 4)) >> 12);
     mean = 10000000u / (r ? r : 1u);                         /* ms */
-    nl = (tx_neglog2_q12(tx_rand(&sc.rng)) * 2839u) >> 12;           /* -ln u, Q12 */
+    nl = (tx_neglog2_f(tx_rand(&sc.rng)) * 2839u) >> 12;           /* -ln u, Q12 */
     mean = ((mean >> 4) * nl) >> 8;
     return mean < SC_PRESS_MS ? SC_PRESS_MS : mean > 600000u ? 600000u : mean;
 }
