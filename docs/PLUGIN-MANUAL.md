@@ -192,8 +192,9 @@ Click the tempo key (between UNDO and PLAY ALL) for its panel; click outside it,
   stretch out (at ÷64 minutes pass between events) while each event keeps its own sound and time; faster, only the
   notes come closer, never past the lane's busiest. Each lane has its own RATE too (the RATE column of
   [the lanes](#the-lanes)); a lane plays at the two multiplied. Click its arrows or turn the wheel; double-click
-  for ×1. The project keeps it, as the tempo. The grain delay's SYNC and the LFOs that move several lanes follow
-  the plain tempo and the master ([rate](MANUAL.md#rate)).
+  for ×1. The project keeps it, as the tempo. While it is not ×1 its edge is red and the tempo key shows it in red
+  under BPM or HOST ("120.0 BPM ÷4"). The grain delay's SYNC follows the plain tempo; the LFOs that move several
+  lanes follow the master ([rate](MANUAL.md#rate)).
 
 **GROOVE**, at the right: the groove places the events of the lanes whose sounds can follow a pulse on its beats, as
 on the FM-1 ([the groove](MANUAL.md#the-groove)).
@@ -206,6 +207,8 @@ on the FM-1 ([the groove](MANUAL.md#the-groove)).
   part, shown after it: `AUTO: PULSE`), **PULSE**, **OFFBEAT**, **FILL**, then **2 PER 4 BEATS** ... **9 PER 4
   BEATS** (a cycle of its own; the span in beats as the groove's TYPE has it). A sound that does not follow a pulse says **FLOWS FREE**: its name is dim and its role
   waits until it gets a sound that does. More lanes than fit: the wheel scrolls them (**LANES 1-10 OF 16**).
+- A lane slower than ×1 draws its pulse at its own rate: the row spans the song's beats, so it shows that part of
+  the lane's longer span, its marks that much further apart, and its rate in red at the right (`÷16`).
 - The selected lane's role and pulse are in the [drawer](#the-drawer) too.
 
 ### HELP and the tour
@@ -334,7 +337,9 @@ with a light top edge, a red rail along its left edge (red: the selected lane), 
   its value in its own unit, and what it does (the FM-1 manual's line for it, wrapped to the card; one too long for
   it shows whole when the mouse rests on the card; two lines, light enough to read at a glance). A card a source moves has a red name, its reach and live tick, and a tag for each source. The
   engine's **DIST** card is here too (the MAP's near and far).
-- **At the right**: the lane's **PAN**, **LEVEL**, and its **GROOVE** role (FREE, AUTO, PULSE, OFFBEAT, FILL, 2 to 9
+- **At the right**: the lane's **PAN**, **LEVEL**, its **RATE** (its own; while the MASTER RATE is not ×1, what it
+  plays at too: `÷16 · PLAYS ÷64`, and MAX where it is held at ÷256 or ×16; red with a `~` while a source moves
+  it), and its **GROOVE** role (FREE, AUTO, PULSE, OFFBEAT, FILL, 2 to 9
   PER n BEATS: the FM-1's PART and CYCLE in one list) with its pulse under it, as in the
   [tempo and groove](#tempo-and-groove) panel.
 

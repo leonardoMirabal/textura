@@ -217,8 +217,8 @@ in the order the sound goes through them, then movement, then timing and the set
 **Reading the screen.** The top line (the header) names what plays: on the home page the preset's family and its name
 (a `*` after the name means you changed something since it loaded; with no preset loaded, LANDSCAPE and the
 landscape's name). On a lane's pages it shows the lane and its sound; on the LFO, ENV and MATRIX pages which one you
-are editing. At the right: PLAY and the octave in PLAY mode, the tempo, and the battery (three segments; a bolt while
-USB powers the FM-1).
+are editing. At the right: PLAY and the octave in PLAY mode, the tempo (with the MASTER RATE beside it while that is
+not ×1: "120.0 ÷4"), and the battery (three segments; a bolt while USB powers the FM-1).
 
 **Reading a card.** Each card shows its knob (K1 to K4, small), the control's name and its value, large, at the
 right. What is drawn behind the value tells you what kind of control it is:
@@ -312,6 +312,8 @@ far you turn sets the depth (turn back to 0 to remove it). The footer says what 
 of the [mod matrix](#mod-matrix); the footer says MATRIX FULL when all 16 are used, and NOT A MOD TARGET for a card
 that cannot be modulated (a type, FREEZE, a sync ...).
 
+On the RATE page, hold LFO and turn ALGORITHM to learn the MASTER RATE.
+
 ![Learn: LFO held and K2 turned on PERFORM: LOW PASS now reads ~LOW PASS, the footer names the route](manual/img/learn.png)
 
 ### In the browser
@@ -376,7 +378,7 @@ the lane and its sound. SELECT walks through them.
 | --- | --- | --- |
 | **HOW MANY** | OFF, 1, 2, 4, 10, 19, 32 | How many sources the lane plays (the left white keys) |
 | **HOW ACTIVE** | OFF, 1 .. 9 | How often they sound, 1 rare to 9 busy: the step the right white keys give (F4 is 1, G5 is 9) |
-| **RATE** | ÷256 .. ×1 .. ×16 | The lane's time, slower or faster (see [Rate](#rate)). ALGORITHM on this page is the MASTER RATE, for all four lanes |
+| **RATE** | ÷256 .. ×1 .. ×16 | The lane's time, slower or faster (see [Rate](#rate)). ALGORITHM on this page is the MASTER RATE, for all four lanes. While the master is not ×1, each row shows what its lane plays at beside its K tag ("= ÷16"; MAX where it is held at ÷256 or ×16) |
 | **PAN** | L64 .. C .. R63 | Where the lane sits, left to right |
 | **ON / MUTE** | ON / MUTED | Turn up: on. Turn down: muted (as holding the lane's black key) |
 
@@ -621,7 +623,7 @@ header shows the slot and its route ("SLOT 1 LFO 1 > FLT LOW ..."); a bar in the
 | Knob | Card | What it does |
 | --- | --- | --- |
 | K1 | **SOURCE** | NONE, LFO 1 to 8, VELOCITY (the last note's), MOD WHEEL (CC 1), AFTERTCH (aftertouch), CC (the MOD CC, CC 2 at first), ACTIVE (the lane's HOW ACTIVE), RANDOM (a new value at each note), CONSTANT, ENV 1 and 2, FOLLOW 1 and 2 |
-| K2 | **TARGET** | A lane's (1 to 4, or ALL LANES) LEVEL, PAN, HOW MANY, HOW ACTIVE or one of its sound's cards; the grain delay's and the reverb's amounts; an LFO's RATE or LEVEL; the DRIVE's AMOUNT, TONE or MIX; the FILTER's HIGH PASS or LOW PASS; the delay's MOD; the GROOVE's AMOUNT; the M/S's MID or SIDE; then the COMPRESSOR's THR, ATTACK, REL, RATIO or MAKEUP; the delay's MOD RATE; the FILTER's LP RESO; the M/S's WIDTH; OUTPUT's BINAURAL AMOUNT; an LFO's PHASE, WIDTH, JITTER or FADE; an envelope's ATTACK, DECAY, RELEASE, SUSTAIN, CURVE or VARY; a follower's ATTACK, RELEASE or GAIN; last, the FILTER's HP RESO. Switches and choices (a TYPE, SYNC, FREEZE, SHIFT, SLOPE, MONO, a SHAPE, a TRIGGER) are never targets. An NRPN's 7-bit TARGET reaches the list up to M/S SIDE |
+| K2 | **TARGET** | A lane's (1 to 4, or ALL LANES) LEVEL, PAN, HOW MANY, HOW ACTIVE or one of its sound's cards; the grain delay's and the reverb's amounts; an LFO's RATE or LEVEL; the DRIVE's AMOUNT, TONE or MIX; the FILTER's HIGH PASS or LOW PASS; the delay's MOD; the GROOVE's AMOUNT; the M/S's MID or SIDE; then the COMPRESSOR's THR, ATTACK, REL, RATIO or MAKEUP; the delay's MOD RATE; the FILTER's LP RESO; the M/S's WIDTH; OUTPUT's BINAURAL AMOUNT; an LFO's PHASE, WIDTH, JITTER or FADE; an envelope's ATTACK, DECAY, RELEASE, SUSTAIN, CURVE or VARY; a follower's ATTACK, RELEASE or GAIN; the FILTER's HP RESO; last, a lane's RATE (L1 RATE to L4 RATE, ALL RATE) and the MASTER RATE (moved a step at a time, the nearest: a DEPTH of 100 % spans all the steps from ÷256 to ×16). Switches and choices (a TYPE, SYNC, FREEZE, SHIFT, SLOPE, MONO, a SHAPE, a TRIGGER) are never targets. An NRPN's 7-bit TARGET reaches the list up to M/S SIDE |
 | K3 | **DEPTH** | −100 to +100 % |
 | K4 | **SPREAD** | With ALL LANES: each lane reads the source a little later than the one before, up to 90 degrees of its cycle |
 
@@ -1939,10 +1941,15 @@ page (LANES 3/5): K1 to K4 set the lanes, ALGORITHM sets the master. The steps a
 - **Faster (×)**: only the lane's notes, or a classic sound's presses, come faster, and never faster than the lane's
   own busiest setting (HOW ACTIVE 9). The rest stays as at ×1.
 - **×1** is the lane exactly as without RATE.
+- The home page shows each lane's rate before its VOL while it is not ×1, and the header shows the MASTER RATE beside
+  the tempo.
+- A route can move a RATE (TARGET L1 RATE .. L4 RATE, ALL RATE, MASTER RATE; or hold LFO and turn the card). It
+  moves in the steps, to the nearest; your own setting stays the one a preset saves.
 - An LFO or envelope that moves several lanes, or the effects, runs at the MASTER RATE. The grain delay's SYNC and the
   MIDI clock out always follow the plain tempo.
-- A preset keeps each lane's RATE. The MASTER RATE is kept with the tempo: a preset loads it only with PRESETS CHANGE
-  TEMPO at YES. RANDOM never changes a RATE.
+- A preset keeps each lane's RATE. Loading one, a lane that keeps its sound glides to its new RATE over the load's
+  half second, step by step; a lane that gets another sound takes it at once. The MASTER RATE is kept with the
+  tempo: a preset loads it only with PRESETS CHANGE TEMPO at YES. RANDOM never changes a RATE.
 - Song position, START and Continue line the slow lanes up exactly: a lane at ÷4 is always at a quarter of the song's
   position.
 
