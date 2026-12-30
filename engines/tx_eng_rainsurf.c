@@ -419,6 +419,7 @@ static void rain_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void rain_param(void *st, uint8_t id, uint8_t val)
 {
     rain_t *s = (rain_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) s->limit = (uint8_t)(val < 1u ? 1u : val > 32u ? 32u : val);
     else if (id == TX_PID_LEVEL) s->level = tx_level_q15(val > 127u ? 127u : val);
@@ -622,7 +623,7 @@ TX_AUDIO_CODE static void rain_render(void *st, int32_t *mix, unsigned n)
     }
     for (j = 0; j < n; j++) fb[j] = 0;
     nlim = s->hk == NHK && s->limit > SLEET_NEAR ? SLEET_NEAR : s->limit;   /* (sleet: its tiny pellets, CPU) */
-    if (s->hk) {                                             /* ice: the fall surging */
+    if (s->hk && tx_cloud_tick(&s->cloud)) {                 /* ice: the fall surging (DIVIDE below x1: that much slower) */
         s->surge += ((tx_rand_s15(r) * 3) >> (HSHIFT / 2 + 2)) - (s->surge >> HSHIFT);
         s->surge = s->surge > 32767 ? 32767 : s->surge < -32767 ? -32767 : s->surge;
     }
@@ -640,7 +641,8 @@ TX_AUDIO_CODE static void rain_render(void *st, int32_t *mix, unsigned n)
         for (c = 0; c < NC; c++) {
             int32_t *bc = !s->hk && (c & 1u) ? b2 : buf;
             if (c == 2u && (on & 3u)) corners(s, ex, buf, b2, 0u, on, farc, n);   /* (classes 0, 1: buf free again) */
-            uint32_t lam = (uint32_t)(((((uint64_t)s->lam_q8[c] * (uint32_t)s->wet) >> 15) * sg) >> 12);
+            uint32_t lam = tx_cloud_thin(&s->cloud, (uint32_t)(((((uint64_t)s->lam_q8[c] * (uint32_t)s->wet) >> 15) * sg) >> 12));
+                                                             /* (DIVIDE below x1: the drops that much rarer) */
             uint32_t mu_q8 = (lam >> 4) * n / 2756u;           /* drops expected in this block, Q8 (fs / 16 = 2756) */
             int32_t a = (int32_t)(((int64_t)s->amp[c] * s->level) >> 15);
             int32_t mom = (int32_t)(((uint64_t)(uint32_t)a * s->len[c] * s->mtab) >> 15);   /* a far drop's momentum (Q15 x samples) */
@@ -706,8 +708,8 @@ TX_AUDIO_CODE static void rain_render(void *st, int32_t *mix, unsigned n)
             s->flp[0] = lp;
         }
         if (s->drip_q8) {                                    /* the drips: each its own size, fall and place */
-            uint32_t mu_q8 = (uint32_t)(((uint64_t)s->drip_q8 * (uint32_t)s->wet * n) >> 15), d = 0;
-            mu_q8 /= 44100u;
+            uint32_t mu_q8 = tx_cloud_thin(&s->cloud, (uint32_t)(((uint64_t)s->drip_q8 * (uint32_t)s->wet * n) >> 15)), d = 0;
+            mu_q8 /= 44100u;                                 /* (thinned: DIVIDE below x1) */
             if (mu_q8) {
                 uint32_t mean = 65536u / mu_q8, acc = tx_cloud_exp_q8(&s->cloud, mean);
                 while (acc < 256u && d < 4u) {

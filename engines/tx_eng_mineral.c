@@ -165,6 +165,7 @@ static void cut(mineral_t *s, voice_t *v)
 static void mineral_param(void *st, uint8_t id, uint8_t val)
 {
     mineral_t *s = (mineral_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
@@ -235,7 +236,8 @@ static void control(mineral_t *s, voice_t *v)
         u = (uint32_t)(sv < 3277 ? 3277 : sv) << 17;         /* 0.1 .. 1, as a fraction of 2^32 */
         lsv = -(int32_t)(tx_neglog2_q12(u) << 4);            /* log2 of it, Q16 (-3.3 .. 0) */
         vl2 += lsv;
-        if (v->hold) v->hold--;                              /* resting at a turn */
+        if (!tx_cloud_tick(&s->cloud)) ;                     /* (DIVIDE below x1: the strokes that much slower) */
+        else if (v->hold) v->hold--;                         /* resting at a turn */
         else {
             v->sph += v->sinc2;
             if ((v->sph >> 31) != ((v->sph - v->sinc2) >> 31)) {   /* a turn: the next stroke's own rate; now and
@@ -253,7 +255,7 @@ static void control(mineral_t *s, voice_t *v)
     a_l2 = (pl2 + vl2) / 2;                                  /* force ~ sqrt(v F_N) against the reference */
     {   /* a hand rubs unevenly (references: rms std 3-8 dB, kurtosis 2-12): the pressure wanders (+-0.5 oct, ~1 Hz),
          * jitters per block (+-6 dB) and catches (+9 dB, ~2 / s) (ours, set against the references) */
-        v->wander += (tx_rand_s15(r) - v->wander) >> 5;
+        if (tx_cloud_tick(&s->cloud)) v->wander += (tx_rand_s15(r) - v->wander) >> 5;
         a_l2 += v->wander * 16 + (tx_rand_s15(r) + tx_rand_s15(r));
         if ((tx_rand(r) >> 16) < 762u) a_l2 += 98304;      /* p = 0.0116 per block */
     }

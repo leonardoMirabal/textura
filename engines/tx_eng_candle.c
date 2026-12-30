@@ -175,6 +175,7 @@ static unsigned lit_count(const candle_t *s)
 static void candle_param(void *st, uint8_t id, uint8_t val)
 {
     candle_t *s = (candle_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i, n;
@@ -191,7 +192,7 @@ static void candle_param(void *st, uint8_t id, uint8_t val)
 static int32_t flames(candle_t *s)
 {
     tx_rng_t *r = &s->cloud.rng;
-    int32_t g[NFL], depth;
+    int32_t g[NFL], depth; int tk;
     uint32_t sum = 0;
     unsigned i, j, n = 0;
     for (i = 0; i < NFL; i++) {
@@ -216,10 +217,12 @@ static int32_t flames(candle_t *s)
         n += f->amp > 0;
     }
     if (!n) return 0;
-    s->gust += (tx_rand_s15(r) - s->gust) >> 4;              /* slow random gain (~1 Hz) */
+    tk = tx_cloud_tick(&s->cloud);                           /* (DIVIDE below x1: the wander and the gusts' coming
+                                                              * that much slower; a gust's own rise and fall real time) */
+    if (tk) s->gust += (tx_rand_s15(r) - s->gust) >> 4;      /* slow random gain (~1 Hz) */
     {   /* gust events: (d / 127)^2 x 2 per s, each its own strength, rise and fall */
         uint32_t d = (uint32_t)s->draught >> 8, p = d * d * 2u * 256u / 16129u;   /* per s, x 256 per block / 44100 .. */
-        if (!s->gup && (tx_rand(r) >> 16) < (p * 65536u / 44100u)) {   /* (p: per s x 256 / fs, a block's chance) */
+        if (tk && !s->gup && (tx_rand(r) >> 16) < (p * 65536u / 44100u)) {   /* (p: per s x 256 / fs, a block's chance) */
             uint32_t u = tx_rand(r);
             s->gpk = (int32_t)(((u >> 16) * (4u * 65536u >> 4)) >> 12) * (int32_t)(38u + d * 90u / 127u) / 128   /* 0 .. 4 oct, */
                      * (int32_t)(136u - s->p[P_FLOW]) / 136;     /* less over a roaring burner (0.3 oct at full flow) */

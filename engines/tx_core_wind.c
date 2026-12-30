@@ -2,6 +2,7 @@
 /* Textura WIND core (tx_core_wind.h): the speed, then five noise paths shaped by it. */
 #include "tx_core_wind.h"
 #include "tx_core_life.h"
+#include "tx_rate.h"
 
 #define RUSH_REF 8200              /* the rush's gain at 10 m/s (Q15; calibrated by render against the references) */
 #define RUST_REF 1040              /* the rustle's at 10 m/s, FOLIAGE 127 */
@@ -126,16 +127,22 @@ TX_AUDIO_CODE void tx_wind_block(tx_wind_t *w, int32_t *out, unsigned n)
     tx_rng_t *r = &w->rng;
     int32_t t, ti, rel, u, ue, l2, l2e, lfr, rg, lg, bg, be, lfl;
     unsigned i, j;
+    int tick;
     if (!n) return;
     w->events = 0;
+    tick = tx_slow_tick(&w->sacc, w->keep);                  /* (DIVIDE below x1: the weather steps only now and then:
+                                                              * the speed's walks, the gusts' rise and fall, all that much
+                                                              * slower; the eddies' flutter, the sound's own, real time) */
     /* ---- the speed: the walks (16, 4, 1, 0.25, 0.06 s: k = 1 / tau, g = sqrt(2 / tau), per block) */
     {
         static const int32_t K[5] = { 24, 95, 381, 1524, 6096 }, G[5] = { 883, 1766, 3533, 7067, 14130 };
         static const int32_t W[5] = { 23593, 17695, 11796, 7209, 6554 };   /* -5/3-like: the slow ones weigh most */
         t = 0;
         for (i = 0; i < 5; i++) {
-            w->w[i] += -((w->w[i] * K[i]) >> 16) + ((tx_life_gauss(r) * G[i]) >> 12);
-            w->w[i] = clampi(w->w[i], -98304, 98304);
+            if (tick) {
+                w->w[i] += -((w->w[i] * K[i]) >> 16) + ((tx_life_gauss(r) * G[i]) >> 12);
+                w->w[i] = clampi(w->w[i], -98304, 98304);
+            }
             t += ((w->w[i] >> 3) * W[i]) >> 12;
         }
         w->fast += -((w->fast * 15240) >> 16) + ((tx_life_gauss(r) * 22346) >> 12);   /* tau 25 ms */
@@ -149,7 +156,7 @@ TX_AUDIO_CODE void tx_wind_block(tx_wind_t *w, int32_t *out, unsigned n)
     if (w->press_wait) w->press_wait--;
     if (w->U) {
         uint32_t pr = ((uint32_t)w->grate * (w->nsrc + 1u)) >> 1;   /* (COUNT: more gust sources, x 1 .. 2.5) */
-        if (w->clu) { w->clu--; pr *= 3u; }
+        if (w->clu) { if (tick) w->clu--; pr *= 3u; }
         if ((tx_rand(r) >> 16) < pr && (!w->keep || tx_rand(r) < w->keep)) {   /* (RATE below x1: fewer gusts) */
             int32_t e = expo(r), a = (int32_t)tx_exp2((e * 3 / 2) * 16 + (15 << 16) - 200463);   /* 0.12 x 2^(1.5 E) */
             if (a > 22938) a = 22938;
@@ -161,14 +168,18 @@ TX_AUDIO_CODE void tx_wind_block(tx_wind_t *w, int32_t *out, unsigned n)
             if (a > 6554 && (tx_rand(r) & 1u)) whoosh_spawn(w, 16384 + a, w->lfr);
         }
     }
-    w->gtgt -= (w->gtgt * w->kd) >> 16;
-    w->gcur += ((w->gtgt - w->gcur) * w->kr) >> 16;
+    if (tick) {
+        w->gtgt -= (w->gtgt * w->kd) >> 16;
+        w->gcur += ((w->gtgt - w->gcur) * w->kr) >> 16;
+    }
     /* (~24 s: U stays the mean, gusts over lulls). The window grows from 1.5 s at the start to that: from 0 it took
      * ~30 s to learn the gusts' (and the keys' presses') own mean, and all that time they blew on top of U, a lane
      * opening 8 dB louder than it then played (a running mean over what there is so far, 32-bit division per block) */
-    if (w->gn < 4096u) w->gn++;
-    w->gmean += (w->gcur - w->gmean) / (int32_t)(w->gn < 256u ? 256u : w->gn);
-    w->gcol -= w->gcol >> 9;                                 /* (the colour fades over ~3 s) */
+    if (tick) {
+        if (w->gn < 4096u) w->gn++;
+        w->gmean += (w->gcur - w->gmean) / (int32_t)(w->gn < 256u ? 256u : w->gn);
+        w->gcol -= w->gcol >> 9;
+    }                                 /* (the colour fades over ~3 s) */
     /* the key's envelope: on in ~0.4 s; released, the wind dies over ~4 s */
     if (w->held) w->env += (32768 - w->env) >> 6;
     else { w->env -= (w->env >> 8) + 1; if (w->env < 0) w->env = 0; }

@@ -218,6 +218,7 @@ static void crickets_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void crickets_param(void *st, uint8_t id, uint8_t val)
 {
     crickets_t *s = (crickets_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
@@ -350,7 +351,8 @@ static void field_block(crickets_t *s, unsigned n)
     }
     for (i = 0; i < s->limit; i++) {
         cricket_t *c = &s->c[i];
-        if (!c->alive || c->stop || --c->bl) continue;
+        if (!c->alive || c->stop || (!c->sing && !tx_cloud_tick(&s->cloud)) || --c->bl) continue;   /* (DIVIDE below x1:
+                                                              * the pauses that much longer; a bout, its song, real time) */
         if (!c->sing) { bout_start(s, i, tx_rand_below(&s->cloud.rng, n)); continue; }
         bout_end(s, i);
         if (want && !c->keyed && tx_rand_below(&s->cloud.rng, 5u + act(s) / 6u) == 0u)
@@ -421,7 +423,8 @@ TX_AUDIO_CODE static void crickets_render_raw(void *st, int32_t *mix, unsigned n
         for (i = 0; i < NFAR; i++) {
             uint32_t ph = s->vph[i];
             s->vph[i] += s->vinc[i] + (s->vinc[i] >> 4) * (i & 3);   /* spread +-10 % (ours) */
-            if (g && !--s->fbl[i]) {                         /* each sings in bouts too */
+            if (g && (s->fsing[i] || tx_cloud_tick(&s->cloud)) && !--s->fbl[i]) {   /* each sings in bouts too (DIVIDE
+                                                              * below x1: its pauses longer) */
                 s->fsing[i] ^= 1u;
                 s->fbl[i] = s->fsing[i] ? tx_pop_bout(&LAW, &s->cloud.rng, act(s), 2u) : tx_pop_pause(&LAW, &s->cloud.rng, act(s));
             }

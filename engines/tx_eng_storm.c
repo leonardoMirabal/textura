@@ -250,6 +250,7 @@ static void storm_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void storm_param(void *st, uint8_t id, uint8_t val)
 {
     storm_t *s = (storm_t *)st;
+    if (id == TX_PID_RATE && s->rain) s->rain->param(s->arena, id, val);   /* (DIVIDE: its rain's too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) return;                      /* one flash, the rain's heroes fixed (RAIN_P) */
     if (id == TX_PID_LEVEL) {
@@ -281,9 +282,12 @@ TX_AUDIO_CODE static void storm_render(void *st, int32_t *mix, unsigned n)
     unsigned k, i, j, held;
     int32_t *buf = s->buf, z;
     uint16_t d0 = s->dropped;
+    int tk;
     if (n > TX_BLOCK) n = TX_BLOCK;
     if (s->dirty) rain_setup(s);
     k = tx_cloud_block(&s->cloud, s->ev, n);
+    tk = tx_cloud_tick(&s->cloud);                           /* (DIVIDE below x1: the squall's course, the flashes'
+                                                              * waits, the gusts and the rain's sheets that much slower) */
     if (!k && s->quiet) return;                              /* silent and nothing new */
     for (j = 0; j < n; j++) buf[j] = 0;
     held = tx_cloud_held(&s->cloud);
@@ -296,7 +300,7 @@ TX_AUDIO_CODE static void storm_render(void *st, int32_t *mix, unsigned n)
         else strike(s, s->ev[i].vel);
     }
     if (s->pend && !s->fl.active) { strike(s, s->pend); s->pend = 0; }
-    if (s->p[P_PASSING]) sq_block(s, n, held);
+    if (s->p[P_PASSING]) sq_block(s, tk ? n : 0u, held);
     if (s->rain) {                                           /* the rain follows the storm, thinning out after it */
         int32_t r0 = s->rf, dr;
         if (held) s->rf += (32767 - s->rf + 7) >> 3;            /* (back in ~50 ms) */
@@ -318,7 +322,7 @@ TX_AUDIO_CODE static void storm_render(void *st, int32_t *mix, unsigned n)
         if (s->p[P_FLASH] != 64u)                            /* FLASHES: x 2^(+-2) over it */
             per_min_q8 = (per_min_q8 * tx_exp2(((int32_t)s->p[P_FLASH] - 64) * 2048 + (12 << 16))) >> 12;
         if (!per_min_q8) per_min_q8 = 1;
-        if (s->next > n) s->next -= n;
+        if (s->next > n) { if (tk) s->next -= n; }
         else {
             if (s->next && !s->fl.active) strike(s, 64u + (tx_rand(r) >> 26));   /* (not over a rolling one) */
             s->next = tx_cloud_exp_q8(&s->cloud, (677376000u / per_min_q8) << 8) >> 8;   /* mean 60 fs / rate */
@@ -330,7 +334,7 @@ TX_AUDIO_CODE static void storm_render(void *st, int32_t *mix, unsigned n)
         int32_t g, ul = s->u_l2 + s->uw;                    /* (WIND over it: 28 m/s at most, as the wind's) */
         uint32_t al;
         ul = ul > 315050 ? 315050 : ul;
-        s->gust += ((tx_rand_s15(r) * 3) >> 6) - (s->gust >> 7);   /* AR(1), ~0.3 Hz */
+        if (tk) s->gust += ((tx_rand_s15(r) * 3) >> 6) - (s->gust >> 7);   /* AR(1), ~0.3 Hz */
         s->gust = s->gust > 13107 ? 13107 : s->gust < -13107 ? -13107 : s->gust;
         s->flut += (tx_rand_s15(r) - s->flut) >> 2;
         al = tx_exp2(3 * (ul - 217706 + (int32_t)(((int64_t)s->gust * 32768) >> 15) / 3) + (16 << 16));   /* (u / 10)^3, Q16 */
@@ -343,7 +347,7 @@ TX_AUDIO_CODE static void storm_render(void *st, int32_t *mix, unsigned n)
     if (s->rain && s->rid >= 0) {                            /* rain sheets: in a gust the rain comes in harder, in
                                                               * waves of a second or so (ours: the references' 0.5-4 Hz) */
         int32_t v;
-        s->sheet += ((tx_rand_s15(r) * SHEET_IN) >> 6) - (s->sheet >> 5);
+        if (tk) s->sheet += ((tx_rand_s15(r) * SHEET_IN) >> 6) - (s->sheet >> 5);
         s->sheet = s->sheet > 32767 ? 32767 : s->sheet < -32767 ? -32767 : s->sheet;
         if (!s->rtick--) {
             s->rtick = 1;

@@ -145,6 +145,7 @@ static void rw_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void rw_param(void *st, uint8_t id, uint8_t val)
 {
     rw_t *s = (rw_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         uint32_t cut, i;
@@ -232,7 +233,8 @@ TX_AUDIO_CODE static void rw_render(void *st, int32_t *mix, unsigned n)
         uint32_t lam[NC], mu[NC];
         unsigned c, room;
         for (c = 0; c < NC; c++) {
-            lam[c] = (uint32_t)(((uint64_t)s->lam_q8[c] * (uint32_t)w) >> 15);
+            lam[c] = tx_cloud_thin(&s->cloud, (uint32_t)(((uint64_t)s->lam_q8[c] * (uint32_t)w) >> 15));   /* (DIVIDE
+                                                              * below x1: the drops that much rarer, each as it was) */
             mu[c] = (lam[c] >> 4) * n / 2756u;               /* expected in this block, Q8 (fs / 16 = 2756) */
         }
         /* large and very large: few, all explicit */

@@ -126,6 +126,7 @@ static void aeol_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void aeol_param(void *st, uint8_t id, uint8_t val)
 {
     aeol_t *s = (aeol_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
@@ -157,15 +158,18 @@ TX_AUDIO_CODE static void aeol_render(void *st, int32_t *mix, unsigned n)
     unsigned k, i, j, nlive = 0;
     int32_t *buf = s->buf, wl2, wake = 0;
     uint32_t u, d, fl, q;
+    int tk;
     uint16_t d0 = s->dropped;
     if (n > TX_BLOCK) n = TX_BLOCK;
     for (j = 0; j < n; j++) buf[j] = 0;
     k = tx_cloud_block(&s->cloud, s->ev, n);
     for (i = 0; i < k; i++) pluck(s, &s->ev[i]);
     /* the wind now: u (1 + gust); the gust a slow random walk back to 0 */
-    s->gust += ((tx_rand_s15(&s->cloud.rng) * s->gsd) >> 17) - (s->gust >> 7);   /* AR(1), tau 0.74 s: sd ~ 8 steps = GUST x 40 % */
+    tk = tx_cloud_tick(&s->cloud);                           /* (DIVIDE below x1: the wind's walk and its gusts that much
+                                                              * slower; the buffeting, the sound's own, real time) */
+    if (tk) s->gust += ((tx_rand_s15(&s->cloud.rng) * s->gsd) >> 17) - (s->gust >> 7);   /* AR(1), tau 0.74 s: sd ~ 8 steps = GUST x 40 % */
     s->gust = s->gust > 26214 ? 26214 : s->gust < -26214 ? -26214 : s->gust;
-    {   /* gust events and the turbulence's buffeting */
+    if (tk) {   /* gust events */
         tx_rng_t *r = &s->cloud.rng;
         uint32_t pr = 57u + (uint32_t)s->p[P_GUST] * 2u;    /* per block, /65536: 0.15 .. 0.65 /s */
         if (s->gclu) { s->gclu--; pr *= 3u; }
@@ -183,6 +187,9 @@ TX_AUDIO_CODE static void aeol_render(void *st, int32_t *mix, unsigned n)
          * what there is so far, a 32-bit division per block) */
         if (s->gn < 2048u) s->gn++;
         s->gmean += (s->gcur - s->gmean) / (int32_t)(s->gn < 256u ? 256u : s->gn);
+    }
+    {   /* the turbulence's buffeting */
+        tx_rng_t *r = &s->cloud.rng;
         s->tb += ((tx_rand_s15(r) * 3) / 4 - s->tb) >> 1;    /* white at the block rate, two poles: ~5-30 Hz */
         s->tb2 += (s->tb - s->tb2) >> 1;
     }

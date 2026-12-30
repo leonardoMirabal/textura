@@ -122,12 +122,22 @@ void tx_gen_param(tx_gen_t *g, unsigned id, unsigned v)
     if (id == TX_GEN_ACTIVITY && !g->blk) g->a = (int32_t)v << 8;   /* (before its first block: read at the fader, not 64) */
 }
 
+/* the notes' longest hold at this RATE: 1.5 s, slow motion stretched (to 30 s at most) */
+static uint32_t dur_cap(const tx_gen_t *g)
+{
+    uint32_t c = g->rden && g->rnum < g->rden ? 66150u / g->rnum * g->rden : 66150u;
+    return c > 1323000u ? 1323000u : c;
+}
+
 void tx_gen_rate(tx_gen_t *g, unsigned num, unsigned den)
 {
-    if (!num || !den || num == den) { g->rnum = 0; g->rden = 0; return; }
+    unsigned k;
+    if (!num || !den || num == den) num = den = 0;
     if (num == g->rnum && den == g->rden) return;
     g->rnum = (uint16_t)num; g->rden = (uint16_t)den;
     g->vrem = 0; g->vblk = 0;
+    for (k = 0; k < g->noff; k++) if (g->off[k].wait > dur_cap(g)) g->off[k].wait = dur_cap(g);   /* (back from a slow
+                                                             * RATE: no note held on minutes into the faster one) */
 }
 
 /* the next note: its pitch (semitones above ROOT) */
@@ -274,8 +284,9 @@ unsigned tx_gen_block(tx_gen_t *g, unsigned n, tx_gen_ev_t *ev, unsigned max, ui
                                                              /* (the excited rate held at 25 /s, 1.25 x the top: on the
                                                              * even curve the top is reached often, and a burst over it
                                                              * would rattle, 40+ notes in a second) */
-        if (slow || fast) {                                  /* a RATE: the base rate scaled (fast: up to the top's), the
-                                                             * flurries' excitation as it is; the integral's fraction kept */
+        if (slow || fast) {                                  /* a RATE: the base rate scaled (fast: up to the top's, the
+                                                             * flurries' excitation as it is; slow: it too); the
+                                                             * integral's fraction kept */
             uint32_t lb = (uint32_t)(((uint64_t)lam * (65536u - n16)) >> 16), e = (uint32_t)g->exc, f;
             if (fast) {
                 uint32_t top = (uint32_t)(((uint64_t)5120u * (65536u - n16)) >> 16);
@@ -286,15 +297,19 @@ unsigned tx_gen_block(tx_gen_t *g, unsigned n, tx_gen_ev_t *ev, unsigned max, ui
             if (lb + e > 6400u) e = lb < 6400u ? 6400u - lb : 0u;
             if (lb > 6400u) lb = 6400u;
             f = lb * n * 380u;
-            if (slow) f = f / g->rden * g->rnum + (f % g->rden) * g->rnum / g->rden;
-            f += e * n * 380u;
+            if (slow) {                                      /* (slow: the flurries too, in slow motion: their rate
+                                                             * scaled, their decay at the virtual blocks below) */
+                f += e * n * 380u;
+                f = f / g->rden * g->rnum + (f % g->rden) * g->rnum / g->rden;
+            } else
+                f += e * n * 380u;
             g->ifr += f & 0xFFFFu;
             inc = (f >> 16) + (g->ifr >> 16);
             g->ifr &= 0xFFFFu;
         }
         inc = (inc * (uint32_t)(4096 + g->rlean)) >> 12;   /* (a GROOVE: the rate leans toward its pulse; 0: exact) */
         g->acc += inc;
-        g->exc -= (int32_t)(((uint32_t)g->exc * 950u) >> 16) + (g->exc > 0);   /* tau 0.4 s */
+        if (stepw) g->exc -= (int32_t)(((uint32_t)g->exc * 950u) >> 16) + (g->exc > 0);   /* tau 0.4 s */
         if (g->exc < 0) g->exc = 0;
         if (g->since >= 29u * TX_FS && g->acc < g->thr) g->acc = g->thr;   /* no gap over 29 s: never half a
                                                              * minute of nothing from a lane that plays (at the floor's
@@ -332,7 +347,8 @@ unsigned tx_gen_block(tx_gen_t *g, unsigned n, tx_gen_ev_t *ev, unsigned max, ui
             if (g->mrec_len < TX_GEN_MLEN) g->mrec[g->mrec_len++] = (int8_t)clamp32(p - (g->pc >> 8), -36, 36);
             vel = clamp32(64 + ((g->a - (64 << 8)) >> 9) + (int32_t)tx_rand_below(r, 41u) - 20, 1, 127);
             dur = (gap * 4u) / 5u;
-            dur = dur < 1323u ? 1323u : dur > 66150u ? 66150u : dur;
+            if (slow) dur = dur / g->rnum * g->rden;         /* (a slow RATE: the notes held that much longer, slow motion) */
+            dur = dur < 1323u ? 1323u : dur > dur_cap(g) ? dur_cap(g) : dur;
             if (g->noff >= TX_GEN_OFFS) {                    /* too many sounding: the oldest released now */
                 if (ne < max) { ev[ne].off = (uint16_t)off; ev[ne].note = g->off[0].note; ev[ne].vel = 0; ne++; }
                 g->off[0] = g->off[--g->noff];

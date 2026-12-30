@@ -264,6 +264,7 @@ static void katy_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void katy_param(void *st, uint8_t id, uint8_t val)
 {
     katy_t *s = (katy_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
@@ -418,7 +419,8 @@ static void field_block(katy_t *s, unsigned n)
     }
     for (i = 0; i < s->limit; i++) {
         singer_t *v = &s->v[i];
-        if (!v->alive || v->stop || --v->bl) continue;
+        if (!v->alive || v->stop || (!v->sing && !tx_cloud_tick(&s->cloud)) || --v->bl) continue;   /* (DIVIDE below x1:
+                                                              * the pauses that much longer; a bout, its song, real time) */
         if (!v->sing) { bout_start(s, i, tx_rand_below(&s->cloud.rng, n)); continue; }
         bout_end(s, i);
         if (want && !v->keyed && tx_rand_below(&s->cloud.rng, 5u) == 0u) v->stop = 1;   /* it leaves (ours: ~5 bouts) */
@@ -483,7 +485,8 @@ TX_AUDIO_CODE static void far_block(katy_t *s, int32_t *mix, unsigned n, int hel
         int32_t amp;
         if (!f->on && i < want && held) far_draw(s, f);
         if (f->on && (i >= want || !held)) { f->on = 0; f->sing = 0; }   /* it goes (its call finishes) */
-        if (f->on && !--f->bl) {                             /* each sings in bouts */
+        if (f->on && (f->sing || tx_cloud_tick(&s->cloud)) && !--f->bl) {   /* each sings in bouts (DIVIDE below x1:
+                                                              * its pauses longer) */
             f->sing ^= 1u;
             f->bl = f->sing ? tx_pop_bout(law(s), &s->cloud.rng, act(s), 2u) : tx_pop_pause(law(s), &s->cloud.rng, act(s));
             if (f->sing) f->cn = (int32_t)tx_rand_below(&s->cloud.rng, n);

@@ -1931,10 +1931,13 @@ faster, never differently. HOW MANY and HOW ACTIVE stay as you set them. The ste
 ÷64 ÷48 ÷32 ÷24 ÷16 ÷12 ÷8 ÷6 ÷4 ÷3 ÷2 ÷1.5 ×1 ×1.5 ×2 ×3 ×4 ×6 ×8 ×12 ×16. It works on the own tempo and on a
 MIDI clock's alike.
 
-- **Slower (÷)**: everything between the events slows: how often sources sound, the pauses between songs and calls,
-  gusts, the slow wander of the sound and of its notes, the groove pulse, the synced LFOs and the envelopes. At ÷64
-  minutes pass between events. What happens inside an event (a drop's ring, a song's notes) keeps its real time, and
-  so does the first event after a start.
+- **Slower (÷)**: slow motion without a change of pitch. Everything between the events slows: how often sources
+  sound (the drops of a shower, the grains of a pour), the pauses between songs and calls, gusts and swells, the
+  flow's surges, the slow wander of the sound and of its notes (the notes held that much longer), the groove pulse,
+  the synced LFOs and the envelopes. At ÷64 minutes pass between events. What happens inside an event (a drop's
+  ring, a song's notes, the wind's flutter) keeps its real time, and so does the first event after a start.
+- It acts at once, while the lanes play and on the keys you hold: no STOP and PLAY needed, and ×1 again is ×1 at
+  once.
 - **Faster (×)**: the lanes' notes, or a classic sound's presses, come faster, never faster than the lane's own
   busiest setting (HOW ACTIVE 9).
 - The header shows it beside the tempo while it is not ×1 ("120.0 /4").

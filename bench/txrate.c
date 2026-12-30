@@ -100,6 +100,10 @@ static double vario(const double *x, uint32_t n, uint32_t lag)
 }
 
 static int dbg;                                           /* -d: each run's event times */
+static double *kfr;                                       /* (set: the run hands its 10 ms K-weighted powers over here, */
+static uint32_t knfr;                                     /* knfr of them; the caller frees them) */
+static int keepfr;
+static int nogen;                                         /* (set: the held key alone, no generator's notes) */
 #define EV_MAX 400000u                                    /* (the events' times kept: the CV's) */
 #define RESUME_S 120u                                     /* (back at x1 after a step: its next event within this) */
 static int run(const snd_t *s, unsigned step, unsigned act, uint32_t seed, unsigned secs, res_t *r)
@@ -170,8 +174,8 @@ static int run(const snd_t *s, unsigned step, unsigned act, uint32_t seed, unsig
             if (relp >= 0 && t >= relp) { e->key(arena, 60, 0, 0); relp = -1; }
         }
         tx_mix_begin(&mx, TX_BLOCK);
-        ne = tx_gen_block(&gen, TX_BLOCK, gev, TX_GEN_EV_MAX, &in);
-        if (iid >= 0) e->param(arena, (uint8_t)iid, in);
+        ne = nogen ? 0u : tx_gen_block(&gen, TX_BLOCK, gev, TX_GEN_EV_MAX, &in);
+        if (iid >= 0 && !nogen) e->param(arena, (uint8_t)iid, in);
         for (j = 0; j < ne && !classic; j++) e->key(arena, gev[j].note, gev[j].vel, gev[j].vel != 0);
         for (j = 0; j < ne && b < nb; j++) if (gev[j].vel) {
             double tn = t + gev[j].off / (double)TX_FS;
@@ -244,8 +248,25 @@ static int run(const snd_t *s, unsigned step, unsigned act, uint32_t seed, unsig
     r->nps = classic ? 0 : nn / (double)secs;
     r->us_mean = usum / nb;
     r->ncv = nn > 30 ? sqrt(fmax(0, ns2 / (nn - 1) - (ns / (nn - 1)) * (ns / (nn - 1)))) / (ns / (nn - 1)) : -1;
-    free(fr); free(ev);
+    if (keepfr) { kfr = fr; knfr = nfr; } else free(fr);
+    free(ev);
     return 0;
+}
+
+/* the level's change over lag (100 ms frames, dB): the mean squared change of a run's 100 ms levels (kfr's) */
+static double env_vario(const double *fr, uint32_t nfr, uint32_t lag)
+{
+    uint32_t n = nfr / 10u, i, j;
+    double *l = malloc(sizeof(double) * (n + 1u)), v;
+    if (!l) return 0;
+    for (i = 0; i < n; i++) {
+        double a = 0;
+        for (j = 0; j < 10u; j++) a += fr[i * 10u + j];
+        l[i] = 10 * log10(a / 10 + 1e-12);
+    }
+    v = vario(l + 20u, n > 20u ? n - 20u : 0u, lag);      /* (the first 2 s out: the wind rising) */
+    free(l);
+    return v;
 }
 
 /* ---- the unit checks */
@@ -297,12 +318,15 @@ static int unit(void)
         for (si = 0; si < sizeof st / sizeof st[0]; si++) {
             static tx_gen_t g1, gd;
             tx_ratio_t r = tx_rate_step(st[si]);
-            uint32_t D = r.den / r.num, nbk = D > 64u ? 40000u : 150000u, b, notes1 = 0, notesd = 0, ns = 0;
+            uint32_t D = r.den / r.num, nbk = D > 64u ? 40000u : 150000u, b, notes1 = 0, notesd = 0, ns = 0, sd;
             uint64_t bd;
             tx_gen_ev_t ev[TX_GEN_EV_MAX];
             uint8_t in;
             double *a1 = malloc(sizeof(double) * nbk), *ad = malloc(sizeof(double) * nbk), w1, wd, nr;
-            tx_gen_init(&g1, 7); tx_gen_init(&gd, 7);
+            for (sd = 7; sd < 11; sd++) {   /* (four seeds: the flurries' counts swing +-40 % over one run; four keep
+                                             * the ratio within its bounds by chance far less often) */
+            ns = 0;
+            tx_gen_init(&g1, sd); tx_gen_init(&gd, sd);
             tx_gen_param(&g1, TX_GEN_ACTIVITY, 40); tx_gen_param(&gd, TX_GEN_ACTIVITY, 40);
             tx_gen_param(&g1, TX_GEN_RANDOM, 80); tx_gen_param(&gd, TX_GEN_RANDOM, 80);   /* (Poisson or over all along,
                                                  * its wander's dips too: x1 and /D draw alike, the same walk in their
@@ -317,6 +341,7 @@ static int unit(void)
                 unsigned ne = tx_gen_block(&gd, TX_BLOCK, ev, TX_GEN_EV_MAX, &in), j;
                 for (j = 0; j < ne; j++) notesd += ev[j].vel != 0;
                 if ((bd + 1) % D == 0 && ns < nbk) ad[ns++] = gd.a;
+            }
             }
             {   /* the change over 1 s and 8 s of x1 against over D x that at /D (its values once a virtual block) */
                 double v1 = vario(a1, nbk, 172u), vd = vario(ad, ns, 172u), u1 = vario(a1, nbk, 1378u), ud = vario(ad, ns, 1378u);
@@ -392,6 +417,25 @@ static int unit(void)
                 if (up < 0.24 || up > 1.5 || dn < 0.5 || dn > 1.8) { printf("FAIL stretch %s\n", sn->name); fails++; }
             }
         }
+    }
+    {   /* DIVIDE is slow motion for a continuous sound too: the wind (a held key, its gusts, its speed's slow walks) at
+         * /16 swells and falls as x1 does over 16 x the time; over 1 s it moves far less than x1 over 1 s (the eddies'
+         * flutter, an event's own sound, keeps its pace) */
+        static const snd_t WC = {"wind", "#wind", 0, {0, 0}};   /* (the wind engine itself: the source's wind adds
+                                                  * its bouts below ACTIVITY 64, lulls D x longer too, silent between) */
+        const snd_t *sn = &WC;
+        double v1[2] = {0, 0}, vd[3] = {0, 0, 0}, q1, q16, qf;
+        res_t r;
+        keepfr = 1; nogen = 1;
+        if (run(sn, TX_RATE_X1, 24, 3, 240, &r)) { printf("FAIL wind: no run\n"); fails++; }
+        else { v1[0] = env_vario(kfr, knfr, 10u); v1[1] = env_vario(kfr, knfr, 40u); free(kfr); }
+        if (run(sn, 8, 24, 3, 3840, &r)) { printf("FAIL wind: no run\n"); fails++; }
+        else { vd[0] = env_vario(kfr, knfr, 160u); vd[1] = env_vario(kfr, knfr, 640u); vd[2] = env_vario(kfr, knfr, 10u); free(kfr); }
+        keepfr = 0; nogen = 0;
+        q1 = v1[0] > 0 ? vd[0] / v1[0] : 0; q16 = v1[1] > 0 ? vd[1] / v1[1] : 0; qf = v1[0] > 0 ? vd[2] / v1[0] : 0;
+        printf("wind /16 a held key, its level's change (dB^2) over 16 s / 64 s against x1's over 1 s / 4 s: %.2f / %.2f "
+               "(%.1f / %.1f at x1); over 1 s at /16: %.2f of x1's\n", q1, q16, v1[0], v1[1], qf);
+        if (q1 < 0.4 || q1 > 2.5 || q16 < 0.4 || q16 > 2.5 || qf > 0.8) { printf("FAIL wind /16\n"); fails++; }
     }
     printf("%s\n", fails ? "txrate -u: FAIL" : "txrate -u: ok");
     return fails ? 1 : 0;

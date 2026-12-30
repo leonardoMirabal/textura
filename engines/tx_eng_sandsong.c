@@ -117,6 +117,7 @@ static void song_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void song_param(void *st, uint8_t id, uint8_t val)
 {
     song_t *s = (song_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
@@ -201,7 +202,7 @@ TX_AUDIO_CODE static void song_render(void *st, int32_t *mix, unsigned n)
             }
             a->sgt = (uint16_t)(d > 3000u ? 3000u : d);      /* (at most ~17 s) */
         }
-        if (a->sgt) a->sgt--;
+        if (a->sgt && tx_cloud_tick(&s->cloud)) a->sgt--;   /* (DIVIDE below x1: surges and stops that much longer) */
         a->flow += held ? (a->sg - a->flow) >> 3 : -((a->flow >> 6) + 1);   /* start ~0.1 s; the avalanche slows and
                                                               * stops over ~1.5-2 s (tau 0.37 s; session 5: no hard stop) */
         if (!held && a->flow < 256) { a->flow = 0; a->alive = 0; a->em = 0xFF; }

@@ -149,6 +149,7 @@ static void cut(gravel_t *s, voice_t *v)
 static void gravel_param(void *st, uint8_t id, uint8_t val)
 {
     gravel_t *s = (gravel_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;

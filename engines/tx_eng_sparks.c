@@ -154,6 +154,7 @@ static void sparks_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void sparks_param(void *st, uint8_t id, uint8_t val)
 {
     sparks_t *s = (sparks_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) s->limit = (uint8_t)(val < 1u ? 1u : val > SPARK_MAX ? SPARK_MAX : val);
     else if (id == TX_PID_LEVEL) s->level = tx_level_q15(val > 127u ? 127u : val);

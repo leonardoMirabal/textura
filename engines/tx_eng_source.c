@@ -2246,6 +2246,7 @@ static void src_param(void *st, uint8_t id, uint8_t val)
     if (id == TX_PID_KEYAT) { s->koff = val; return; }     /* (the next key's sample: kept to the block's end) */
     if (id == TX_PID_RATE) {                                 /* (RATE: its own clocks, and its hosted engines') */
         s->slow = tx_slow_of(val); s->keep = s->slow ? tx_slow_keep(s->slow) : 0u;
+        tx_vary_rate(&s->vy, val);                           /* (its own drift slower too) */
         s->fast = (uint8_t)(val > 128u ? val - 128u : 0u);
         if (!s->fast) s->afast = 0;
         if (s->hst && (!s->hd->e64 || !s->hd->oneshot)) s->hst->param(s->host, id, val);   /* (a held engine's stream

@@ -171,6 +171,7 @@ static int32_t coef_q16(uint32_t f_q8)
 static void chimes_param(void *st, uint8_t id, uint8_t val)
 {
     chimes_t *s = (chimes_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
@@ -311,13 +312,15 @@ TX_AUDIO_CODE static void chimes_render(void *st, int32_t *mix, unsigned n)
     {
         tx_rng_t *r = &s->cloud.rng;
         int32_t target;
-        s->gust += ((tx_rand_s15(r) * (s->p[P_GUST] * 258)) >> 17) - (s->gust >> 6);
+        int tk = tx_cloud_tick(&s->cloud);                   /* (DIVIDE below x1: the wind, its gusts and its strikes
+                                                              * that much slower; a strike's ring real time) */
+        if (tk) s->gust += ((tx_rand_s15(r) * (s->p[P_GUST] * 258)) >> 17) - (s->gust >> 6);
         s->gust = s->gust > 32767 ? 32767 : s->gust < -32767 ? -32767 : s->gust;
         target = (int32_t)s->p[P_WIND] * 258;
         target = target + ((target >> 1) * s->gust >> 15) * 2;
         target = target < 0 ? 0 : target > 32767 ? 32767 : target;
-        s->energy += (target - s->energy) >> 4;
-        if (hanging && s->energy > 64) {
+        if (tk) s->energy += (target - s->energy) >> 4;
+        if (tk && hanging && s->energy > 64) {
             /* rate per block = 20 / s x (E / 1)^2 x tubes / 6 / 172 blocks per s; Q16 probability */
             uint32_t e2 = (uint32_t)((s->energy >> 7) * (s->energy >> 7));   /* E^2, Q16 */
             uint32_t p = e2 * hanging * 20u / 6u / 172u + 26u;  /* + a calm floor ~0.07 / s per tube */

@@ -266,6 +266,7 @@ static void fire_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void fire_param(void *st, uint8_t id, uint8_t val)
 {
     fire_t *s = (fire_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
@@ -407,7 +408,8 @@ TX_AUDIO_CODE static void fire_render(void *st, int32_t *mix, unsigned n)
         any = 1;
     }
     {   /* flicker (E14) + wander + gusts (DRAUGHT) -> the roar gain, sqrt of the summed heat */
-        int32_t d = s->p[P_DRAUGHT] * 258, am, sq, wd;
+        int32_t d = s->p[P_DRAUGHT] * 258, am, sq, wd, tk = tx_cloud_tick(&s->cloud);   /* (DIVIDE below x1: the wander
+                                                              * and the gusts that much slower; the puffs, the flame's own) */
         uint32_t x = (uint32_t)heat;                         /* <= 8 x 2^15 */
         {   /* the puffs: a fire is many flames puffing out of step, so each puff is its own: its period at random
              * within +-0.75 oct of f_p's (log-uniform), its depth 0.3 .. 1.3; a broad peak around f_p, never a
@@ -419,16 +421,18 @@ TX_AUDIO_CODE static void fire_render(void *st, int32_t *mix, unsigned n)
                 s->fdg = 9830 + (int32_t)tx_rand_below(r, 32768u);
             }
         }
-        s->wander += (tx_gauss_q12(r) * 4 - s->wander) >> 5;   /* ~1 Hz */
+        if (tk) s->wander += (tx_gauss_q12(r) * 4 - s->wander) >> 5;   /* ~1 Hz */
         wd = (s->wander * (2048 + (d >> 3))) >> 12;          /* (a chimney's draw swells it deeper) */
         if (s->k->chim) wd *= s->k->chim;
         /* gusts (DRAUGHT): a gust comes now and then (~0.1 .. 1.4 /s), lasts ~0.5 .. 2 s, and blows harder in a draught;
          * the roar follows it within ~0.1 s */
-        if (s->p[P_DRAUGHT] && (tx_rand(r) >> 20) < (uint32_t)s->p[P_DRAUGHT] / 8u + 1u)
-            s->gtg += 8192 + (int32_t)tx_rand_below(r, 16384u);
-        s->gtg -= (s->gtg >> 7) + (s->gtg > 0);
-        if (s->gtg > 32768) s->gtg = 32768;
-        s->gust += (s->gtg - s->gust) >> 4;
+        if (tk) {
+            if (s->p[P_DRAUGHT] && (tx_rand(r) >> 20) < (uint32_t)s->p[P_DRAUGHT] / 8u + 1u)
+                s->gtg += 8192 + (int32_t)tx_rand_below(r, 16384u);
+            s->gtg -= (s->gtg >> 7) + (s->gtg > 0);
+            if (s->gtg > 32768) s->gtg = 32768;
+            s->gust += (s->gtg - s->gust) >> 4;
+        }
         {
             int32_t fd = 6554 + (d >> 1);
             if (s->k->flick != 128u) fd = (fd * s->k->flick) >> 7;

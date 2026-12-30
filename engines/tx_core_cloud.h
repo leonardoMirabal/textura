@@ -81,9 +81,10 @@ typedef struct {
     uint32_t total;                /* events since init */
     uint32_t pend_full;            /* burst / aftershock events lost to a full store */
     uint16_t last_events, last_dropped;   /* of the last block (dropped: over TX_CLOUD_EV_MAX) */
-    uint8_t koff, slow, kpad[2];   /* TX_PID_KEYAT: the next press's sample in the coming block (tx_cloud_keyat); slow:
+    uint8_t koff, slow, tk, kpad;   /* TX_PID_KEYAT: the next press's sample in the coming block (tx_cloud_keyat); slow:
                                     * TX_PID_RATE's slowing (tx_cloud_rateat: 0 none) */
     uint32_t keep;                 /* (slow: a stream event's chance to be kept, Q32) */
+    uint32_t sacc;                 /* (slow: the engine's slow walks' carry, tx_cloud_tick) */
 } tx_cloud_t;
 
 typedef struct {
@@ -118,6 +119,13 @@ static inline int tx_cloud_rateat(tx_cloud_t *c, uint8_t id, uint8_t val)
     c->keep = tx_slow_keep(c->slow);
     return 1;
 }
+/* DIVIDE below x1, for an engine's own slow motions (its weather's walks, its gusts, its swells): 1 when they step this
+ * block (every block at x1; else once every D blocks, the carry exact over any span): this block's, as tx_cloud_block drew
+ * it (read it as often as needed) */
+static inline int tx_cloud_tick(const tx_cloud_t *c) { return !c->slow || c->tk; }   /* (tx_cloud_block sets tk) */
+/* DIVIDE below x1, for an engine's own event rates (its drops, its grains: not the cloud's streams): rate x the chance
+ * an event is kept (a thinned Poisson stream stays Poisson at the slower rate); x1: as it is */
+static inline uint32_t tx_cloud_thin(const tx_cloud_t *c, uint32_t rate) { return c->slow ? (uint32_t)(((uint64_t)rate * c->keep) >> 32) : rate; }
 TX_AUDIO_CODE unsigned tx_cloud_block(tx_cloud_t *c, tx_event_t *ev, unsigned n);   /* -> events, by offset */
 unsigned tx_cloud_held(const tx_cloud_t *c);                   /* keys held now */
 uint32_t tx_cloud_level(const tx_cloud_t *c);                  /* held keys + released keys' fades, Q15 per key */

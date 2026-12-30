@@ -356,6 +356,8 @@ static void eng_host_report(void);              /* engine.c: the engines' host c
  *   T expect sound       fails unless what the engines and effects run with is what the panel says (frodhes.c)
  *   T expect state K V   fails unless the state K (frodhes.c host_state: header, page, card0..3, oct, ...) reads V
  *                        (V: one word, '_' for a space)
+ *   T expect value K OP N  fails unless the state K, read as a whole number, is OP (< or >) N (Textura: counts, as
+ *                        the evw lanes' events in a window)
  *   T usblink V          the USB link up (1, the default) or the cable out (0): the pitch bend resets (frodhes.c)
  *   T web V              the web panel's LFO click (1: a click latches mod learn, as web/app.js; Textura)
  *   T govpool US         the CPU governor's pool, us a block (0: the device's; Textura: to watch it act)
@@ -372,7 +374,7 @@ static void eng_host_report(void);              /* engine.c: the engines' host c
  *   T pedal RAW          the pedal jack's raw reading (0..1023; 985 = nothing plugged in)
  * With FRODHES_FLASH=FILE the flash is kept in FILE across runs (host_flash_load / host_flash_save). */
 enum { EV_KEYS, EV_BTN, EV_PRESS, EV_RELEASE, EV_TURN, EV_MIDI, EV_SHOT, EV_EXP_LED, EV_EXP_RMS, EV_EXP_PRESET,
-       EV_EXP_SOUND, EV_EXP_STATE, EV_DUMP, EV_USBREC, EV_USBLINK, EV_VKEY, EV_TRS,
+       EV_EXP_SOUND, EV_EXP_STATE, EV_EXP_VALUE, EV_DUMP, EV_USBREC, EV_USBLINK, EV_VKEY, EV_TRS,
        EV_VEL, EV_XKEY, EV_PAD, EV_FADER, EV_WHEEL, EV_PEDAL, EV_STALL, EV_RLOAD, EV_WEB, EV_GOVPOOL, EV_EXP_JUMP, EV_EXP_DROP, EV_EXP_CUT, EV_EXP_IMAGE };
 static void ui_click_learn_set(int on);          /* (Textura's ui.c: "T web V") */
 static void host_gov_pool(uint32_t us);         /* (Textura's textura.c: "T govpool US") */
@@ -458,6 +460,9 @@ static void read_script(const char *path)
                 if (sscanf(line, "%*u %*s %*s %23s %39s", e.key, e.val) != 2) continue;
                 for (u = e.val; *u; u++) if (*u == '_') *u = ' ';
                 e.kind = EV_EXP_STATE;
+            }
+            else if (!strcmp(sub, "value") && sscanf(line, "%*u %*s %*s %23s %3s %d", e.key, op, &e.a) == 3) {
+                e.kind = EV_EXP_VALUE; e.op = op[0];
             }
             else if (!strcmp(sub, "led")) { e.kind = EV_EXP_LED; sscanf(line, "%*u %*s %*s %d %d", &e.a, &e.b); }
             else if ((!strcmp(sub, "rms") || !strcmp(sub, "mrms") || !strcmp(sub, "srms"))
@@ -645,6 +650,15 @@ static void host_ms(void)
             if (host_state(e->key, v, sizeof v)) { printf("%6u ms  FAIL expect state %s: no such state\n", fm1_ms, e->key); host_fails++; }
             else if (strcmp(v, want)) { printf("%6u ms  FAIL expect state %s = \"%s\" (is \"%s\")\n", fm1_ms, e->key, want, v); host_fails++; }
             else printf("%6u ms  ok   expect state %s = \"%s\"\n", fm1_ms, e->key, v);
+            break;
+        }
+        case EV_EXP_VALUE: {
+            char v[64];
+            long x;
+            if (host_state(e->key, v, sizeof v)) { printf("%6u ms  FAIL expect value %s: no such state\n", fm1_ms, e->key); host_fails++; break; }
+            x = strtol(v, 0, 10);
+            if (e->op == '<' ? !(x < e->a) : !(x > e->a)) { printf("%6u ms  FAIL expect value %s %c %d (is %ld)\n", fm1_ms, e->key, e->op, e->a, x); host_fails++; }
+            else printf("%6u ms  ok   expect value %s %c %d (%ld)\n", fm1_ms, e->key, e->op, e->a, x);
             break;
         }
         case EV_DUMP: host_dump(); break;

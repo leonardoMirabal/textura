@@ -179,6 +179,7 @@ static void crumple_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void crumple_param(void *st, uint8_t id, uint8_t val)
 {
     crumple_t *s = (crumple_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
@@ -280,7 +281,7 @@ TX_AUDIO_CODE static void crumple_render(void *st, int32_t *mix, unsigned n)
     }
     {   /* the burst walks (ours): one-poles of normal draws at 30 ms / 300 ms / 3 s, Q12 */
         static const uint8_t SH[3] = {2, 6, 9};              /* 1 - exp(-5.8 ms / tau) ~ 2^-2.4, 2^-5.7, 2^-9 */
-        for (i = 0; i < 3; i++) s->walk[i] += ((tx_gauss_q12(r) * (1 << (SH[i] >> 1))) - s->walk[i]) >> SH[i];
+        for (i = 0; i < 3; i++) if (!i || tx_cloud_tick(&s->cloud)) s->walk[i] += ((tx_gauss_q12(r) * (1 << (SH[i] >> 1))) - s->walk[i]) >> SH[i];
     }
     for (i = 0; i < NS; i++) {
         sheet_t *h = &s->sh[i];

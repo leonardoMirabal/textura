@@ -193,6 +193,8 @@ static void emit(tx_cloud_t *c, tx_event_t *ev, unsigned *k, unsigned *drop, uin
 TX_AUDIO_CODE unsigned tx_cloud_block(tx_cloud_t *c, tx_event_t *ev, unsigned n)
 {
     unsigned i, k = 0, drop = 0;
+    c->tk = (uint8_t)(c->slow ? tx_slow_tick(&c->sacc, c->keep) : 1);   /* (DIVIDE below x1: the engine's slow motions
+                                                              * step this block: tx_cloud_tick) */
     for (i = 0; i < TX_CLOUD_EMITTERS; i++) {               /* streams of the held keys */
         tx_emitter_t *e = &c->em[i];
         unsigned guard = 0;

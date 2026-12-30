@@ -594,6 +594,12 @@ static int host_state(const char *key, char *v, unsigned n)
 #ifndef DINGHY_WEB
     else if (sscanf(key, "ev%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%u", host_lev[k]);   /* the lane's engine
                                                  * events so far, as its blocks reported them (the EVENTS lines') */
+    else if (sscanf(key, "evw%u%c", &k, &c) == 1 && k < SC_N) {   /* the lane's engine events since this was read last
+                                                 * (a window's count: "expect value") */
+        static uint32_t mark[LN_N];
+        snprintf(v, n, "%u", host_lev[k] - mark[k]);
+        mark[k] = host_lev[k];
+    }
     else if (sscanf(key, "lvl%u%c", &k, &c) == 1 && k < SC_N) {   /* the lane's level since this was read last: its
                                                  * blocks' peaks, their power's mean, dBFS (-200: silent) */
         double m = host_lpn[k] ? host_lp2[k] / host_lpn[k] : 0.0;

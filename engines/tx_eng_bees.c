@@ -191,6 +191,7 @@ static void bees_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void bees_param(void *st, uint8_t id, uint8_t val)
 {
     bees_t *s = (bees_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
@@ -280,7 +281,7 @@ static void fly(bees_t *s, bug_t *b, int32_t *g1, int32_t *mix1)
     {   /* the wingbeat is no oscillator: it wanders with the insect's effort (sd ~5 %, ~1 Hz) and flutters stroke to
          * stroke (+-2 %, ~6 Hz) (ours; session 5: "a tonal oscillator", flat harmonics on the spectrogram) */
         int32_t w;
-        b->fw1 += (tx_rand_s15(r) - b->fw1) >> 7;
+        if (tx_cloud_tick(&s->cloud)) b->fw1 += (tx_rand_s15(r) - b->fw1) >> 7;   /* (DIVIDE below x1: the effort slower) */
         b->fw2 += (tx_rand_s15(r) - b->fw2) >> 4;
         w = 32768 + ((b->fw1 * 3) >> 1) + ((b->fw2 * 3) >> 4);   /* sd ~5 % (peaks ~+-10 %); fw2 ~+-2 % */
         ratio = (int32_t)(((int64_t)ratio * w) >> 15);

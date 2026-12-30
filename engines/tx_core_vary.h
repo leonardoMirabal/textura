@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include "tx_core_math.h"
 #include "tx_core_trim.h"
+#include "tx_rate.h"
 
 #define TX_DB10(x) ((int32_t)(x) * 1089)       /* tenths of a dB -> log2 Q16 (65536 / 60.206) */
 
@@ -28,9 +29,11 @@ typedef struct {
     int32_t cl, ct;                             /* the press character as it moves (log2 Q16) */
     int32_t gl, gh;                             /* the gains reached at the last block's end, Q12 */
     int32_t lp;                                 /* the split's low part */
-    uint32_t walk;                              /* blocks to the next drift target */
+    uint16_t walk;                              /* blocks to the next drift target */
     uint8_t k;                                  /* the split's pole: 2^-k */
     uint8_t pos, dk_l[8], dk_t[8];              /* the decks of press levels and tilts (strata 0..7), the next card */
+    uint16_t keep, sacc;                        /* DIVIDE below x1 (tx_vary_rate): the drift steps once every 2^16 / keep
+                                                 * blocks, its carry; keep 0: every block, x1 (16 bits: no state grown) */
 } tx_vary_t;
 
 /* lo_db10 .. hi_db10: the press level range; tilt_db10: +- between the parts; drift_db10: +- slow wander (level and
@@ -87,20 +90,30 @@ static inline int32_t tx_vary_drift(const tx_vary_t *v) { return v->dt; }
 /* u x 2^(l2 / 65536), |l2| < 8 octaves (event rate: a 64-bit product) */
 static inline uint32_t tx_vary_scale(uint32_t u, int32_t l2) { return (uint32_t)(((uint64_t)u * tx_exp2(l2 + (16 << 16))) >> 16); }
 
+/* an engine's TX_PID_RATE (DIVIDE): below x1 the slow drift wanders that much slower (the press character, an event's
+ * own, keeps real time) */
+static inline void tx_vary_rate(tx_vary_t *v, uint8_t val)
+{
+    uint8_t sl = tx_slow_of(val);
+    v->keep = (uint16_t)(sl ? tx_slow_keep(sl) >> 16 : 0u);   /* (slow 1: 62757, under 2^16) */
+}
+
 TX_AUDIO_CODE static inline void tx_vary_block(tx_vary_t *v, int32_t *x, unsigned n)
 {
     int32_t gl, gh, dgl, dgh, l, tl, th, lp = v->lp, r = (1 << v->k) - 1;
     unsigned j, k = v->k;
-    if (!v->walk) {                                         /* the next drift target, 2 .. 6 s away */
-        int32_t a = v->drift - (int32_t)(((int64_t)(tx_rand(&v->rng) >> 16) * (v->drift - (v->drift >> 2))) >> 16);
-        int32_t b = v->drift - (int32_t)(((int64_t)(tx_rand(&v->rng) >> 16) * (v->drift - (v->drift >> 2))) >> 16);
-        v->dl_t = v->dl_t > 0 ? -a : a;                     /* each target on the other side, 0.25 .. 1 x drift: */
-        v->dt_t = (tx_rand(&v->rng) & 1u) ? b : -b;         /* the level swings, the tone wanders */
-        v->walk = 345u + tx_rand_below(&v->rng, 689u);
+    if (!v->keep || (v->sacc = (uint16_t)(v->sacc + v->keep)) < v->keep) {                  /* (DIVIDE below x1: the drift steps only now and then) */
+        if (!v->walk) {                                     /* the next drift target, 2 .. 6 s away */
+            int32_t a = v->drift - (int32_t)(((int64_t)(tx_rand(&v->rng) >> 16) * (v->drift - (v->drift >> 2))) >> 16);
+            int32_t b = v->drift - (int32_t)(((int64_t)(tx_rand(&v->rng) >> 16) * (v->drift - (v->drift >> 2))) >> 16);
+            v->dl_t = v->dl_t > 0 ? -a : a;                 /* each target on the other side, 0.25 .. 1 x drift: */
+            v->dt_t = (tx_rand(&v->rng) & 1u) ? b : -b;     /* the level swings, the tone wanders */
+            v->walk = (uint16_t)(345u + tx_rand_below(&v->rng, 689u));
+        }
+        v->walk--;
+        v->dl += (v->dl_t - v->dl) >> 8;                    /* ~1.5 s */
+        v->dt += (v->dt_t - v->dt) >> 8;
     }
-    v->walk--;
-    v->dl += (v->dl_t - v->dl) >> 8;                        /* ~1.5 s */
-    v->dt += (v->dt_t - v->dt) >> 8;
     v->cl += (v->pl - v->cl) >> 3;                          /* ~45 ms */
     v->ct += (v->pt - v->ct) >> 3;
     {   /* the tilt t (log2) shared out +-t/2, less 0.5 log2(cosh-like (2^t + 2^-t) / 2): a balanced sound keeps its

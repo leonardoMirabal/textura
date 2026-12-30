@@ -1,0 +1,38 @@
+# DIVIDE live (rate.c, CC 13 on the globals' channel): a change reaches every lane within a block, mid-play, with no
+# STOP / PLAY: the held key's sound and the generator's lanes play slow motion at once (the events that much rarer, each
+# event's own sound as it was) and x1 again from /16 is x1 at once. evw0: lane 1's engine events since the last read
+# a held key (lane 1, no generator): 10 s at x1, 10 s at /16 (the key held on), 10 s at x1 again
+2000 keys 0x80
+3000 expect value evw0 > -1
+13000 expect value evw0 > 6
+13000 midi 0xB4 13 42
+13100 expect state ratepv0 64
+13100 expect value evw0 > -1
+23100 expect value evw0 < 4
+23100 midi 0xB4 13 85
+23200 expect state ratepv0 128
+23200 expect value evw0 > -1
+33200 expect value evw0 > 6
+33300 keys 0
+# the generator's lanes (REC), lane 3 (water drops) at HOW MANY 127, HOW ACTIVE 100: 10 s at x1, 10 s at /16 (the
+# lanes playing on, never stopped), then x1 again: its first 2 s already as busy as x1's. (Lane 1's rain at its densest
+# is no count: each drop voice stands for many, thinned at x1 by its CPU cap, at /16 not)
+33400 btn 13
+33500 midi 0xB2 21 127
+33500 midi 0xB2 22 100
+36000 expect value evw2 > -1
+46000 expect value evw2 > 600
+46000 midi 0xB4 13 42
+46100 expect state genrate2 1/16
+46100 expect state ratepv2 64
+46100 expect value evw2 > -1
+56100 expect value evw2 < 150
+56100 expect state run2 1
+56100 midi 0xB4 13 85
+56200 expect state genrate2 1/1
+56200 expect state ratepv2 128
+56200 expect value evw2 > -1
+58200 expect value evw2 > 120
+68200 expect value evw2 > 600
+68200 expect state run2 1
+68300 end

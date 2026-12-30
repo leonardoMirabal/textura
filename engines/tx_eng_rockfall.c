@@ -156,6 +156,7 @@ static void rock_key(void *st, uint8_t note, uint8_t vel, uint8_t on)
 static void rock_param(void *st, uint8_t id, uint8_t val)
 {
     rock_t *s = (rock_t *)st;
+    if (id == TX_PID_RATE) tx_vary_rate(&s->vy, val);       /* (DIVIDE: the drift slower too) */
     if (tx_cloud_keyat(&s->cloud, id, val) || tx_cloud_rateat(&s->cloud, id, val)) return;   /* (TX_PID_KEYAT, TX_PID_RATE) */
     if (id == TX_PID_PARTICLES) {
         unsigned i;
