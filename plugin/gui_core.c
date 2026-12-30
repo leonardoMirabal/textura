@@ -1579,68 +1579,81 @@ static void draw_place_head(txg_t *g, frui_canvas *c)
         wid_add2(g, TXG_W_COLDOT, k, (uint32_t)l->eng, 0, xx - 10.f, y + 14.f, 20.f, 20.f);
     }
 }
-/* the lanes' labels on a place (pts: the dots, on: drawn): right, left, above, below the dot ... at two distances: the
- * first place clear of the dots, the other labels and the edges (y0 .. y1), the selected lane's first. Lanes on one
- * spot (within 8 px) share a label: the selected (or hovered) one named, the others by number */
+/* the lanes' labels on a place (pts: the dots, on: drawn): right, left, above, below the dot and the four corners, at
+ * four distances (the further ones on a thin line from the dot): the first place clear of every dot (the selected's
+ * ring), the other labels (2 px) and the edges (y0 .. y1), the selected lane's first; its name, else its number only;
+ * none where not even that fits. Lanes on one spot (within 8 px) share a label: the selected (or hovered) one named,
+ * the others by number */
 static void place_labels(txg_t *g, frui_canvas *c, float (*pts)[2], const int *on, float y0, float y1)
 {
     float boxes[TXP_LANES * 2][4];
-    int nb = 0, k, order[TXP_LANES], no = 0, crowd = n_used(g) > MAP_CROWD, done[TXP_LANES] = {0};
-    char t[96];
+    int nb = 0, nd, k, order[TXP_LANES], no = 0, crowd = n_used(g) > MAP_CROWD, done[TXP_LANES] = {0};
+    char t[96], num[48];
     for (k = 0; k < g->nlane; k++) {
+        float e = k == g->sel ? 12.f : 10.f;
         if (!on[k]) continue;
-        boxes[nb][0] = pts[k][0] - 10.f; boxes[nb][1] = pts[k][1] - 10.f; boxes[nb][2] = pts[k][0] + 10.f; boxes[nb][3] = pts[k][1] + 10.f;
+        boxes[nb][0] = pts[k][0] - e; boxes[nb][1] = pts[k][1] - e; boxes[nb][2] = pts[k][0] + e; boxes[nb][3] = pts[k][1] + e;
         nb++;
     }
+    nd = nb;                             /* (the dots' boxes; the labels' after them, 2 px apart) */
     if (g->sel < g->nlane && on[g->sel]) order[no++] = g->sel;
     if (g->hover_kind == TXG_W_DOT && g->hover_lane >= 0 && g->hover_lane < g->nlane && on[g->hover_lane] && g->hover_lane != g->sel)
         order[no++] = g->hover_lane;
     for (k = 0; k < g->nlane; k++) if (on[k] && k != g->sel && !(g->hover_kind == TXG_W_DOT && k == g->hover_lane)) order[no++] = k;
     for (int o = 0; o < no; o++) {
-        float x, y, w, tries[16][2], *at = 0;
-        int named;
+        float x, y, at[2] = {0.f, 0.f}, w = 0.f;
+        int named, got = -1;
         char nm[32];
+        const char *txt = t;
         k = order[o];
         if (done[k]) continue;
         x = pts[k][0]; y = pts[k][1];
         named = !crowd || k == g->sel || (g->hover_kind == TXG_W_DOT && g->hover_lane == k);
         cap_name(nm, g->sn.ui.lane[k].snd, sizeof nm);
-        if (named) snprintf(t, sizeof t, "%d %s", k + 1, nm); else snprintf(t, sizeof t, "%d", k + 1);
+        snprintf(t, sizeof t, "%d %s", k + 1, nm);
+        snprintf(num, sizeof num, "%d", k + 1);
         for (int j = 0; j < g->nlane; j++) {   /* (the lanes on the same spot: by number) */
             float dx = pts[j][0] - x, dy = pts[j][1] - y;
-            size_t n = strlen(t);
+            size_t n = strlen(t), m = strlen(num);
             if (j == k || !on[j] || done[j] || dx * dx + dy * dy > 64.f) continue;
             done[j] = 1;
             snprintf(t + n, sizeof t - n, "  \xC2\xB7  %d", j + 1);
+            snprintf(num + m, sizeof num - m, " \xC2\xB7 %d", j + 1);
         }
         done[k] = 1;
-        w = TW(g, 11.f, 600.f, 0.f, 0, t);
-        for (int ring = 0; ring < 2; ring++) {
-            float d = 13.f + 10.f * (float)ring, u = 8.f + 8.f * (float)ring;
-            float *tr = tries[ring * 8];
-            tr[0] = x + d; tr[1] = y - 6.f; tr[2] = x - d - w; tr[3] = y - 6.f;
-            tr[4] = x - w * 0.5f; tr[5] = y - 16.f - u; tr[6] = x - w * 0.5f; tr[7] = y + 4.f + u;
-            tr[8] = x + d; tr[9] = y - 12.f - u; tr[10] = x - d - w; tr[11] = y + u;
-            tr[12] = x + d; tr[13] = y + u; tr[14] = x - d - w; tr[15] = y - 12.f - u;
+        for (int pass = named ? 0 : 1; pass < 2 && got < 0; pass++) {
+            txt = pass ? num : t;
+            w = TW(g, 11.f, 600.f, 0.f, 0, txt);
+            for (int ring = 0; ring < 4 && got < 0; ring++) {
+                float d = 13.f + 12.f * (float)ring, u = 8.f + 12.f * (float)ring, tr[8][2];
+                tr[0][0] = x + d; tr[0][1] = y - 6.f; tr[1][0] = x - d - w; tr[1][1] = y - 6.f;
+                tr[2][0] = x - w * 0.5f; tr[2][1] = y - 16.f - u; tr[3][0] = x - w * 0.5f; tr[3][1] = y + 4.f + u;
+                tr[4][0] = x + d; tr[4][1] = y - 12.f - u; tr[5][0] = x - d - w; tr[5][1] = y + u;
+                tr[6][0] = x + d; tr[6][1] = y + u; tr[7][0] = x - d - w; tr[7][1] = y - 12.f - u;
+                for (int i = 0; i < 8 && got < 0; i++) {
+                    float b[4] = { tr[i][0] - 2.f, tr[i][1] - 1.f, tr[i][0] + w + 2.f, tr[i][1] + 13.f };
+                    int hit = b[0] < 2.f || b[2] > g->PW - 2.f || b[1] < y0 || b[3] > y1;
+                    for (int j = 0; j < nb && !hit; j++) {
+                        float m = j >= nd ? 2.f : 0.f;
+                        hit = b[0] < boxes[j][2] + m && b[2] > boxes[j][0] - m && b[1] < boxes[j][3] + m && b[3] > boxes[j][1] - m;
+                    }
+                    if (!hit) { at[0] = tr[i][0]; at[1] = tr[i][1]; got = ring; }
+                }
+            }
         }
-        for (int i = 0; i < 16 && !at; i++) {
-            float b[4] = { tries[i][0] - 2.f, tries[i][1] - 1.f, tries[i][0] + w + 2.f, tries[i][1] + 13.f };
-            int hit = b[0] < 2.f || b[2] > g->PW - 2.f || b[1] < y0 || b[3] > y1;
-            for (int j = 0; j < nb && !hit; j++)
-                hit = b[0] < boxes[j][2] && b[2] > boxes[j][0] && b[1] < boxes[j][3] && b[3] > boxes[j][1];
-            if (!hit) at = tries[i];
-        }
-        if (!at) {                       /* no room: the selected lane's label anyway (inside the edges), the others none */
-            if (k != g->sel) continue;
-            at = tries[0];
-            if (at[0] + w > g->PW - 4.f) at = tries[1];
-            if (at[0] < 4.f) at[0] = 4.f;
-        }
+        if (got < 0) continue;           /* (no room even for its number: none, never over another) */
         if (nb < (int)(TXP_LANES * 2)) {
             boxes[nb][0] = at[0] - 2.f; boxes[nb][1] = at[1] - 1.f; boxes[nb][2] = at[0] + w + 2.f; boxes[nb][3] = at[1] + 13.f;
             nb++;
         }
-        TX(g, c, at[0], at[1] + 10.f, 11.f, 600.f, 0.f, 0, k == g->sel ? C_INK : faded(g, k) ? C_FAINT : C_DIM, t);
+        if (got >= 2) {                  /* (out on a line: from the dot's edge to the label's nearest point) */
+            float lx = x < at[0] ? at[0] - 2.f : x > at[0] + w + 2.f ? at[0] + w + 2.f : x,
+                  ly = y < at[1] - 1.f ? at[1] - 1.f : y > at[1] + 13.f ? at[1] + 13.f : y,
+                  dx = lx - x, dy = ly - y, dl = sqrtf(dx * dx + dy * dy), e = k == g->sel ? 11.f : 6.f;
+            if (dl > e + 2.f) LN(g, c, x + dx / dl * e, y + dy / dl * e, lx, ly, 1.f, k == g->sel ? frui_alpha(C_RED, 0.8f) : C_FAINT);
+        }
+        wid_add(g, TXG_W_PLABEL, k, at[0] - 2.f, at[1] - 1.f, w + 4.f, 14.f);
+        TX(g, c, at[0], at[1] + 10.f, 11.f, 600.f, 0.f, 0, k == g->sel ? C_INK : faded(g, k) ? C_FAINT : C_DIM, txt);
     }
 }
 /* the dots: lanes on one spot fanned a few pixels apart, so each one shows and can be taken */
@@ -1692,11 +1705,13 @@ static void draw_map_field(txg_t *g, frui_canvas *c)
         map_pos(g, g->pan[k], g->dist[k], &pts[k][0], &pts[k][1]);
     }
     fan(pts, on, g->nlane);
-    for (k = 0; k < g->nlane; k++) {
-        const txp_ui_lane_t *l = &g->sn.ui.lane[k];
+    for (int o = 0; o <= g->nlane; o++) {   /* (the selected one last: over the others) */
+        const txp_ui_lane_t *l;
         float a, mf;
-        uint32_t col = lane_col(g, k);
-        if (!on[k]) continue;
+        uint32_t col;
+        k = o == g->nlane ? g->sel : o;
+        if (k < 0 || k >= g->nlane || !on[k] || (o < g->nlane && k == g->sel)) continue;
+        l = &g->sn.ui.lane[k]; col = lane_col(g, k);
         a = glow(g, k); mf = faded(g, k) ? 0.25f : 1.f;
         if (l->modm & (TXP_MOD_PAN | TXP_MOD_DIST)) {   /* where the LFO has it now: a red trace off the dot */
             float lx, ly;
@@ -1733,8 +1748,10 @@ static void draw_space(txg_t *g, frui_canvas *c)
     for (int k = 0; k < g->nlane; k++)
         if (used(g, k)) { order[no++] = k; on[k] = 1; sp_pos(g, g->pan[k], g->dist[k], &pts[k][0], &pts[k][1], 0); }
     fan(pts, on, g->nlane);
-    for (int i = 1; i < no; i++)         /* far first */
-        for (int j = i; j > 0 && pts[order[j - 1]][1] > pts[order[j]][1]; j--) { int a = order[j - 1]; order[j - 1] = order[j]; order[j] = a; }
+    for (int i = 1; i < no; i++)         /* far first; the selected one last, over the others */
+        for (int j = i; j > 0 && (order[j - 1] == g->sel || (order[j] != g->sel && pts[order[j - 1]][1] > pts[order[j]][1])); j--) {
+            int a = order[j - 1]; order[j - 1] = order[j]; order[j] = a;
+        }
     for (int o = 0; o < no; o++) {
         int k = order[o];
         const txp_ui_lane_t *l = &g->sn.ui.lane[k];
@@ -4835,7 +4852,7 @@ static const wid_t *hit(const txg_t *g, float x, float y)   /* the last-drawn co
         if (w->kind == TXG_W_DOT || w->kind == TXG_W_PLACE || w->kind == TXG_W_MAPR || w->kind == TXG_W_CMETER || w->kind == TXG_W_TIP ||
             w->kind == TXG_W_FXD || w->kind == TXG_W_MBAR || w->kind == TXG_W_MSG || w->kind == TXG_W_NOMOVE || w->kind == TXG_W_MENU ||
             w->kind == TXG_W_MSM || w->kind == TXG_W_LVL || w->kind == TXG_W_LOGO || w->kind == TXG_W_TOURLIT ||
-            w->kind == TXG_W_GPULSE || w->kind == TXG_W_FPEAK) continue;
+            w->kind == TXG_W_GPULSE || w->kind == TXG_W_FPEAK || w->kind == TXG_W_PLABEL) continue;
         if (x >= w->r[0] && x < w->r[0] + w->r[2] && y >= w->r[1] && y < w->r[1] + w->r[3]) {
             if (w->kind == TXG_W_ROW || w->kind == TXG_W_ROWS) { if (!best || best->kind == TXG_W_ROWS) best = w; continue; }   /* (a row:
                                           * only when nothing in it is hit) */

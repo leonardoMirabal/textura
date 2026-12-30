@@ -96,7 +96,8 @@ enum { TXG_W_NONE, TXG_W_ROW, TXG_W_VOL, TXG_W_MUTE, TXG_W_SOLO, TXG_W_DOT, TXG_
        TXG_W_TKEY, TXG_W_TSTEP, TXG_W_TWELL, TXG_W_TAP, TXG_W_FOLLOW, TXG_W_GROLE, TXG_W_GPULSE,
        TXG_W_FPEAK,   /* (never hit, for the tests: the FILTER's peaks on its curves, a 6 px box round each: the drawer's
                          * HIGH PASS 0, LOW PASS 1, its 0 dB line 2; the strip card's 3, 4, its 0 dB 5) */
-       TXG_W_TRUN };  /* (the tempo panel's transport, beside TAP: RUN / STOP; while a source leads, a message) */
+       TXG_W_TRUN,    /* (the tempo panel's transport, beside TAP: RUN / STOP; while a source leads, a message) */
+       TXG_W_PLABEL };   /* (never hit, for the tests: lane k's name on the MAP or SPACE, its box) */
 
 typedef struct txg txg_t;
 txg_t *txg_new(txp_core *c);             /* NULL: out of memory or the font did not load */
