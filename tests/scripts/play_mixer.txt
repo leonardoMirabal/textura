@@ -1,4 +1,4 @@
-# SEL: PLAY mode (the keys into the selected lane, pitched; OCT = octave; LEDs = every key lit, a held one dim); HOME: the lanes' volumes (K1-K4); SELECT: the SOUND pages, then the lane pages (PAN the 4th); HOME toggles LANDSCAPE / the last page left
+# SEL: PLAY mode (the keys into the selected lane, pitched; OCT = octave; LEDs = every key lit, a held one dim); HOME: the lanes' volumes (K1-K4); SELECT: the SOUND pages, then the lane pages (PAN the 3rd); HOME toggles LANDSCAPE / the last page left
 1700 btn 3
 1720 expect state mode PLAY
 1800 keys 0x80
@@ -23,8 +23,7 @@
 3165 turn 0 1
 3168 turn 0 1
 3170 turn 0 1
-3172 turn 0 1
-3180 expect state page LANES_4/5
+3180 expect state page LANES_3/4
 3260 turn 3 20
 3280 expect state pan1 84
 3560 shot
@@ -35,7 +34,7 @@
 3685 expect led 7 0
 3685 expect state leds OCT+_HOME
 4040 btn 8
-4050 expect state page LANES_4/5
+4050 expect state page LANES_3/4
 4410 btn 8
 4420 expect state page LANDSCAPE
 4430 turn 0 1

@@ -206,7 +206,7 @@ onto the lanes. From there you can put any sound on any lane, from any family, a
 **One page, four knobs.** The screen shows one page at a time, with four cards drawn as rows from K1 at the top to K4
 at the bottom: **K1 to K4 always turn the four cards you see**. The pages, in SELECT order:
 
-TEXTURA (home) · SOUND · HOW MANY · HOW ACTIVE · RATE · PAN · ON / MUTE · PERFORM · COMPRESSOR · COMP RELEASE · DRIVE ·
+TEXTURA (home) · SOUND · HOW MANY · HOW ACTIVE · PAN · ON / MUTE · PERFORM · COMPRESSOR · COMP RELEASE · DRIVE ·
 FILTER · DELAY · DELAY MOTION · GRAINS · GRAIN TONE · REVERB · REVERB SPACE · SHIMMER · M/S · LFO · LFO PHASE ·
 LFO LEVEL · ENV · ENV SHAPE · MOD MATRIX · GROOVE · GROOVE LANES · TEMPO · SCALE · MIDI CLOCK · MIDI IN · OUTPUT ·
 DISPLAY
@@ -217,8 +217,8 @@ in the order the sound goes through them, then movement, then timing and the set
 **Reading the screen.** The top line (the header) names what plays: on the home page the preset's family and its name
 (a `*` after the name means you changed something since it loaded; with no preset loaded, LANDSCAPE and the
 landscape's name). On a lane's pages it shows the lane and its sound; on the LFO, ENV and MATRIX pages which one you
-are editing. At the right: PLAY and the octave in PLAY mode, the tempo (with the MASTER RATE beside it while that is
-not ×1: "120.0 ÷4"), and the battery (three segments; a bolt while USB powers the FM-1).
+are editing. At the right: PLAY and the octave in PLAY mode, the tempo (with [DIVIDE](#divide) beside it while that is
+not ×1: "120.0 /4"), and the battery (three segments; a bolt while USB powers the FM-1).
 
 **Reading a card.** Each card shows its knob (K1 to K4, small), the control's name and its value, large, at the
 right. What is drawn behind the value tells you what kind of control it is:
@@ -312,8 +312,6 @@ far you turn sets the depth (turn back to 0 to remove it). The footer says what 
 of the [mod matrix](#mod-matrix); the footer says MATRIX FULL when all 16 are used, and NOT A MOD TARGET for a card
 that cannot be modulated (a type, FREEZE, a sync ...).
 
-On the RATE page, hold LFO and turn ALGORITHM to learn the MASTER RATE.
-
 ![Learn: LFO held and K2 turned on PERFORM: LOW PASS now reads ~LOW PASS, the footer names the route](manual/img/learn.png)
 
 ### In the browser
@@ -367,9 +365,9 @@ all). **ALGORITHM** opens the sound browser; **OCT− / OCT+** show another lane
 
 ![SOUND, page 2: CLUMPS and LIFE](manual/img/sound2.png)
 
-### The lane pages: HOW MANY, HOW ACTIVE, RATE, PAN, ON / MUTE
+### The lane pages: HOW MANY, HOW ACTIVE, PAN, ON / MUTE
 
-The mixer: five pages after SOUND, each with the four lanes as rows, **K1 to K4 for lanes 1 to 4**. Each row names
+The mixer: four pages after SOUND, each with the four lanes as rows, **K1 to K4 for lanes 1 to 4**. Each row names
 the lane and its sound. SELECT walks through them.
 
 ![HOW MANY](manual/img/howmany.png)
@@ -378,7 +376,6 @@ the lane and its sound. SELECT walks through them.
 | --- | --- | --- |
 | **HOW MANY** | OFF, 1, 2, 4, 10, 19, 32 | How many sources the lane plays (the left white keys) |
 | **HOW ACTIVE** | OFF, 1 .. 9 | How often they sound, 1 rare to 9 busy: the step the right white keys give (F4 is 1, G5 is 9) |
-| **RATE** | ÷256 .. ×1 .. ×16 | The lane's time, slower or faster (see [Rate](#rate)). ALGORITHM on this page is the MASTER RATE, for all four lanes. While the master is not ×1, each row shows what its lane plays at beside its K tag ("= ÷16"; MAX where it is held at ÷256 or ×16) |
 | **PAN** | L64 .. C .. R63 | Where the lane sits, left to right |
 | **ON / MUTE** | ON / MUTED | Turn up: on. Turn down: muted (as holding the lane's black key) |
 
@@ -623,7 +620,7 @@ header shows the slot and its route ("SLOT 1 LFO 1 > FLT LOW ..."); a bar in the
 | Knob | Card | What it does |
 | --- | --- | --- |
 | K1 | **SOURCE** | NONE, LFO 1 to 8, VELOCITY (the last note's), MOD WHEEL (CC 1), AFTERTCH (aftertouch), CC (the MOD CC, CC 2 at first), ACTIVE (the lane's HOW ACTIVE), RANDOM (a new value at each note), CONSTANT, ENV 1 and 2, FOLLOW 1 and 2 |
-| K2 | **TARGET** | A lane's (1 to 4, or ALL LANES) LEVEL, PAN, HOW MANY, HOW ACTIVE or one of its sound's cards; the grain delay's and the reverb's amounts; an LFO's RATE or LEVEL; the DRIVE's AMOUNT, TONE or MIX; the FILTER's HIGH PASS or LOW PASS; the delay's MOD; the GROOVE's AMOUNT; the M/S's MID or SIDE; then the COMPRESSOR's THR, ATTACK, REL, RATIO or MAKEUP; the delay's MOD RATE; the FILTER's LP RESO; the M/S's WIDTH; OUTPUT's BINAURAL AMOUNT; an LFO's PHASE, WIDTH, JITTER or FADE; an envelope's ATTACK, DECAY, RELEASE, SUSTAIN, CURVE or VARY; a follower's ATTACK, RELEASE or GAIN; the FILTER's HP RESO; last, a lane's RATE (L1 RATE to L4 RATE, ALL RATE) and the MASTER RATE (moved a step at a time, the nearest: a DEPTH of 100 % spans all the steps from ÷256 to ×16). Switches and choices (a TYPE, SYNC, FREEZE, SHIFT, SLOPE, MONO, a SHAPE, a TRIGGER) are never targets. An NRPN's 7-bit TARGET reaches the list up to M/S SIDE |
+| K2 | **TARGET** | A lane's (1 to 4, or ALL LANES) LEVEL, PAN, HOW MANY, HOW ACTIVE or one of its sound's cards; the grain delay's and the reverb's amounts; an LFO's RATE or LEVEL; the DRIVE's AMOUNT, TONE or MIX; the FILTER's HIGH PASS or LOW PASS; the delay's MOD; the GROOVE's AMOUNT; the M/S's MID or SIDE; then the COMPRESSOR's THR, ATTACK, REL, RATIO or MAKEUP; the delay's MOD RATE; the FILTER's LP RESO; the M/S's WIDTH; OUTPUT's BINAURAL AMOUNT; an LFO's PHASE, WIDTH, JITTER or FADE; an envelope's ATTACK, DECAY, RELEASE, SUSTAIN, CURVE or VARY; a follower's ATTACK, RELEASE or GAIN; the FILTER's HP RESO; last, DIVIDE (moved a step at a time, the nearest: a DEPTH of 100 % spans all the steps from ÷256 to ×16). Switches and choices (a TYPE, SYNC, FREEZE, SHIFT, SLOPE, MONO, a SHAPE, a TRIGGER) are never targets. An NRPN's 7-bit TARGET reaches the list up to M/S SIDE |
 | K3 | **DEPTH** | −100 to +100 % |
 | K4 | **SPREAD** | With ALL LANES: each lane reads the source a little later than the one before, up to 90 degrees of its cycle |
 
@@ -660,16 +657,17 @@ alone (water, wind and the other flows) says **FLOWS FREE**.
 
 ### TEMPO
 
-![TEMPO: BPM, FINE, TRANSPORT, STATUS](manual/img/tempo.png)
+![TEMPO: TEMPO, DIVIDE, TRANSPORT, STATUS](manual/img/tempo.png)
 
 | Knob | Card | What it does |
 | --- | --- | --- |
-| K1 | **BPM** | 40 to 240 BPM |
-| K2 | **FINE** | The tempo in tenths: 40.0 to 240.0 BPM |
+| K1 | **TEMPO** | 40.0 to 240.0 BPM. Turn slowly for 0.1 BPM a click, fast for whole BPM. While a MIDI clock leads, it shows the clock's tempo and turning does nothing |
+| K2 | **DIVIDE** | The tempo divider and multiplier: ÷256 .. ×1 .. ×16 (see [DIVIDE](#divide)). Beside K2, the tempo the lanes play at: "120.0 /4 = 30.0 BPM" |
 | K3 | **TRANSPORT** | RUN / STOP |
 | K4 | **STATUS** | What leads the tempo (read only): INT, MASTER, WAITING (FOLLOW with no clock), or USB / TRS and the clock's tempo |
 
-The footer reminds you: **PLAY** taps the tempo, held it starts / stops the transport.
+The footer reminds you how K1 moves and that **PLAY** taps the tempo (held, it starts / stops the transport); while a
+clock leads it says THE CLOCK SETS THE TEMPO.
 
 ### SCALE
 
@@ -1926,32 +1924,23 @@ loop. Water, wind and the other flows always stay free.
 A preset keeps its groove. A REC start or a transport start puts the pulse at bar 1, so the grooved lanes start
 together.
 
-### Rate
+### DIVIDE
 
-RATE changes when things happen, never what they sound like. Each lane has its own RATE, and the MASTER RATE moves
-all four; a lane plays at the two multiplied (a lane at ÷4 under a master at ÷2 plays at ÷8). Both are on the RATE
-page (LANES 3/5): K1 to K4 set the lanes, ALGORITHM sets the master. The steps are musical: ÷256 ÷192 ÷128 ÷96 ÷64
-÷48 ÷32 ÷24 ÷16 ÷12 ÷8 ÷6 ÷4 ÷3 ÷2 ÷1.5 ×1 ×1.5 ×2 ×3 ×4 ×6 ×8 ×12 ×16.
+DIVIDE (the TEMPO page's K2) divides or multiplies the tempo for the whole landscape: things happen slower or
+faster, never differently. HOW MANY and HOW ACTIVE stay as you set them. The steps are musical: ÷256 ÷192 ÷128 ÷96
+÷64 ÷48 ÷32 ÷24 ÷16 ÷12 ÷8 ÷6 ÷4 ÷3 ÷2 ÷1.5 ×1 ×1.5 ×2 ×3 ×4 ×6 ×8 ×12 ×16. It works on the own tempo and on a
+MIDI clock's alike.
 
-- **Slower (÷)**: everything between the lane's events slows: how often sources sound, the pauses between songs and
-  calls, gusts, the slow wander of the sound and of its notes, the lane's groove pulse, and the synced LFOs and the
-  envelopes that move only this lane. At ÷64 minutes pass between events. What happens inside an event (a drop's
-  pitch and ring, a song's notes, a call's pulses) keeps its real time, and so does the first event after a start
-  (within about 2.5 s).
-- **Faster (×)**: only the lane's notes, or a classic sound's presses, come faster, and never faster than the lane's
-  own busiest setting (HOW ACTIVE 9). The rest stays as at ×1.
-- **×1** is the lane exactly as without RATE.
-- The home page shows each lane's rate before its VOL while it is not ×1, and the header shows the MASTER RATE beside
-  the tempo.
-- A route can move a RATE (TARGET L1 RATE .. L4 RATE, ALL RATE, MASTER RATE; or hold LFO and turn the card). It
-  moves in the steps, to the nearest; your own setting stays the one a preset saves.
-- An LFO or envelope that moves several lanes, or the effects, runs at the MASTER RATE. The grain delay's SYNC and the
-  MIDI clock out always follow the plain tempo.
-- A preset keeps each lane's RATE. Loading one, a lane that keeps its sound glides to its new RATE over the load's
-  half second, step by step; a lane that gets another sound takes it at once. The MASTER RATE is kept with the
-  tempo: a preset loads it only with PRESETS CHANGE TEMPO at YES. RANDOM never changes a RATE.
-- Song position, START and Continue line the slow lanes up exactly: a lane at ÷4 is always at a quarter of the song's
-  position.
+- **Slower (÷)**: everything between the events slows: how often sources sound, the pauses between songs and calls,
+  gusts, the slow wander of the sound and of its notes, the groove pulse, the synced LFOs and the envelopes. At ÷64
+  minutes pass between events. What happens inside an event (a drop's ring, a song's notes) keeps its real time, and
+  so does the first event after a start.
+- **Faster (×)**: the lanes' notes, or a classic sound's presses, come faster, never faster than the lane's own
+  busiest setting (HOW ACTIVE 9).
+- The header shows it beside the tempo while it is not ×1 ("120.0 /4").
+- A route can move it (TARGET DIVIDE, or hold LFO and turn K2 on the TEMPO page), a step at a time.
+- It is kept with the tempo: a preset loads it only with PRESETS CHANGE TEMPO at YES. RANDOM never changes it. The
+  grain delay's SYNC and the MIDI clock out follow the plain tempo.
 
 ### Tempo and tap
 
@@ -2032,7 +2021,7 @@ On channel 1: **0 to 99** load F001 to F100, **100 to 115** load U01 to U16, **1
 | 7 | LEVEL (the lane's volume) | 10 | PAN |
 | 20 | SOUND (any sound of the lane's family, as in the sound browser: one another lane plays too) | 21 | HOW MANY |
 | 22 | HOW ACTIVE | 14 / 15 / 16 / 17 | The sound's cards 1 to 4 |
-| 18 / 19 / 23 / 24 | The sound's cards 5 to 8 | 12 | RATE (0 is ÷256, 85 is ×1, 127 is ×16) |
+| 18 / 19 / 23 / 24 | The sound's cards 5 to 8 | | |
 
 ### Effect and global CCs (channel 5)
 
@@ -2050,7 +2039,7 @@ On channel 1: **0 to 99** load F001 to F100, **100 to 115** load U01 to U16, **1
 | 88 / 89 / 90 / 92 | REVERB PREDELAY / SIZE / MOD / LOWCUT | 93 / 94 | SHIMMER / SHIFT |
 | 25 / 26 / 27 | M/S MID / SIDE / WIDTH | 28 | M/S MONO (≥ 64) |
 | 3 | BPM | 9 | TAP (a value over 63 is a tap) |
-| 13 | MASTER RATE (0 is ÷256, 85 is ×1, 127 is ×16) | | |
+| 13 | DIVIDE (0 is ÷256, 85 is ×1, 127 is ×16) | | |
 | 80 | TRANSPORT (≥ 64 run) | 84 | GROOVE AMOUNT |
 | 68 / 72 | SCALE MODE / SCALE | 73 / 69 | ROOT / TRANSP |
 
@@ -2065,7 +2054,7 @@ Every parameter is also an NRPN, on any channel that listens: **CC 99** (NRPN MS
 | Scope (CC 99) | Index (CC 98) |
 | --- | --- |
 | **0 to 3**: lane 1 to 4 | 0 SOUND, 1 HOW MANY, 2 HOW ACTIVE, 3 LEVEL, 4 PAN, 8 to 15 the sound's cards 1 to 8, 48 the groove PART, 49 the groove CYCLE |
-| **4**: the globals | 0 to 15 the grain delay (0 MIX, 1 TIME, 2 FEEDBACK, 3 GRAINS, 4 SIZE, 5 SPRAY, 6 PITCH, 7 REVERSE, 8 SPREAD, 9 TONE, 10 GRAIN, 11 FREEZE, 12 SYNC, 13 MOD, 14 MOD RATE, 15 INTERVALS); 16 to 25 the reverb (TYPE, MIX, DECAY, TONE, PREDELAY, SIZE, MOD, LOWCUT, SHIMMER, SHIFT); 26 to 31 the compressor (COMP, THR, ATTACK, REL, RATIO, MAKEUP); 32 BPM, 33 FINE, 35 TRANSPORT, 36 TAP, 37 PRESETS CHANGE TEMPO, 38 EFFECTS ON LOAD; 40 CLOCK, 41 CLK IN USB, 42 CLK IN TRS, 43 CLK OUT; 44 COLOR; 45 OUTPUT (BINAURAL: 0 SPEAKERS, 127 HEADPHONES), 46 BINAURAL AMOUNT, 47 HEAD SIZE; 48 to 51 the drive (AMOUNT, TONE, MIX, TYPE); 52 to 55 the filter (HIGH PASS, LOW PASS, LP RESO, SLOPE); 56 to 58 the groove (AMOUNT, TYPE, SHIFT); 59 SCALE, 60 ROOT, 61 SELECTED CH, 62 to 65 LANE 1 to 4 CHANNEL, 66 SCALE MODE, 67 TRANSP; 96 to 99 the M/S (MID, SIDE, WIDTH, MONO); 100 the filter's HP RESO |
+| **4**: the globals | 0 to 15 the grain delay (0 MIX, 1 TIME, 2 FEEDBACK, 3 GRAINS, 4 SIZE, 5 SPRAY, 6 PITCH, 7 REVERSE, 8 SPREAD, 9 TONE, 10 GRAIN, 11 FREEZE, 12 SYNC, 13 MOD, 14 MOD RATE, 15 INTERVALS); 16 to 25 the reverb (TYPE, MIX, DECAY, TONE, PREDELAY, SIZE, MOD, LOWCUT, SHIMMER, SHIFT); 26 to 31 the compressor (COMP, THR, ATTACK, REL, RATIO, MAKEUP); 32 BPM, 33 TEMPO (in tenths), 35 TRANSPORT, 36 TAP, 37 PRESETS CHANGE TEMPO, 38 EFFECTS ON LOAD, 39 DIVIDE; 40 CLOCK, 41 CLK IN USB, 42 CLK IN TRS, 43 CLK OUT; 44 COLOR; 45 OUTPUT (BINAURAL: 0 SPEAKERS, 127 HEADPHONES), 46 BINAURAL AMOUNT, 47 HEAD SIZE; 48 to 51 the drive (AMOUNT, TONE, MIX, TYPE); 52 to 55 the filter (HIGH PASS, LOW PASS, LP RESO, SLOPE); 56 to 58 the groove (AMOUNT, TYPE, SHIFT); 59 SCALE, 60 ROOT, 61 SELECTED CH, 62 to 65 LANE 1 to 4 CHANNEL, 66 SCALE MODE, 67 TRANSP; 96 to 99 the M/S (MID, SIDE, WIDTH, MONO); 100 the filter's HP RESO |
 | **5**: the LFOs | LFO n (0 to 7) × 16 + 0 SHAPE, 1 RATE, 2 SYNC, 3 MODE, 4 PHASE, 5 WIDTH, 6 JITTER, 7 FADE, 8 RESTART, 9 LEVEL |
 | **6**: envelopes and followers | ENV n (0 or 1) × 16 + 0 TRIGGER, 1 ATTACK, 2 DECAY, 3 RELEASE, 4 SUSTAIN, 5 CURVE, 6 VARY, 7 LOOP; FOLLOW n: 32 + n × 16 + 0 INPUT, 1 ATTACK, 2 RELEASE, 3 GAIN |
 | **7**: the matrix | slot (0 to 15) × 4 + 0 SOURCE, 1 TARGET, 2 DEPTH (64 = 0 %), 3 SPREAD; 64 the MOD CC's number |

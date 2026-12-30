@@ -90,8 +90,8 @@ static const uint8_t SB_SET_IDX[SB_NSET] = { PG_SCNFX, PG_SCNTEMPO, PG_SCMODE, P
                                              PG_LCH4, PG_LCH4 + 1, PG_LCH4 + 2, PG_LCH4 + 3, PG_LCH4 + 4, PG_LCH4 + 5,
                                              PG_LCH4 + 6, PG_LCH4 + 7, PG_LCH4 + 8, PG_LCH4 + 9, PG_LCH4 + 10,
                                              PG_LCH4 + 11, PG_CHG, PG_OUTPUT, PG_BINAMT, PG_BINHEAD, PG_RATE };   /* (OUTPUT,
-                                          * then its binaural AMOUNT and HEAD SIZE appended, then the MASTER RATE (kept
-                                          * as the tempo is, whatever PRESETS CHANGE TEMPO says): a state of before has
+                                          * then its binaural AMOUNT and HEAD SIZE appended, then DIVIDE (kept as the
+                                          * tempo is, whatever PRESETS CHANGE TEMPO says): a state of before has
                                           * none, the plugin's defaults stay) */
 typedef char sb_set_lanes[SC_N == 16u ? 1 : -1];   /* (SB_SET_IDX names sixteen lanes' channels) */
 
@@ -284,12 +284,8 @@ static void sb_tab_make(void)
     sb_tab_add(PID(P_GLOBAL, PG_MFHR), (uint32_t)p_hi(PID(P_GLOBAL, PG_MFHR)), 0, 0, "Filter", "FILTER ",
                p_lab(PID(P_GLOBAL, PG_MFHR)));   /* (the FILTER's HP RESO, appended last: no id moves; its LP RESO is
                                           * the one RESONANCE of before, 0x436) */
-    for (k = 0; k < SC_N; k++) {          /* RATE (rate.c): each lane's, then the master's, appended: no id moves */
-        snprintf(mod, sizeof mod, "Lane %u", (unsigned)k + 1u);
-        snprintf(pfx, sizeof pfx, "L%u ", (unsigned)k + 1u);
-        sb_tab_add(PID(P_LS(k), PL_RATE), TX_RATE_N - 1u, 0, 1, mod, pfx, "RATE");
-    }
-    sb_tab_add(PID(P_GLOBAL, PG_RATE), TX_RATE_N - 1u, 0, 1, "Groove", "", "RATE");
+    sb_tab_add(PID(P_GLOBAL, PG_RATE), TX_RATE_N - 1u, 0, 1, "Groove", "", "DIVIDE");   /* (rate.c: the tempo divider,
+                                          * appended: no id moves) */
 }
 static uint32_t sb_params(txp_param_t *tab, uint32_t max)
 {
@@ -320,11 +316,11 @@ static int sb_text(uint32_t id, int32_t v, char *buf, uint32_t n)
         return 0;
     }
     if (P_MODS(s) || (s > P_GLOBAL && !P_IS_LANE(s))) return -1;
-    if (P_IS_LANE(s) && !(i == PL_COUNT || i == PL_ACTIVE || i == PL_PAN || i == PL_GPART || i == PL_GCYC || i == PL_RATE)) return -1;
+    if (P_IS_LANE(s) && !(i == PL_COUNT || i == PL_ACTIVE || i == PL_PAN || i == PL_GPART || i == PL_GCYC)) return -1;
     f = p_fmt(id);
     if (f == F_SOUND || f == F_MS_GD || f == F_STATUS) return -1;
     if (v < 0 || v > p_hi(id)) return -1;
-    if (f == F_RATE) {                    /* RATE: "\xC3\x974", "\xC3\xB716", "\xC3\x971.5" (the signs as UTF-8) */
+    if (f == F_RATE) {                    /* DIVIDE: "\xC3\x974", "\xC3\xB716", "\xC3\x971.5" (the signs as UTF-8) */
         char *o = buf;
         tx_rate_text(tx_rate_step((uint32_t)v), t);
         if (n < 16u) return -1;
@@ -604,11 +600,7 @@ static void sb_ui(txp_ui_snap_t *u)       /* what the window shows (the app's th
             l->modm |= TXP_MOD_ACTIVE;
             l->lact = (uint8_t)(sc.run[k] ? 1u + (a * 2u * (LS_NACT - 1u) + 127u) / 254u : 0u);
         }
-        {                                 /* RATE: its step now, what it plays at */
-            tx_ratio_t r = rt_of(k);
-            l->lrate = (uint8_t)rt_lnow(k); l->rcap = (uint8_t)rt_capped(k); l->rnum = r.num; l->rden = r.den;
-            if (rt_ml[k] != RT_NOMOD) l->modm |= TXP_MOD_RATE;
-        }
+        { tx_ratio_t r = rt_of(); l->rnum = r.num; l->rden = r.den; }   /* (what it plays at: DIVIDE) */
         if (l->dist != 0xFF) {
             uint32_t id = PID(ls, PL_CARD0 + l->dist);
             l->ldist = sb_card127(id, p_get(id));

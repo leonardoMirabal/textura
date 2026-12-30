@@ -98,13 +98,13 @@ def main():
         check(v == [40, 40] and nv == 4, f"a volume per sound: set 40, kept with the sound across landscapes ({v}), {nv} volume sliders")
         page.evaluate("window.txTest.vol(0, 100)")
         nr = page.eval_on_selector_all("#lanes-box .lane select", "x => x.length")
-        rq = page.evaluate("""(() => { const s = document.querySelector("#lanes-box .lane[data-k='0'] select"), m = document.querySelector("#lanes-box .master-rate select");
-            s.value = 12; s.dispatchEvent(new Event('change')); m.value = 14; m.dispatchEvent(new Event('change'));
-            const a = [Module._txw_rate(0, 14, 12) >>> 0, Module._txw_rate(1, 14, 16) >>> 0, Module._txw_rate(2, 14, 24) >>> 0];
-            s.value = 16; s.dispatchEvent(new Event('change')); m.value = 16; m.dispatchEvent(new Event('change'));
+        rq = page.evaluate("""(() => { const m = document.querySelector("#lanes-box .master-rate select");
+            m.value = 12; m.dispatchEvent(new Event('change'));
+            const a = [Module._txw_rate(0, 12, 16) >>> 0, Module._txw_rate(3, 12, 16) >>> 0];
+            m.value = 16; m.dispatchEvent(new Event('change'));
             return a.concat([Module._txw_rate(0, 16, 16) >>> 0]); })()""")
-        check(nr == 4 and rq == [1 << 16 | 8, 1 << 16 | 2, 8 << 16 | 1, 1 << 16 | 1],
-              f"RATE: a list per sound and the master's; lane /4 x master /2 = /8, /2, x16 x /2 = x8, back to x1 ({nr}, {rq})")
+        check(nr == 0 and rq == [1 << 16 | 4, 1 << 16 | 4, 1 << 16 | 1],
+              f"DIVIDE: one list, no lane's own; /4 on every lane, back to x1 ({nr}, {rq})")
         own = page.evaluate("(window.txTest.family(1), [window.txTest.own(0, 4, 'CLINK'), window.txTest.own(0, 3, 'CLINK')])")
         check(own == [["pebble", 115], ["gravel", -1]], f"a sound's own values (marbles: CLINK 115 on its pebble), none on the next sound (gravel): {own}")
         page.evaluate("window.txTest.family(0)")

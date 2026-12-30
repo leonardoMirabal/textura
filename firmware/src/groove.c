@@ -51,7 +51,7 @@ static const uint32_t GR_SW[LS_N] = {
 static int32_t gr_cursor(uint32_t k)            /* lane k's place in the span now (0 .. 255; -1: no pulse): the UI's
                                                  * sweep cursor */
 {
-    return tx_groove_place(&gr_lane[GR_K(k)], gr_type, gr_shift, mpos_at(rt_q[k]) >> 8);   /* (RATE: its own time) */
+    return tx_groove_place(&gr_lane[GR_K(k)], gr_type, gr_shift, mpos_at(rt_qm) >> 8);   /* (RATE: its own time) */
 }
 static uint32_t gr_wl(uint32_t k)               /* lane k's sound's weight */
 {
@@ -62,7 +62,7 @@ static uint32_t gr_wl(uint32_t k)               /* lane k's sound's weight */
 static int32_t gr_isr(uint32_t k)               /* (1 .. under 24000: tx_groove_mul's range) */
 {
     return gr_m[GR_K(k)] = tx_groove_mul(&gr_lane[GR_K(k)], gr_type, gr_amt_on ? gr_amt_mod : gr_amount, gr_shift,
-                                         rt_q[k] ? mpos_at(rt_q[k]) : mpos);   /* (RATE below x1: the pulse that much
+                                         rt_qm ? mpos_at(rt_qm) : mpos);   /* (RATE below x1: the pulse that much
                                                  * slower, exact over any span: rate.c, mod.c mpos_at) */
 }
 
@@ -125,7 +125,7 @@ static void gr_note_host(uint32_t k)
     static int opened;
     int32_t d;
     if (k >= SC_N) return;
-    d = tx_groove_dist(&gr_lane[k], gr_type, gr_shift, mpos_at(rt_q[k]) >> 8);
+    d = tx_groove_dist(&gr_lane[k], gr_type, gr_shift, mpos_at(rt_qm) >> 8);
     grh_n[k]++;
     grh_near[k] += d <= 3;
     if (!opened) { const char *p = getenv("TX_GROOVE_LOG"); opened = 1; f = p ? fopen(p, "w") : 0; }

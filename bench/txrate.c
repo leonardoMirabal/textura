@@ -367,6 +367,32 @@ static int unit(void)
             free(va);
         }
     }
+    {   /* DIVIDE stretches time only (the owner's rule: "activity and many are not affected by tempo, just things happen
+         * slower"): the same lane, the same ACTIVITY (the generator's, as HOW ACTIVE sets it; HOW MANY untouched), at x1,
+         * x4 and /16: its events per second /16 of x1's (two seeds, their sum). The fast side is not a full stretch yet:
+         * the generator's notes come x4 (never past its top), but a note's or a held key's own stream keeps its pace, so
+         * x4 gives 1 .. 2 x the events (sparks, held: 1 x); judged only as never fewer than x1's nor over 4 x */
+        static const unsigned SI[3] = {0, 1, 17};         /* rain on water, water drops (the generator), sparks (pressed) */
+        static const unsigned STEP[3] = {16, 20, 8}, SECS[3] = {120, 120, 1920};
+        static const double WANT[3] = {1, 4, 1.0 / 16};
+        unsigned i, j, sd;
+        for (i = 0; i < 3; i++) {
+            double ev[3] = {0, 0, 0};
+            const snd_t *sn = &SND[SI[i]];
+            for (j = 0; j < 3; j++)
+                for (sd = 1; sd <= 2; sd++) {
+                    res_t r;
+                    if (run(sn, STEP[j], 24, sd, SECS[j], &r)) { printf("FAIL stretch %s: no run\n", sn->name); fails++; continue; }
+                    ev[j] += r.evs;
+                }
+            {
+                double up = ev[0] > 0 ? ev[1] / ev[0] / WANT[1] : 0, dn = ev[0] > 0 ? ev[2] / ev[0] / WANT[2] : 0;
+                printf("stretch %-14s ACTIVITY 24 (the same at every step): ev/s x1 %.3f, x4 %.3f (%.2f of 4 x), /16 %.4f "
+                       "(%.2f of 1/16)\n", sn->name, ev[0] / 2, ev[1] / 2, up, ev[2] / 2, dn);
+                if (up < 0.24 || up > 1.5 || dn < 0.5 || dn > 1.8) { printf("FAIL stretch %s\n", sn->name); fails++; }
+            }
+        }
+    }
     printf("%s\n", fails ? "txrate -u: FAIL" : "txrate -u: ok");
     return fails ? 1 : 0;
 }

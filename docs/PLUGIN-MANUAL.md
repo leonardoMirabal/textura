@@ -187,14 +187,12 @@ Click the tempo key (between UNDO and PLAY ALL) for its panel; click outside it,
   plays. **OWN** always plays the plugin's own tempo, whatever the DAW does.
 - The own tempo is kept while the DAW's leads: choose OWN again and it comes back. The project keeps FOLLOW and the
   own tempo, not the DAW's.
-- **RATE**, under FOLLOW, is the **MASTER RATE**: every lane slower or faster, from ÷256 to ×16 (×1 at first).
-  RATE changes when things happen, never what they sound like: slower, the events, pauses, gusts and slow wander
-  stretch out (at ÷64 minutes pass between events) while each event keeps its own sound and time; faster, only the
-  notes come closer, never past the lane's busiest. Each lane has its own RATE too (the RATE column of
-  [the lanes](#the-lanes)); a lane plays at the two multiplied. Click its arrows or turn the wheel; double-click
-  for ×1. The project keeps it, as the tempo. While it is not ×1 its edge is red and the tempo key shows it in red
-  under BPM or HOST ("120.0 BPM ÷4"). The grain delay's SYNC follows the plain tempo; the LFOs that move several
-  lanes follow the master ([rate](MANUAL.md#rate)).
+- **DIVIDE**, right under the tempo, divides or multiplies it for the sounds: ÷256 .. ×1 .. ×16 (×1 at first),
+  with the tempo the sounds then play at in red at its right (`= 30.0 BPM`). It works on the own tempo and the
+  DAW's alike, and changes when things happen, never how many or how active: at ÷4 everything happens four times
+  slower (events, LFOs, envelopes, the groove, the slow wander) while each event keeps its own sound. Click its
+  arrows or turn the wheel; double-click for ×1. The project keeps it, as the tempo; while it is not ×1 the tempo key
+  shows it in red ("120.0 BPM ÷4"). The grain delay's SYNC follows the plain tempo ([DIVIDE](MANUAL.md#divide)).
 
 **GROOVE**, at the right: the groove places the events of the lanes whose sounds can follow a pulse on its beats, as
 on the FM-1 ([the groove](MANUAL.md#the-groove)).
@@ -207,8 +205,8 @@ on the FM-1 ([the groove](MANUAL.md#the-groove)).
   part, shown after it: `AUTO: PULSE`), **PULSE**, **OFFBEAT**, **FILL**, then **2 PER 4 BEATS** ... **9 PER 4
   BEATS** (a cycle of its own; the span in beats as the groove's TYPE has it). A sound that does not follow a pulse says **FLOWS FREE**: its name is dim and its role
   waits until it gets a sound that does. More lanes than fit: the wheel scrolls them (**LANES 1-10 OF 16**).
-- A lane slower than ×1 draws its pulse at its own rate: the row spans the song's beats, so it shows that part of
-  the lane's longer span, its marks that much further apart, and its rate in red at the right (`÷16`).
+- Under a DIVIDE slower than ×1 the pulses span the divided beats: their marks that much further apart, the
+  DIVIDE in red at the right (`÷16`).
 - The selected lane's role and pulse are in the [drawer](#the-drawer) too.
 
 ### HELP and the tour
@@ -289,7 +287,6 @@ scroll: turn the mouse wheel over them. A row shows, left to right:
 | **(STOP / PLAY)** | A square button before HOW MANY, with no header. A playing lane shows a stop square: click it to stop that lane (HOW MANY and HOW ACTIVE go to OFF, as STOP ALL does, and the lane remembers them). A stopped lane shows a red play triangle: click it to play the lane again with the values it remembered, or, if it has none, as PLAY ALL starts a lane (HOW MANY 2, 1 or 1 for lanes 1 to 3, 1 for the others, at the rarest HOW ACTIVE). It selects the lane, as M and S do. On an empty lane it is dim and does nothing. STOP ALL and PLAY ALL work with it: PLAY ALL brings a lane you stopped back as it was. |
 | **HOW MANY** | How many event makers the cloud has: six blocks for **1 2 4 10 19 32**; none lit is **OFF**. Click a block for that many (the top lit block again: one less, so the first block again is OFF). Drag along the blocks, or turn the wheel. |
 | **HOW ACTIVE** | How busy each event maker is: nine blocks, rare to busy. Click, drag and wheel as HOW MANY. |
-| **RATE** | The lane's own RATE over the master's: `÷256` .. `×1` .. `×16`. Click its arrows or turn the wheel; double-click for ×1. Red with a `~` while a source moves it. The lane plays at its RATE times the MASTER RATE ([tempo and groove](#tempo-and-groove)). |
 | **PAN** | The lane's pan (`L24`, `C`, `R16`). Drag it, wheel, double-click for the centre. Red with a `~` while a source moves it; its tags under it ([LFO](#lfo)). |
 | **CH** | The MIDI channel the lane listens on, OFF or 1 to 16. A click steps it ([MIDI](#6-midi)). |
 | **VOL** | The lane's **LEVEL**, 0 to 127. Drag it, turn the wheel over it, or double-click for 100. |
@@ -297,7 +294,7 @@ scroll: turn the mouse wheel over them. A row shows, left to right:
 | **M** (the header) | **Mute all**, as the FM-1's F#5: click to silence every lane at once, click again to bring them back (lanes you muted stay muted). White while on, with **ALL MUTED** shown; never saved. |
 | **S** | Solo. While any lane is soloed, only the soloed lanes play. Alt-, Cmd- or Ctrl-click solos one lane alone (click it again that way to clear). The project keeps it. |
 
-A click anywhere on a row selects its lane, the engine's name too. The controls in it (HOW MANY, HOW ACTIVE, RATE, PAN, CH,
+A click anywhere on a row selects its lane, the engine's name too. The controls in it (HOW MANY, HOW ACTIVE, PAN, CH,
 VOL, M, S, STOP / PLAY) work as they did and select the row as well. Only the swap-icon button opens the engine browser;
 the dice rolls the lane's engine. The up and down arrow
 keys select too. LEVEL is the engine's, as on the FM-1: two lanes playing the same engine
@@ -337,9 +334,7 @@ with a light top edge, a red rail along its left edge (red: the selected lane), 
   its value in its own unit, and what it does (the FM-1 manual's line for it, wrapped to the card; one too long for
   it shows whole when the mouse rests on the card; two lines, light enough to read at a glance). A card a source moves has a red name, its reach and live tick, and a tag for each source. The
   engine's **DIST** card is here too (the MAP's near and far).
-- **At the right**: the lane's **PAN**, **LEVEL**, its **RATE** (its own; while the MASTER RATE is not ×1, what it
-  plays at too: `÷16 · PLAYS ÷64`, and MAX where it is held at ÷256 or ×16; red with a `~` while a source moves
-  it), and its **GROOVE** role (FREE, AUTO, PULSE, OFFBEAT, FILL, 2 to 9
+- **At the right**: the lane's **PAN**, **LEVEL** and its **GROOVE** role (FREE, AUTO, PULSE, OFFBEAT, FILL, 2 to 9
   PER n BEATS: the FM-1's PART and CYCLE in one list) with its pulse under it, as in the
   [tempo and groove](#tempo-and-groove) panel.
 
@@ -736,13 +731,13 @@ generic view of the plugin) for automation, and MIDI CCs and NRPNs reach them to
 | --- | --- |
 | **Scenes** | **PRESET**, F001 to F110 (loads a whole scene; not automatable) |
 | **MIDI** | **MIDI KEYS**: PLAY or FM-1 KEYS (not automatable) |
-| **Lane 1** ... **Lane 16** | `L1 ENGINE`, `L1 HOW MANY`, `L1 HOW ACTIVE`, `L1 LEVEL`, `L1 PAN`, `L1 CARD 1` to `L1 CARD 8`, `L1 GROOVE PART`, `L1 GROOVE CYCLE`, `L1 RATE` |
+| **Lane 1** ... **Lane 16** | `L1 ENGINE`, `L1 HOW MANY`, `L1 HOW ACTIVE`, `L1 LEVEL`, `L1 PAN`, `L1 CARD 1` to `L1 CARD 8`, `L1 GROOVE PART`, `L1 GROOVE CYCLE` |
 | **Grain delay**, **Reverb**, **Compressor**, **Drive**, **Filter**, **M/S** | The effects, as on their FM-1 pages ([the effects](MANUAL.md#7-the-effects)) |
-| **Groove**, **Keys**, **MIDI** | The groove and the MASTER RATE (`RATE`), the scale, the MIDI channels, EFFECTS ON LOAD, LANES |
+| **Groove**, **Keys**, **MIDI** | The groove and DIVIDE (`DIVIDE`), the scale, the MIDI channels, EFFECTS ON LOAD, LANES |
 | **LFO**, envelopes, followers, matrix | LFO 1 to 8, ENV 1 and 2, FOLLOW 1 and 2, MOD 1 to 16, MOD CC |
 | **Output** | **OUTPUT**: SPEAKERS or HEADPHONES; **BINAURAL AMOUNT** 0 to 100 %; **HEAD SIZE** ([BINAURAL](#binaural)) |
 
-504 parameters in all. Their ids never change between versions, so automation stays put.
+487 parameters in all. Their ids never change between versions, so automation stays put.
 
 - **A lane's cards** (CARD 1 to 8) mean what the lane's engine says: a rain engine's cards are not a bird's. The FM-1
   manual lists every engine's cards ([the engines](MANUAL.md#5-the-sounds)). A card's value is 0 to 127 over the card's

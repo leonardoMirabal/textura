@@ -2,8 +2,8 @@
 # RESONANCE), the M/S's WIDTH, OUTPUT's BINAURAL AMOUNT, each LFO's PHASE WIDTH JITTER FADE, each ENV's and FOLLOW's
 # times and levels, then (past lanes 5 .. 16's own, skipped on 4 lanes) the FILTER's HP RESO (MT_MFHR). MATRIX
 # slot 1: CONSTANT at +30 % turned through them one by one: each one's value now ("live<id>") is its own ("p<id>", kept)
-# + 30 % of its range, and the chain or the source runs that value ("runok<id>": 1); past the last one (the MASTER
-# RATE, after the lanes' RATEs: rate.txt; lanes 5 .. 16's own skipped on 4 lanes) the TARGET stays on it. Depth +100 %: the range's end, never past it; the slot freed:
+# + 30 % of its range, and the chain or the source runs that value ("runok<id>": 1); past the last one (DIVIDE,
+# rate.txt; a test build's lane RATEs before it and lanes 5 .. 16's own on 4 lanes skipped) the TARGET stays on it. Depth +100 %: the range's end, never past it; the slot freed:
 # every value back. Then LFO 1 (15 Hz) on COMP THR and ENV 1 ATTACK: they move round their own; a user scene keeps
 # a TARGET of the appended ones (ENV 1 ATTACK, 181) and loads it again as saved
 1700 btn 13
@@ -316,8 +316,8 @@
 7980 expect state runok464 1
 7990 expect state live436 -1
 8020 turn 3 50
-8030 expect state card1 MASTER_RATE
-8035 turn 3 -18
+8030 expect state card1 DIVIDE
+8035 turn 3 -1
 8040 expect state card1 FLT_HP_RESO
 8120 turn 4 70
 8140 expect state card2 +100_%

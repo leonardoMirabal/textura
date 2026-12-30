@@ -521,14 +521,13 @@ static void lay(txg_t *g)
     g->rvis = (int)floorf((g->dr_y - g->ct - HDR_H) / ROW_H);
     if (g->rvis < 1) g->rvis = 1;
 }
-/* a row's columns (x from the window's left): the engine's name (the square ENGINE button after it), the event line, STOP / PLAY, MANY, ACTIVE, RATE, PAN, CH, VOL, M S */
-typedef struct { float num, dot, name, tl, tlw, run, many, act, rate, pan, ch, vol, ms; } rcol_t;
+/* a row's columns (x from the window's left): the engine's name (the square ENGINE button after it), the event line, STOP / PLAY, MANY, ACTIVE, PAN, CH, VOL, M S */
+typedef struct { float num, dot, name, tl, tlw, run, many, act, pan, ch, vol, ms; } rcol_t;
 #define RW_NAME 204.f
 #define RW_CHG 22.f                      /* a row's ENGINE button (the engine browser): a square icon after the name */
 #define RW_RUN 22.f                      /* a row's STOP / PLAY, before HOW MANY */
 #define RW_STEP 78.f
 #define RW_PAN 40.f
-#define RW_RATE 56.f                     /* RATE: < x1 > (rate.c: the lane's own, over the MASTER RATE) */
 #define RW_CH 34.f
 #define RW_VOL 80.f
 #define RW_MS 48.f
@@ -543,8 +542,7 @@ static rcol_t rcols(const txg_t *g)
     r.vol = r.ms - R_GAP - RW_VOL;
     r.ch = r.vol - R_GAP - RW_CH;
     r.pan = r.ch - R_GAP - RW_PAN;
-    r.rate = r.pan - R_GAP - RW_RATE;
-    r.act = r.rate - R_GAP - RW_STEP;
+    r.act = r.pan - R_GAP - RW_STEP;
     r.many = r.act - R_GAP - RW_STEP;
     r.run = r.many - R_GAP - RW_RUN;
     r.tlw = r.run - R_GAP - r.tl;
@@ -648,8 +646,8 @@ static void vtext_(const txg_t *g, uint32_t id, char *out, uint32_t n)
     if (v == g->sn.pv[i] && g->sn.ptx[i][0]) { snprintf(out, n, "%s", g->sn.ptx[i]); return; }
     ptext(id, v, out, n);
 }
-static int is_rate(uint32_t id) { return id == TXP_ID_GLOB(TXP_PG_RATE) || ((id & 0xFFu) == TXP_PL_RATE && (id >> 8 < 4u || (id >> 8 >= 16u && id >> 8 < 28u))); }
-static void rate_signs(char *out, uint32_t n)   /* a RATE's text: the screen's x and / as the signs (x4, /16: "\xC3\x974",
+static int is_rate(uint32_t id) { return id == TXP_ID_GLOB(TXP_PG_RATE); }   /* (DIVIDE) */
+static void rate_signs(char *out, uint32_t n)   /* DIVIDE's text: the screen's x and / as the signs (x4, /16: "\xC3\x974",
                                           * "\xC3\xB716"; x3/8: the fraction's / kept) */
 {
     if ((out[0] == 'x' || out[0] == '/') && strlen(out) + 2u < n) {
@@ -664,7 +662,7 @@ static void vtext(const txg_t *g, uint32_t id, char *out, uint32_t n)
     if (is_rate(id)) rate_signs(out, n);
 }
 #define RATE_X1 16                       /* (rate.c: the steps' x1, TX_RATE_X1) */
-/* what lane k plays at (master x its own: "\xC3\xB716", "\xC3\x973/8"), 0 when x1 */
+/* what lane k plays at (DIVIDE now, a route's step or the user's: "\xC3\xB716", "\xC3\x971.5"), 0 when x1 */
 static int plays_text(const txg_t *g, int k, char *out, uint32_t n)
 {
     const txp_ui_lane_t *l = &g->sn.ui.lane[k];
@@ -678,7 +676,7 @@ static int plays_text(const txg_t *g, int k, char *out, uint32_t n)
     rate_signs(out, n);
     return 1;
 }
-/* the MASTER RATE playing now (a route's step, else the value): its text, 0 when x1 */
+/* DIVIDE playing now (a route's step, else the value): its text, 0 when x1 */
 static int master_text(const txg_t *g, char *out, uint32_t n)
 {
     int v = g->sn.ui.mrate;
@@ -730,7 +728,6 @@ static int pmod(const txg_t *g, uint32_t id, int *live)
                                           * route's SPREAD lag in it) */
         if (i == TXP_PL_COUNT && (l->modm & TXP_MOD_COUNT)) { *live = l->lcnt; return 1; }
         if (i == TXP_PL_ACTIVE && (l->modm & TXP_MOD_ACTIVE)) { *live = l->lact; return 1; }
-        if (i == TXP_PL_RATE) { if (l->modm & TXP_MOD_RATE) { *live = l->lrate; return 1; } return 0; }
         if (i == TXP_PL_LEVEL || i == TXP_PL_COUNT || i == TXP_PL_ACTIVE) return 0;
         if (i >= TXP_PL_CARD0 && i < TXP_PL_CARD0 + (int)TXP_CARD_N && (u->card[k].mod >> (i - TXP_PL_CARD0) & 1u)) {
             *live = u->card[k].live[i - TXP_PL_CARD0];
@@ -1336,13 +1333,12 @@ static void tp_play(txg_t *g, frui_canvas *c, float x, float yc, float s, uint32
     frui_path_fill(c, &p, col);
     frui_path_free(&p);
 }
-/* the tempo key's width (the scene's box beside it takes the rest: fixed, so every scene's name fits at every MASTER
- * RATE) */
+/* the tempo key's width (the scene's box beside it takes the rest: fixed, so every scene's name fits at every DIVIDE) */
 static float tk_w(txg_t *g) { (void)g; return TK_W; }
 static void tempo_key(txg_t *g, frui_canvas *c, float x, float y, float h)
 {
     char v[16], r[16];
-    int rt = master_text(g, r, sizeof r);   /* (the MASTER RATE not x1: red under the unit, both a size down: "120.0 BPM
+    int rt = master_text(g, r, sizeof r);   /* (DIVIDE not x1: red under the unit, both a size down: "120.0 BPM
                                           * \xC3\xB74" in the key's own width) */
     float kw = tk_w(g), us = rt ? 9.5f : 11.f;
     int on = TP_LEAD(&g->sn), ring = TP_WAIT(&g->sn), open = g->ov == OV_TEMPO, hot = g->hover_kind == TXG_W_TKEY;
@@ -1910,7 +1906,6 @@ static void draw_rows(txg_t *g, frui_canvas *c)
         else if (!g->mall && rc.tlw >= TW(g, 10.f, 620.f, 1.4f, 0, "EVENTS") + 2.f * TW(g, 10.f, 620.f, 1.4f, 0, "6 S") + 8.f) LBL(g, c, rc.tl + rc.tlw - TW(g, 10.f, 620.f, 1.4f, 0, "6 S"), yb, 10.f, C_FAINT, "6 S");
         LBL(g, c, rc.many, yb, 10.f, C_DIM, "HOW MANY");   /* (STOP / PLAY: no header) */
         LBL(g, c, rc.act, yb, 10.f, C_DIM, "HOW ACTIVE");
-        LBL(g, c, rc.rate + (RW_RATE - LBLW(g, 10.f, "RATE")) * 0.5f, yb, 10.f, C_DIM, "RATE");
         LBL(g, c, rc.pan, yb, 10.f, C_DIM, "PAN");
         LBL(g, c, rc.ch, yb, 10.f, C_DIM, "CH");
         LBL(g, c, rc.vol, yb, 10.f, C_DIM, "VOL");
@@ -1963,28 +1958,6 @@ static void draw_rows(txg_t *g, frui_canvas *c)
         if (u) {
             steps(g, c, k, 0, rc.many, yc, sel, ink);
             steps(g, c, k, 1, rc.act, yc, sel, ink);
-            {   /* RATE (a choice: its arrows, the wheel, a double-click x1; red with ~ while a source moves it, the
-                 * step it plays; in a source's mode: the source's amount, as PAN) */
-                uint32_t id = TXP_ID_LANE(k, TXP_PL_RATE);
-                int live, m = pmod(g, id, &live), T = g->msrc ? ctl_tgt(g, id, 0) : 0, amt = T ? link_amt(g, g->msrc, id) : 0;
-                char a[20];
-                float aw;
-                if (T) amt_text(a, sizeof a, amt);
-                else {
-                    if (m && live >= 0) { ptext(id, live, a, sizeof a); rate_signs(a, sizeof a); } else vtext(g, id, a, sizeof a);
-                    if (m) { snprintf(t, sizeof t, "~%s", a); snprintf(a, sizeof a, "%s", t); }
-                }
-                aw = TW(g, 12.f, 500.f, 0.f, FRUI_TNUM, a);
-                if (amt) { RR(g, c, rc.rate, yc - 12.f, RW_RATE, 24.f, 2.f, C_REDBG); RRS(g, c, rc.rate, yc - 12.f, RW_RATE, 24.f, 2.f, C_RED); }
-                else RRS(g, c, rc.rate, yc - 11.f, RW_RATE, 22.f, 2.f, m ? C_RED : C_LINE);   /* (its chip: the mockup's edge,
-                                          * red while a source moves it) */
-                chevron(g, c, rc.rate + 5.f, yc, -1, C_FAINT); chevron(g, c, rc.rate + RW_RATE - 5.f, yc, 1, C_FAINT);
-                TX(g, c, rc.rate + (RW_RATE - aw) * 0.5f, yc + CAP(g, 12.f) * 0.5f, 12.f, 500.f, 0.f, FRUI_TNUM, m || amt ? C_RED : T ? C_FAINT : ink, a);
-                ZFIT(aw <= RW_RATE - 18.f);
-                wid_add2(g, TXG_W_PARAM, (int)id, id, 0, rc.rate, yc - 12.f, RW_RATE, 24.f);
-                wid_add2(g, TXG_W_STEP, (int)id, id, -1, rc.rate, yc - 12.f, 14.f, 24.f);
-                wid_add2(g, TXG_W_STEP, (int)id, id, 1, rc.rate + RW_RATE - 14.f, yc - 12.f, 14.f, 24.f);
-            }
             {   /* PAN (a drag moves it; red while a source does; in a source's mode: the source's amount) */
                 uint32_t id = TXP_ID_LANE(k, TXP_PL_PAN);
                 int live, m = pmod(g, id, &live), T = g->msrc ? ctl_tgt(g, id, 0) : 0, amt = T ? link_amt(g, g->msrc, id) : 0;
@@ -2195,34 +2168,13 @@ static void draw_drawer(txg_t *g, frui_canvas *c)
     /* the lane's own: PAN, LEVEL, GROOVE (its role: PART and CYCLE in one list, as the FM-1's GROOVE LANES) and its
      * pulse under it */
     {
-        float xx = x1 - 182.f, yy = y0 + 10.f, w = 166.f, h = 24.f, rw = 96.f;   /* (DIST: a card, there with its hint) */
-        pcell(g, c, xx, yy, w, h, TXP_ID_LANE(k, TXP_PL_PAN), "PAN", 0); yy += 28.f;
-        pcell(g, c, xx, yy, w, h, TXP_ID_LANE(k, TXP_PL_LEVEL), "LEVEL", 0); yy += 28.f;
-        {   /* RATE: its own step (the lane row's column sets it), what it plays at while the master is not x1 or it
-             * is held (MAX); red with ~ while a source moves it */
-            uint32_t id = TXP_ID_LANE(k, TXP_PL_RATE);
-            int live, m = pmod(g, id, &live);
-            char own[20], pl[20], v[64];
-            float vw;
-            if (m && live >= 0) { ptext(id, live, own, sizeof own); rate_signs(own, sizeof own); } else vtext(g, id, own, sizeof own);
-            (void)plays_text(g, k, pl, sizeof pl);
-            float vr = w - 4.f - 9.f - LBLW(g, 10.5f, "RATE") - 8.f;   /* (the value's room) */
-            snprintf(v, sizeof v, "%s%s", m ? "~" : "", own);
-            if (g->sn.ui.mrate != RATE_X1 || l->rcap) {   /* (the longest that fits: own, PLAYS, MAX; then without own) */
-                snprintf(v, sizeof v, "%s%s  \xC2\xB7  PLAYS %s%s", m ? "~" : "", own, pl, l->rcap ? "  \xC2\xB7  MAX" : "");
-                if (TW(g, 11.f, 500.f, 0.f, FRUI_TNUM, v) > vr) snprintf(v, sizeof v, "%s%s \xC2\xB7 PLAYS %s%s", m ? "~" : "", own, pl, l->rcap ? " MAX" : "");
-                if (TW(g, 11.f, 500.f, 0.f, FRUI_TNUM, v) > vr) snprintf(v, sizeof v, "PLAYS %s%s", pl, l->rcap ? " \xC2\xB7 MAX" : "");
-            }
-            LBL(g, c, xx + 9.f, yy + 9.f + CAP(g, 10.5f) * 0.5f, 10.5f, C_INK, "RATE");
-            vw = TW(g, 11.f, 500.f, 0.f, FRUI_TNUM, v);
-            TX(g, c, xx + w - 4.f - vw, yy + 9.f + CAP(g, 11.f) * 0.5f, 11.f, 500.f, 0.f, FRUI_TNUM, m ? C_RED : C_INK, v);
-            ZFIT(9.f + LBLW(g, 10.5f, "RATE") + 8.f + vw <= w - 4.f);
-            yy += 22.f;
-        }
+        float xx = x1 - 182.f, yy = y0 + 12.f, w = 166.f, h = 24.f, rw = 96.f;   /* (DIST: a card, there with its hint) */
+        pcell(g, c, xx, yy, w, h, TXP_ID_LANE(k, TXP_PL_PAN), "PAN", 0); yy += 32.f;
+        pcell(g, c, xx, yy, w, h, TXP_ID_LANE(k, TXP_PL_LEVEL), "LEVEL", 0); yy += 32.f;
         LBL(g, c, xx + 9.f, yy + 12.f + CAP(g, 10.5f) * 0.5f, 10.5f, C_INK, "GROOVE");
         ZFIT(9.f + LBLW(g, 10.5f, "GROOVE") + 4.f <= w - 4.f - rw);
         role_box(g, c, k, xx + w - 4.f - rw, yy + 1.f, rw, 22.f, C_SNDSEG, 0u);
-        pulse_strip(g, c, k, xx + 9.f, yy + 26.f, w - 13.f, y0 + DR_H - 6.f - (yy + 26.f), 100 + k);
+        pulse_strip(g, c, k, xx + 9.f, yy + 28.f, w - 13.f, y0 + DR_H - 8.f - (yy + 28.f), 100 + k);
     }
     g->zone = 0;
 }
@@ -2800,7 +2752,7 @@ static void pulse_strip(txg_t *g, frui_canvas *c, int k, float x, float y, float
         const char *m = !l->gwl ? "FLOWS FREE" : "NO PULSE";
         LBL(g, c, x + (w - LBLW(g, 9.f, m)) * 0.5f, cy - 5.f, 9.f, C_DIM, m);
         ZFIT(LBLW(g, 9.f, m) <= w);
-    } else {                             /* (RATE below x1: its span is f times the song's beats, so the strip, the
+    } else {                             /* (DIVIDE below x1: its span is f times the song's beats, so the strip, the
                                           * song's beats wide, shows the f-th of it the cursor is in, its pulses that
                                           * far apart; at x1 and above the song's own: nothing changes) */
         float f = l->rnum && l->rden && l->rnum < l->rden ? (float)l->rden / (float)l->rnum : 1.f;
@@ -2851,7 +2803,7 @@ static void draw_tempo(txg_t *g, frui_canvas *c)
     const txp_snap_t *sn = &g->sn;
     int sync = TP_LEAD(sn), fit = tp_rows_fit(g, TOP_H - 4.f), nr = g->nlane < fit ? g->nlane : fit;
     float kc = g->tk_x + tk_w(g) * 0.5f, x = fminf(fmaxf(kc - 120.f, 16.f), g->W - 16.f - TP_W), y = TOP_H - 4.f;
-    float th = 20.f + 36.f + 44.f + 18.f + 24.f + (sn->follow != TXP_FOLLOW_OWN ? 24.f : 0.f) + 16.f + 18.f + 24.f,
+    float th = 20.f + 36.f + 18.f + 24.f + 16.f + 44.f + 18.f + 24.f + (sn->follow != TXP_FOLLOW_OWN ? 24.f : 0.f),
           gh = TP_GH + TP_RH * (float)nr - 6.f;
     float h = fmaxf(th, gh) + 2.f * TP_P, tx = x + TP_P, tw = TP_TW, yy, gx = x + TP_P + TP_TW + 24.f, gw = TP_W - (gx - x) - TP_P;
     char t[48];
@@ -2884,6 +2836,38 @@ static void draw_tempo(txg_t *g, frui_canvas *c)
         if (!sync) wid_add(g, TXG_W_TWELL, -1, fx, yy, fw, 28.f);
     }
     yy += 36.f;
+    {   /* DIVIDE, right under the tempo (rate.c: the tempo divider and multiplier, every lane's time; a choice: its
+         * arrows, the wheel, a double-click x1); at its label's right, the tempo the lanes play at when not x1 */
+        uint32_t ri = TXP_ID_GLOB(TXP_PG_RATE);
+        int live, rm = pmod(g, ri, &live), T = g->msrc ? ctl_tgt(g, ri, 0) : 0, amt = T ? link_amt(g, g->msrc, ri) : 0;
+        const txp_ui_lane_t *l0 = &sn->ui.lane[0];
+        float vw;
+        LBL(g, c, tx, yy + 9.f, 10.5f, C_DIM, "DIVIDE");
+        if (sn->ui.mrate != RATE_X1 && l0->rnum && l0->rden) {   /* ("= 30.0 BPM": the tempo x its ratio) */
+            unsigned e = ((unsigned)(sync ? sn->tempo10 : sn->own10) * l0->rnum + l0->rden / 2u) / l0->rden;
+            float ew;
+            snprintf(t, sizeof t, "= %u.%u BPM", e / 10u, e % 10u);
+            ew = TW(g, 10.5f, 500.f, 0.f, FRUI_TNUM, t);
+            TX(g, c, tx + tw - ew, yy + 9.f, 10.5f, 500.f, 0.f, FRUI_TNUM, C_RED, t);
+            ZFIT(LBLW(g, 10.5f, "DIVIDE") + 8.f + ew <= tw);
+        }
+        yy += 18.f;
+        if (T) amt_text(t, sizeof t, amt);
+        else {                           /* (moved: the step it plays now, ~) */
+            if (rm && live >= 0) { ptext(ri, live, t, sizeof t); rate_signs(t, sizeof t); } else vtext(g, ri, t, sizeof t);
+            if (rm) { size_t n = strlen(t); if (n + 1 < sizeof t) { memmove(t + 1, t, n + 1); t[0] = '~'; } }
+        }
+        vw = TW(g, 12.f, 500.f, 0.f, FRUI_TNUM, t);
+        RR(g, c, tx, yy, tw, 24.f, 3.f, amt ? C_REDBG : C_SEG);
+        if (amt || sn->ui.mrate != RATE_X1) RRS(g, c, tx, yy, tw, 24.f, 3.f, C_RED);   /* (not x1: its red edge) */
+        chevron(g, c, tx + 8.f, yy + 12.f, -1, C_DIM); chevron(g, c, tx + tw - 8.f, yy + 12.f, 1, C_DIM);
+        TX(g, c, tx + (tw - vw) * 0.5f, yy + 12.f + CAP(g, 12.f) * 0.5f, 12.f, 500.f, 0.f, FRUI_TNUM, rm || amt ? C_RED : T ? C_DIM : C_INK, t);
+        ZFIT(vw <= tw - 32.f);
+        wid_add2(g, TXG_W_PARAM, (int)ri, ri, 0, tx, yy, tw, 24.f);
+        wid_add2(g, TXG_W_STEP, (int)ri, ri, -1, tx, yy, 20.f, 24.f);
+        wid_add2(g, TXG_W_STEP, (int)ri, ri, 1, tx + tw - 20.f, yy, 20.f, 24.f);
+    }
+    yy += 40.f;
     {   /* the transport (PLAY red while it runs; RUN / STOP, the FM-1's TRANSPORT words; faint while a source leads: its
          * transport moves it), TAP beside it */
         int run = sn->run;
@@ -2915,35 +2899,6 @@ static void draw_tempo(txg_t *g, frui_canvas *c)
         else RI(g, c, tx + 3.f, yy + 5.f, 3.f, 1.f, C_DIM);
         LBL(g, c, tx + 12.f, yy + 5.f + CAP(g, 10.5f) * 0.5f, 10.5f, sync ? C_INK : C_DIM, t);
         ZFIT(12.f + LBLW(g, 10.5f, t) <= tw + TP_P);
-        yy += 10.f;
-    }
-    yy += 16.f;
-    {   /* RATE: the MASTER RATE (rate.c: every lane's time, x its own), a choice: its arrows, the wheel, a double-click x1 */
-        uint32_t ri = TXP_ID_GLOB(TXP_PG_RATE);
-        int live, rm = pmod(g, ri, &live), T = g->msrc ? ctl_tgt(g, ri, 0) : 0, amt = T ? link_amt(g, g->msrc, ri) : 0;
-        float vw;
-        LBL(g, c, tx, yy + 9.f, 10.5f, C_DIM, "RATE \xC2\xB7 ALL LANES");
-        yy += 18.f;
-        if (T) amt_text(t, sizeof t, amt);
-        else {                           /* (moved: the step it plays now, ~) */
-            if (rm && live >= 0) { ptext(ri, live, t, sizeof t); rate_signs(t, sizeof t); } else vtext(g, ri, t, sizeof t);
-            if (rm) { size_t n = strlen(t); if (n + 1 < sizeof t) { memmove(t + 1, t, n + 1); t[0] = '~'; } }
-        }
-        vw = TW(g, 12.f, 500.f, 0.f, FRUI_TNUM, t);
-        RR(g, c, tx, yy, tw, 24.f, 3.f, amt ? C_REDBG : C_SEG);
-        if (amt || g->sn.ui.mrate != RATE_X1) RRS(g, c, tx, yy, tw, 24.f, 3.f, C_RED);   /* (not x1: its red edge) */
-        chevron(g, c, tx + 8.f, yy + 12.f, -1, C_DIM); chevron(g, c, tx + tw - 8.f, yy + 12.f, 1, C_DIM);
-        TX(g, c, tx + (tw - vw) * 0.5f, yy + 12.f + CAP(g, 12.f) * 0.5f, 12.f, 500.f, 0.f, FRUI_TNUM, rm || amt ? C_RED : T ? C_DIM : C_INK, t);
-        ZFIT(vw <= tw - 32.f);
-        wid_add2(g, TXG_W_PARAM, (int)ri, ri, 0, tx, yy, tw, 24.f);
-        wid_add2(g, TXG_W_STEP, (int)ri, ri, -1, tx, yy, 20.f, 24.f);
-        wid_add2(g, TXG_W_STEP, (int)ri, ri, 1, tx + tw - 20.f, yy, 20.f, 24.f);
-        (void)live;
-        {                                /* (what it moves, under it: the mockup's note) */
-            static const char *const N = "When things happen, not how they sound.";
-            TX(g, c, tx, yy + 24.f + 14.f, 10.f, 450.f, 0.f, 0, C_DIM, N);
-            ZFIT(TW(g, 10.f, 450.f, 0.f, 0, N) <= tw + TP_P && yy + 24.f + 18.f <= y + h - 4.f);
-        }
     }
     /* GROOVE */
     R(g, c, gx - 12.f, y + TP_P, 1.f, h - 2.f * TP_P, C_LINE);

@@ -356,11 +356,7 @@ static void dice_go(uint32_t what, int lane)
     scn_undo_mark();                            /* (what played: the undo) */
     memcpy(t, &scn_b[scn_u], sizeof *t);
     dice_drop(t, dice_is_id, PID(P_GLOBAL, PG_FINE));   /* (the tempo stays, whatever PRESETS CHANGE TEMPO says) */
-    dice_drop(t, dice_is_id, PID(P_GLOBAL, PG_RATE));   /* (RATE too: a roll never changes it, the master's nor a */
-    for (k = 0; k < SC_N; k++) {                        /* lane's) */
-        dice_drop(t, dice_is_id, PID(P_LS(k), PL_RATE));
-        scn_add_nd(t, PID(P_LS(k), PL_RATE), rt_lane[k]);
-    }
+    dice_drop(t, dice_is_id, PID(P_GLOBAL, PG_RATE));   /* (DIVIDE too: a roll never changes it) */
     placed = used = dice_used(t);
     dice_cp = 0;
     for (k = 0, nf = 0; k < DICE_NL; k++) nf += !(used >> k & 1u);   /* (the lanes it may fill) */

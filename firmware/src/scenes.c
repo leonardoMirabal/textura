@@ -200,7 +200,6 @@ static uint8_t scn_edited;                      /* the player changed what plays
 static struct { uint16_t id, t0; int16_t from, to; } scn_gl[SCN_GL_N];   /* the glides (scn_put): t0, ms mod 2^16 */
 static uint8_t scn_gl_n;
 static scn_lm_t scn_ap_sw, scn_ap_cd;           /* this load's switched lanes (bit k); those whose cards are set */
-static scn_lm_t scn_ap_same;                    /* this load's lanes that keep their sound (a RATE glides on them) */
 static uint32_t scn_gl_tick;
 /* a save in progress */
 static uint8_t scn_sv_on, scn_sv_slot, scn_sv_go;   /* (a save: asked; its slot; started in flash) */
@@ -249,8 +248,7 @@ static void scn_name_of(uint32_t idx, char *s)  /* "F003 GARDEN RAIN", "U05 WATE
 #define SCN_DEF_MS (SCN_DEF_GRV + 2u * SC_N)   /* the M/S's MID, SIDE, MONO, WIDTH (a scene of before WIDTH was its own
                                                  * has no record of it: 100 %, as it sounded) */
 #define SCN_DEF_MFHR (SCN_DEF_MS + 4u)          /* the filter's HP RESO (appended) */
-#define SCN_DEF_RATE (SCN_DEF_MFHR + 1u)        /* each lane's RATE (appended: a scene of before loads x1) */
-#define SCN_DEF_N (SCN_DEF_RATE + SC_N)
+#define SCN_DEF_N (SCN_DEF_MFHR + 1u)
 typedef char scn_grv_after_mf[PG_GRV0 == PG_MF0 + SCN_MF_N ? 1 : -1];   /* (scn_def_id counts on it) */
 typedef char scn_pc_fits[SCN_NF <= SCN_PC_U + 128u - SCN_PC_F2 ? 1 : -1];   /* (every factory scene has a program) */
 static uint8_t scn_lfo_def[TX_LFO_N][TX_LP_N];  /* (tx_lfo_init's, per LFO: taken at boot) */
@@ -271,7 +269,6 @@ static uint32_t scn_def_id(uint32_t i)          /* the i-th default's param id *
     if (i < SCN_DEF_FOL) { i -= SCN_DEF_ENV; return PID(P_ENV, i / TX_EP_N * 16u + i % TX_EP_N); }
     if (i < SCN_DEF_MAT) { i -= SCN_DEF_FOL; return PID(P_ENV, MV_FOL0 + i / TX_FP_N * 16u + i % TX_FP_N); }
     if (i < SCN_DEF_GRV) { i -= SCN_DEF_MAT; return PID(P_MAT, i < MOD_NS * MQ_N ? i : MQ_CC); }
-    if (i >= SCN_DEF_RATE) return PID(P_LS(i - SCN_DEF_RATE), PL_RATE);
     if (i == SCN_DEF_MFHR) return PID(P_GLOBAL, PG_MFHR);
     if (i >= SCN_DEF_MS) { static const uint8_t M[4] = {TX_MS_MID, TX_MS_SIDE, TX_MS_MONO, TX_MS_WIDTH}; return PID(P_GLOBAL, PG_MS0 + M[i - SCN_DEF_MS]); }
     i -= SCN_DEF_GRV;
@@ -365,7 +362,7 @@ static void scn_capture(scn_t *s)
         for (i = 0; i < c->n; i++) if (c->cv[i] != 0xFF) scn_add(s, PID(P_LS(k), PL_CARD0 + i), c->cv[i]);   /* (the ones set) */
     }
     scn_add(s, PID(P_GLOBAL, PG_FINE), (int32_t)tempo_bpm10() - 400);
-    if (rt_master != TX_RATE_X1) scn_add(s, PID(P_GLOBAL, PG_RATE), rt_master);   /* (the MASTER RATE beside the tempo;
+    if (rt_master != TX_RATE_X1) scn_add(s, PID(P_GLOBAL, PG_RATE), rt_master);   /* (DIVIDE beside the tempo;
                                                  * x1: none, as a scene of before) */
     for (i = 0; i < SCN_DEF_N; i++) { uint32_t id = scn_def_id(i); scn_add_nd(s, id, p_get(id)); }
 }
@@ -408,9 +405,6 @@ static int scn_fx_id(uint32_t id);
 static int scn_glides(uint32_t id)              /* an id a load glides to its value */
 {
     if (p_fmt(id) == F_ENUM || p_hi(id) < 16) return 0;
-    if (P_IS_LANE(P_SCOPE(id)) && P_IDX(id) == PL_RATE)   /* a lane's RATE: on a lane that plays on, its steps (log
-                                                 * spaced: a glide in the log domain); a lane that switches: at once */
-        return scn_ap_same >> P_LANE_OF(P_SCOPE(id)) & 1u;
     if (P_IS_LANE(P_SCOPE(id))) return P_IDX(id) >= PL_CARD0;
     return P_SCOPE(id) == P_GLOBAL && scn_fx_id(id) && P_IDX(id) != PG_GRAIN0 + TX_GD_TIME;
 }
@@ -523,7 +517,6 @@ static void scn_lanes(const scn_t *s)
         }
         scn_cards_reset(k, s, how);
         if (how == SCN_LANE_SWAP) scn_ap_sw |= (scn_lm_t)(1u << k);
-        if (how == SCN_LANE_SAME) scn_ap_same |= (scn_lm_t)(1u << k);
         sc.mem_cnt[k] = 0; m_cb_ok[k] = 0;
         sc.mute[k] = (uint8_t)(lf < LS_N && s->snd[k] >= 0 ? SCN_MUTE_OF(s, k) : 0u);
         if (how != SCN_LANE_SAME) {
@@ -575,7 +568,7 @@ static void scn_apply(const scn_t *s, uint32_t idx)
         if (P_IS_LANE(P_SCOPE(s->r[i].id)) && P_IDX(s->r[i].id) == PL_ODRIVE0 + TX_DR_AMOUNT && s->r[i].v > (int32_t)best) {
             best = (uint32_t)s->r[i].v; scn_ap_drv = (uint8_t)P_SCOPE(s->r[i].id);
         }
-    scn_ap_sw = scn_ap_cd = scn_ap_same = 0;
+    scn_ap_sw = scn_ap_cd = 0;
     if (scn_ap_fx) scn_fx_early(s);
     scn_lanes(s);
     ub_rebase();
@@ -662,7 +655,7 @@ static void scn_apply_poll(void)
                                                  * a lane's DRIVE, retired: below) */
         if (rs == P_GLOBAL && ri == PG_FINE) {
             if (tm.scn_tempo) { tempo_set10((uint32_t)(r->v + 400)); if (!scn_has_rate(scn_ap)) rt_set_master(TX_RATE_X1); }
-        }                                       /* (with the tempo: its MASTER RATE, x1 when it has none) */
+        }                                       /* (with the tempo: its DIVIDE, x1 when it has none) */
         else if (rs == P_GLOBAL && ri == PG_RATE) { if (tm.scn_tempo) p_set(r->id, r->v); }
         else if (P_IS_LANE(rs) && ri >= PL_ODRIVE0 && ri < PL_ODRIVE0 + TX_DR_NP) {   /* (a lane's DRIVE, retired) */
             if (rs == scn_ap_drv) p_set(PID(P_GLOBAL, PG_DRIVE0 + ri - PL_ODRIVE0), r->v);
@@ -987,7 +980,7 @@ static void set_take(tx_set_t *s)
     s->selch = (uint8_t)(nt_selch ^ 1u);
     s->output = (uint8_t)(p_output ^ OUTPUT_DEF);
     s->binamt = (uint8_t)(p_binamt ^ TX_MIX_AMT_DEF); s->binhead = (uint8_t)(p_binhead ^ TX_MIX_HEAD_MEDIUM);
-    s->rate = (uint8_t)(rt_master ^ TX_RATE_X1);      /* (the MASTER RATE, with the tempo: XOR x1, once a spare byte) */
+    s->rate = (uint8_t)(rt_master ^ TX_RATE_X1);      /* (DIVIDE, with the tempo: XOR x1, once a spare byte) */
 #if SC_N > 4
     for (k = 0; k < SC_N; k++) *(k < 4u ? &s->lch[k] : &s->lchx[k - 4u]) = (uint8_t)(nt_lch[k] ^ (k + 1u));
     s->chg = (uint8_t)(p_chg ^ 5u);

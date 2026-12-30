@@ -321,7 +321,7 @@ static void sc_quick_tick(uint32_t k, int jump)
 }
 /* a one-shot engine's next press: an exponential gap around the mean at the place (C4's gap .. C6's; the press rate
  * ra + (rb - ra) x^2.5 between them: each step sounds the same more, tx_core_lin.h) */
-static uint32_t rt_gap(uint32_t k, uint32_t ms, uint32_t r, uint32_t rb);   /* (rate.c: RATE's spacing) */
+static uint32_t rt_gap(uint32_t ms, uint32_t r, uint32_t rb);   /* (rate.c: DIVIDE's spacing) */
 static uint32_t sc_quick_gap_r(uint32_t k, int rated)
 {
     const ls_quick_t *q = sc.q[k];
@@ -333,7 +333,7 @@ static uint32_t sc_quick_gap_r(uint32_t k, int rated)
     nl = (tx_neglog2_f(tx_rand(&sc.rng)) * 2839u) >> 12;           /* -ln u, Q12 */
     mean = ((mean >> 4) * nl) >> 8;
     mean = mean < SC_PRESS_MS ? SC_PRESS_MS : mean > 600000u ? 600000u : mean;
-    if (rated) mean = rt_gap(k, mean, r, rb);              /* (RATE: rate.c; the first press keeps real time) */
+    if (rated) mean = rt_gap(mean, r, rb);                 /* (DIVIDE: rate.c; the first press keeps real time) */
     return mean < SC_PRESS_MS ? SC_PRESS_MS : mean;
 }
 static uint32_t sc_quick_gap(uint32_t k) { return sc_quick_gap_r(k, 1); }

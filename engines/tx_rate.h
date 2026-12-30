@@ -2,7 +2,7 @@
 /* Textura RATE: a lane's time, slower or faster. RATE changes when things happen, never what they sound like.
  *
  *   the steps      25 musical ratios, 2^n and 3 x 2^n and their reciprocals: /256 /192 /128 /96 /64 /48 /32 /24 /16 /12
- *                  /8 /6 /4 /3 /2 /1.5 x1 x1.5 x2 x3 x4 x6 x8 x12 x16 (neighbours 3:2 or 4:3 apart). The MASTER RATE and
+ *                  /8 /6 /4 /3 /2 /1.5 x1 x1.5 x2 x3 x4 x6 x8 x12 x16 (neighbours 3:2 or 4:3 apart). DIVIDE (the master) and
  *                  each lane's offset take the same list; a lane plays at master x lane, an exact ratio 2^a 3^b clamped
  *                  to /256 .. x16 (tx_rate_of)
  *   below x1       everything between a lane's events slows by the ratio: its generator's notes and slow wander

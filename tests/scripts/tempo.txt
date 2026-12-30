@@ -1,8 +1,9 @@
 # the tempo: GLO = GROOVE 1/2 (the groove's TYPE AMOUNT SHIFT; again: GROOVE 2/2, TEMPO, SCALE, MIDI, MIDI IN,
-# OUTPUT, DISPLAY); TEMPO: K1 the BPM, K2 a tenth (FINE), K3 the transport, K4 what leads it; PLAY taps it (from the 3rd tap),
-# held 600 ms the transport (that press's tap taken back); the grain delay's SYNC on the beat (halved until it fits the
-# line); CC 3 the BPM on channel 5; the MIDI page: CLOCK, each port's clock in, the clock out (USB, in
-# MASTER: 24 pulses a beat)
+# OUTPUT, DISPLAY); TEMPO: K1 the one TEMPO (a slow turn 0.1 BPM a detent; a fast one, detents under 40 ms apart after
+# the turn's first, whole BPM from the whole one behind it), K2 DIVIDE (rate.c: /256 .. x16; the tempo the lanes play
+# at beside its K tag), K3 the transport, K4 what leads it; PLAY taps it (from the 3rd tap), held 600 ms the transport
+# (that press's tap taken back); the grain delay's SYNC on the beat (halved until it fits the line); CC 3 the BPM on
+# channel 5; the MIDI page: CLOCK, each port's clock in, the clock out (USB, in MASTER: 24 pulses a beat)
 1700 btn 7
 1720 expect state page GROOVE_1/2
 1720 expect state lab0 TYPE
@@ -15,18 +16,36 @@
 1750 btn 7
 1755 btn 7
 1760 expect state page TEMPO
-1760 expect state lab0 BPM
-1760 expect state card0 120_BPM
-1760 expect state lab1 FINE
+1760 expect state lab0 TEMPO
+1760 expect state card0 120.0_BPM
+1760 expect state lab1 DIVIDE
+1760 expect state card1 x1
 1760 expect state lab2 TRANSPORT
 1760 expect state card2 STOP
 1760 expect state card3 INT
+# K1 slow: ten detents at once after a rest are ten tenths; then fast (3 detents 10 ms on): whole BPM, +3
 1800 turn 2 10
-1820 expect state bpm10 1300
-1900 turn 3 -5
-1920 expect state bpm10 1295
-1920 expect state card1 129.5_BPM
-2000 shot
+1805 expect state bpm10 1210
+1810 turn 2 3
+1815 expect state bpm10 1240
+# slow again (after a rest), 5 tenths down; then one fast detent down: from the whole BPM behind it (124.0), not 123.5 - 1
+1990 turn 2 -5
+1993 expect state bpm10 1235
+1995 turn 2 -1
+1998 expect state bpm10 1230
+1998 expect state card0 123.0_BPM
+# K2: DIVIDE four steps down, /4 (global 39); the header's tempo carries it, the tempo the lanes play at beside K2
+2000 turn 3 -4
+2005 expect state p427 12
+2005 expect state card1 /4
+2005 expect state rate0 /4
+2045 shot
+# MIDI CC 13 on channel 5: DIVIDE x4 (127 is x16: 4 steps of 25 under it, 108)
+2050 midi 0xB4 13 108
+2055 expect state card1 x4
+2085 shot
+2088 turn 3 -4
+2092 expect state card1 x1
 # GLO six times: round to GROOVE (SCALE, MIDI, MIDI IN, OUTPUT, DISPLAY, GROOVE), then twice more: TEMPO again
 2095 btn 7
 2100 btn 7

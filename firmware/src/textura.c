@@ -648,14 +648,14 @@ static int host_state(const char *key, char *v, unsigned n)
     else if (sscanf(key, "used%u%c", &k, &c) == 1 && k >= 1u && k <= SCN_NU) snprintf(v, n, "%u", scn_meta[k - 1u].used);
     else if (!strcmp(key, "mpos")) snprintf(v, n, "%u", mpos >> 8);               /* the song position (1/96 quarter) */
     else if (!strcmp(key, "mlaps")) snprintf(v, n, "%u", mpos_laps);             /* its laps (RATE: mod.c) */
-    else if (sscanf(key, "rate%u%c", &k, &c) == 1 && k < SC_N) { char t[12]; rt_text(rt_of(k), t); snprintf(v, n, "%s%s", t, rt_capped(k) ? " CAP" : ""); }   /* RATE:
-                                                 * lane k's own, master x lane ("_CAP": clamped) */
+    else if (sscanf(key, "rate%u%c", &k, &c) == 1 && k < SC_N) { char t[12]; rt_text(rt_of(), t); snprintf(v, n, "%s", t); }   /* DIVIDE:
+                                                 * the ratio lane k plays at */
     else if (sscanf(key, "ratepv%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%u", ln.rate_pv[k]);   /* as its engine has it */
     else if (sscanf(key, "genrate%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%u/%u", ln.gen[k].rnum ? ln.gen[k].rnum : 1u, ln.gen[k].rden ? ln.gen[k].rden : 1u);
-    else if (sscanf(key, "lbeat%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%u", (mpos_at(rt_q[k]) >> 8) / 96u);   /* its song position, beats */
-    else if (sscanf(key, "lfoq%u%c", &k, &c) == 1 && k < TX_LFO_N) { char t[12]; rt_text(rt_unpack(m_lq[k]), t); snprintf(v, n, "%s", t); }   /* the
+    else if (sscanf(key, "lbeat%u%c", &k, &c) == 1 && k < SC_N) snprintf(v, n, "%u", (mpos_at(rt_qm) >> 8) / 96u);   /* its song position, beats */
+    else if (sscanf(key, "lfoq%u%c", &k, &c) == 1 && k < TX_LFO_N) { char t[12]; rt_text(rt_unpack(rt_qm), t); snprintf(v, n, "%s", t); }   /* the
                                                  * ratio LFO k runs at (synced) */
-    else if (sscanf(key, "envq%u%c", &k, &c) == 1 && k < TX_ENV_N) { char t[12]; rt_text(rt_unpack(m_eq[k]), t); snprintf(v, n, "%s", t); }
+    else if (sscanf(key, "envq%u%c", &k, &c) == 1 && k < TX_ENV_N) { char t[12]; rt_text(rt_unpack(rt_qm), t); snprintf(v, n, "%s", t); }
     else if (!strcmp(key, "routes")) snprintf(v, n, "%u", mbuf[mcur].nr);
     else if (sscanf(key, "lfo%u%c", &k, &c) == 1 && k < TX_LFO_N) snprintf(v, n, "%d", (int)mod_lfo[k].out);
     else if (sscanf(key, "live%x%c", &k, &c) == 1) { int32_t x; snprintf(v, n, "%d", mod_live(k, &x) ? (int)x : -1); }

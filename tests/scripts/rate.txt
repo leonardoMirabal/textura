@@ -1,53 +1,66 @@
-# RATE (rate.c): each lane's time over the MASTER RATE (lane 50, CC 12 on the lane's channel; global 39, CC 13 on the
-# globals' channel; LANES 3/5, K1 .. K4 the lanes, ALGORITHM the master); the lane plays at master x lane, clamped to
-# /256 .. x16 (" CAP"); its engine told TX_PID_RATE (ratepv: 128 + 16 log2 r), its generator the ratio; a synced LFO or
-# an envelope runs at its one lane's ratio, else the master's (lfoq, envq); the song position of a slow lane is the
-# song's scaled, exact from START and from a Song Position (lbeat: its beat; mlaps: the song's laps of 192 bars)
+# DIVIDE (rate.c): the tempo divider and multiplier (global 39, CC 13 on the globals' channel; K2 of the TEMPO page):
+# every lane plays at it, /256 .. x16; its engine told TX_PID_RATE (ratepv: 128 + 16 log2 r), its generator the ratio
+# (genrate); the synced LFOs and the envelopes run at it (lfoq, envq); slow, the song position is the song's scaled,
+# exact from START and from a Song Position (lbeat: its beat; mlaps: the song's laps of 192 bars). It stretches time
+# only: HOW MANY and HOW ACTIVE read the same at /16, x1 and x4 (cnt, act). A lane's own RATE (a test build's: lane
+# 50, CC 12) is gone: CC 12 does nothing
 1700 expect state rate0 x1
 1700 expect state ratepv0 128
-1700 expect state p032 16
 1700 expect state p427 16
-# CC 12: lane 1 /4 (61), lane 2 /64 (21), lane 3 /256 (0), lane 4 x16 (127)
-1710 midi 0xB0 12 61
-1710 midi 0xB1 12 21
-1710 midi 0xB2 12 0
-1710 midi 0xB3 12 127
-1740 expect state rate0 /4
-1740 expect state rate1 /64
-1740 expect state rate2 /256
-1740 expect state rate3 x16
-1740 expect state p032 12
-1740 expect state ratepv0 96
-1740 expect state ratepv1 32
-1740 expect state ratepv2 0
-1740 expect state ratepv3 192
-1740 expect state genrate0 1/4
-1740 expect state genrate3 16/1
-# CC 13: the master /2 (72): lane 1 /8, lane 3 clamped at /256, lane 4 x8
-1750 midi 0xB4 13 72
-1780 expect state p427 14
-1780 expect state rate0 /8
-1780 expect state rate2 /256_CAP
-1780 expect state rate3 x8
-1780 expect state ratepv0 80
-1780 expect state ratepv2 0
-1780 expect state genrate2 1/256
-# MATRIX slot 1: LFO 1 > L1 PAN: LFO 1 at lane 1's /8; LFO 2 (no route) and the envelopes at the master's /2
-1800 btn 10
-1820 expect state page MATRIX
-1830 turn 2 1
-1840 turn 3 2
-1850 turn 4 30
-1870 expect state card0 LFO_1
-1870 expect state card1 L1_PAN
-1880 expect state lfoq0 /8
-1880 expect state lfoq1 /2
-1880 expect state envq0 /2
-# the master back to x1 (85): LFO 1 at lane 1's /4, the others x1
-1900 midi 0xB4 13 85
-1930 expect state lfoq0 /4
-1930 expect state lfoq1 x1
-1930 expect state rate2 /256
+1710 midi 0xB0 12 0
+1740 expect state rate0 x1
+1740 expect state ratepv0 128
+# every lane on (REC); lane 1's HOW MANY and HOW ACTIVE moved (CC 21, 22); their values at x1
+1750 btn 13
+1760 midi 0xB0 21 64
+1760 midi 0xB0 22 80
+1800 expect state run0 1
+1800 expect state cnt0 3
+1800 expect state act0 6
+1800 expect state cnt2 1
+1800 expect state act2 1
+# CC 13: /16 (42): every lane at /16, HOW MANY and HOW ACTIVE as they were
+1810 midi 0xB4 13 42
+1840 expect state p427 8
+1840 expect state rate0 /16
+1840 expect state rate3 /16
+1840 expect state ratepv0 64
+1840 expect state ratepv3 64
+1840 expect state genrate0 1/16
+1840 expect state cnt0 3
+1840 expect state act0 6
+1840 expect state cnt2 1
+1840 expect state act2 1
+# x4 (108): the same
+1850 midi 0xB4 13 108
+1880 expect state p427 20
+1880 expect state rate0 x4
+1880 expect state ratepv0 160
+1880 expect state genrate0 4/1
+1880 expect state cnt0 3
+1880 expect state act0 6
+1880 expect state cnt2 1
+1880 expect state act2 1
+# /2 (72); MATRIX slot 1: LFO 1 > L1 PAN: LFO 1 (one lane's) and LFO 2 (none) and the envelopes all at DIVIDE's /2
+1890 midi 0xB4 13 72
+1895 expect state p427 14
+1895 expect state rate2 /2
+1900 btn 10
+1920 expect state page MATRIX
+1930 turn 2 1
+1940 turn 3 2
+1950 turn 4 30
+1970 expect state card0 LFO_1
+1970 expect state card1 L1_PAN
+1980 expect state lfoq0 /2
+1980 expect state lfoq1 /2
+1980 expect state envq0 /2
+# x1 again (85): every one x1; /4 (61) for the clock
+1985 midi 0xB4 13 85
+1990 expect state lfoq0 x1
+1990 expect state envq0 x1
+1992 midi 0xB4 13 61
+1995 expect state lbeat0 0
 # a clock leads (100 BPM, 25 ms a pulse): START: the song at 0, every lane's song at 0
 2000 midi 0xFA 0 0
 2000 midi 0xF8 0 0
@@ -93,7 +106,7 @@
 2990 expect state mlaps 0
 2990 expect state lbeat0 0
 2990 expect state lbeat1 0
-2990 expect state lbeat3 1
+2990 expect state lbeat3 0
 # Stop, a Song Position of 4096 16ths (98 304 ticks: a lap of 73 728 and 24 576), Continue: lane 1 (/4) at beat 256,
 # lane 2 (/64) at 16, exact; lane 4 (x8: the song's own) a lap past, at 257
 3000 midi 0xFC 0 0
@@ -141,94 +154,57 @@
 3995 midi 0xF8 0 0
 4000 expect state mlaps 1
 4000 expect state lbeat0 256
-4000 expect state lbeat1 16
-4000 expect state lbeat3 257
+4000 expect state lbeat3 256
+# DIVIDE /64 (CC 13: 21): the same song position at 16; x1 (85): the song's own, a lap past, at 257
+4002 midi 0xB4 13 21
+4004 expect state lbeat0 16
+4006 midi 0xB4 13 85
+4008 expect state lbeat0 257
 4010 midi 0xFC 0 0
-# the RATE page (LANES 3/5): K2 one down (lane 2 /96), ALGORITHM one down (the master /1.5)
+# the TEMPO page (GLO: GROOVE 1/2, 2/2, TEMPO): K2 is DIVIDE (x1 again): three down (/3)
 4600 btn 8
-4620 turn 0 1
-4622 turn 0 1
-4624 turn 0 1
-4626 turn 0 1
-4628 turn 0 1
-4640 expect state page LANES_3/5
-4640 expect state lab0 RATE
-4650 turn 3 -1
-4660 turn 1 -1
-4680 expect state p427 15
-4680 expect state msg MASTER_/1.5
-4690 expect state p132 3
+4610 btn 7
+4615 btn 7
+4620 btn 7
+4640 expect state page TEMPO
+4640 expect state lab1 DIVIDE
+4640 expect state card1 x1
+4650 turn 3 -3
+4680 expect state p427 13
+4680 expect state card1 /3
 4700 shot
-# the home page: the header's tempo with the MASTER RATE beside it; each lane's own rate on its card, after ACTIVE
+# the home page: the header's tempo with DIVIDE beside it; no lane's own rate on its card
 4720 btn 8
-4740 btn 8
 4765 expect state page LANDSCAPE
 4770 shot
-# lane 1 playing (PLAY): its rate after MANY and ACTIVE
-4775 btn 13
-4790 expect state run0 1
-4795 shot
-# RATE as a mod target: MATRIX slot 2, CONSTANT > MASTER RATE +25 % (6 steps of 24): the master plays x6 (lane 1 /4:
-# x1.5), its own step kept (/1.5); DEPTH back to 0: the route gone, the master's step back
+# DIVIDE as a mod target: MATRIX slot 2, CONSTANT > DIVIDE +25 % (6 steps of 24): /3 plays x3, its own step kept;
+# DEPTH back to 0: the route gone, the step back
 4800 btn 10
 4820 expect state page MATRIX
 4830 turn 1 1
 4840 turn 2 15
 4850 turn 3 361
 4860 turn 4 25
-4870 expect state card1 MASTER_RATE
-4990 expect state p427 15
-4990 expect state rate0 x1.5
-4990 expect state rate1 /16
+4870 expect state card1 DIVIDE
+4990 expect state p427 13
+4990 expect state rate0 x3
+4990 expect state rate1 x3
 5000 turn 4 -25
-5100 expect state p427 15
-5100 expect state rate0 /6
-# slot 2 onto lane 2's RATE, -50 % (12 steps down from /96, at /256: MAX); ALL LANES' RATE, SPREAD aside, +25 %: each
-# lane 6 steps up (lane 1 x2, lane 2 /12, lane 4 held at x16), over the master's /1.5
-5110 turn 3 -16
-5120 expect state card1 L2_RATE
-5130 turn 4 -50
-5230 expect state rate1 /256_CAP
-5240 turn 3 15
-5250 expect state card1 ALL_RATE
-5260 turn 4 75
-5360 expect state rate0 x4/3
-5360 expect state rate1 /18
-5360 expect state rate3 x32/3
-5370 turn 4 -25
-5470 expect state rate0 /6
-# RATE learn: LFO held, K1 turned (LFO 1 > L1 RATE), then ALGORITHM (LFO 1 > MASTER RATE)
-5500 btn 8
-5520 turn 0 1
-5522 turn 0 1
-5524 turn 0 1
-5526 turn 0 1
-5528 turn 0 1
-5540 expect state page LANES_3/5
-5550 press 5
-5560 turn 2 10
-5570 release 5
-5580 expect state msg LFO1_>_L1_RATE_+10%
-5600 press 5
-5610 turn 1 5
-5620 release 5
-5630 expect state msg LFO1_>_MASTER_RATE_+5%
-5700 shot
-# a preset load: lane 1's RATE /64 (CC 12: 21); F001 again (lane 1 keeps its sound): its x1 glides there over the load
-# (its steps, log spaced), no jump; F008 (lane 1 switches to rain on a roof): at once
+5100 expect state p427 13
+5100 expect state rate0 /3
+# learn on the TEMPO page: LFO held, K2 turned (LFO 1 > DIVIDE)
+5200 btn 7
+5205 btn 7
+5210 btn 7
+5240 expect state page TEMPO
+5250 press 5
+5260 turn 3 5
+5270 release 5
+5280 expect state msg LFO1_>_DIVIDE_+5%
+5300 shot
+# a preset load keeps DIVIDE (PRESETS CHANGE TEMPO: NO)
 5750 midi 0xC0 0 0
 6500 expect state scene F001_DRIZZLE
-6550 midi 0xB0 12 21
-6600 expect state p032 4
-6700 midi 0xC0 0 0
-6850 expect state p032 4
-7050 expect state p032 9
-7150 expect state p032 11
-7350 expect state p032 16
-7400 midi 0xB0 12 21
-7500 expect state p032 4
-7550 midi 0xC0 7 0
-8000 expect state p032 4
-8050 expect state p032 16
-8500 expect state snd0 rain_on_a_roof
-8600 end
+6500 expect state p427 13
+6500 expect state rate0 /3
+6600 end
